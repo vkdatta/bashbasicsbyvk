@@ -357,6 +357,16 @@ _st_wipe() {
   prev=0
 }
 
+# WHERE the footer cells are (the engine's _ED_FTR_HIT; shares the locals of _st_run): footer 2 is the row above the suggestion, footer 1 the one above it.
+# What a touch on a cell does is NOT here (viewport.sh _bvk_edit_footer: one tap = nothing, double = typed + Enter).
+_st_ftr_hit() {
+  _MS_FKEY=""
+  (( prev > 9 + _ST_DESC_N + _ST_TAIL )) || return 1
+  local d=$(( $2 - $1 )) t=$_ST_TAIL
+  if   (( d == 2 + t )); then _bvk_mouse_cell_key "$_ST_FTR1"
+  elif (( d == 1 + t )); then _bvk_mouse_cell_key "$_ST_FTR2"
+  else return 1; fi
+}
 # a click / tap (called from _st_run; shares its locals).  The block is  prev = vis + 9 + _ST_DESC_N + _ST_TAIL  rows, the cursor is on its last row (Select:):
 #   rows from the top: blank · title · blank · description (_ST_DESC_N rows, the last one blank) · ▲/rule · vis list rows · ▼/rule · blank · footer 1 · footer 2 · [hint · blank: _ST_TAIL=2] · Select
 # click a row = highlight it and type its number · double click = and open / switch it · ▲ / ▼ = page.  _ST_CLICK_ACT=1: a row was opened.
@@ -372,14 +382,7 @@ _st_click() {
     _BVK_LAST_ITEM=""
     if declare -F _bvk_mouse_tab_hit >/dev/null 2>&1 && _bvk_mouse_tab_hit "$_ST_TABBAR"; then _st_tab_step "$_MS_TABDELTA"; cur=-1; top=0; buf=""; navbuf=0; _ST_CLICK_ACT=1; fi
   elif (( d == prev - 2 )); then _BVK_LAST_ITEM=""; _st_crumb_tap                    # the title row: a part of the path
-  elif (( d == 1 + t || d == 2 + t )); then                    # footer 2 / footer 1: a key there needs a DOUBLE tap (it is typed and Enter pressed)
-    if _bvk_mouse_cell_key "$( (( d == 2 + t )) && builtin printf '%s' "$_ST_FTR1" || builtin printf '%s' "$_ST_FTR2" )"; then
-      _bvk_mouse_ftr_tap "$_MS_FKEY"
-      case "$_MS_FACT" in
-        run)  buf="$_MS_FTEXT"; navbuf=0; _ST_PEND_ENTER=1; _ST_CLICK_ACT=1 ;;
-        type) buf="$_MS_FTEXT"; navbuf=0 ;;
-      esac
-    else _BVK_LAST_ITEM=""; fi
+  elif (( d == 1 + t || d == 2 + t )); then _BVK_LAST_ITEM=""                    # the gap of a footer row (a key is the engine's: _bvk_edit_footer via _st_ftr_hit)
   elif (( rel >= 0 && rel < vis )); then
     i=$(( top + rel ))
     _st_selectable "$i" || return 0
@@ -726,7 +729,7 @@ _st_run() {
   # THE typed-line loop (bashbasicsbyvk_viewport.sh): keys, selection, paste, tap, wheel, the mouse hand-back.  A screen supplies the hooks above.
   local $_BVK_ED_HOOKS
   local _ED_BUF=buf _ED_POS=pos _ED_MODE=list _ED_REDRAW=_st_cursor _ED_EDITED=_st_edited _ED_SIG_REDRAW=_st_sig_cursor _ED_SIG_EDITED=_st_sig_edited _ED_PASTE=_st_paste_text
-  local _ED_TURN=_st_turn _ED_TICK=_st_tick _ED_PRE=_st_pre _ED_CLICK=_st_click_hook _ED_WHEEL=_st_wheel_hook _ED_NAV=_st_nav _ED_BYTE=_st_byte _ED_TYPE=_st_type_key
+  local _ED_TURN=_st_turn _ED_TICK=_st_tick _ED_PRE=_st_pre _ED_CLICK=_st_click_hook _ED_FTR_HIT=_st_ftr_hit _ED_WHEEL=_st_wheel_hook _ED_NAV=_st_nav _ED_BYTE=_st_byte _ED_TYPE=_st_type_key
   local _ED_TOOLARGE=_st_toolarge _ED_DEFER_ENTER=1
   _bvk_edit_run
   (( _ED_EOF )) && _st_quit=1                                                  # the input is gone (tty closed, SSH drop, pane killed): leave, never loop on it

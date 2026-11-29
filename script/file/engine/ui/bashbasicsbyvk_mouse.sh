@@ -255,7 +255,7 @@ _bvk_mouse_cell_key() {
   return 1
 }
 
-# _bvk_mouse_ftr_tap  KEY  -> sets _MS_FACT:   run  = a DOUBLE tap on a plain key: type _MS_FTEXT and press Enter
+# _bvk_mouse_ftr_tap  KEY  (called ONLY by _bvk_edit_footer, viewport.sh)  -> sets _MS_FACT:   run  = a DOUBLE tap on a plain key: type _MS_FTEXT and press Enter
 #                                              type = a double tap on a key with a placeholder (x-N): only the prefix (x-) is typed
 #                                              none = first tap (remembered), or a key that cannot be typed
 _bvk_mouse_ftr_tap() {
@@ -268,15 +268,6 @@ _bvk_mouse_ftr_tap() {
     [ -n "${key%%N*}" ] && { _MS_FACT=type; _MS_FTEXT="${key%%N*}"; }
   else _MS_FACT=run; _MS_FTEXT="$key"; fi
   return 0
-}
-
-# _bvk_mouse_other CLICKED_ROW PROMPT_ROW  — the tap landed on no list row and no ▲/▼: a footer key or the prompt row.
-#   0 = it was a footer / prompt tap (_MS_FACT / _MS_FTEXT say what to do, see _bvk_mouse_ftr_tap); 1 = something else
-_bvk_mouse_other() {
-  _MS_FACT=none; _MS_FTEXT=""
-  if [ "$_MS_KIND" = prompt ]; then _BVK_LAST_ITEM=""; _bvk_mouse_pass "$_BVK_PASS_TAP_MS"; return 0; fi
-  if _bvk_mouse_ftr_hit "$1" "$2"; then _bvk_mouse_ftr_tap "$_MS_FKEY"; return 0; fi
-  return 1
 }
 
 # Header rows.  The block's top row is (prompt row - _blk_h + 1) and the header lines are its first rows (_vp_hdr_out).

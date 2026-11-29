@@ -31,6 +31,18 @@ while IFS= read -r f; do
   if code "$f" | grep -q '_bvk_prompt_tap '; then echo "  FAIL $b: handles a tap on the typed text itself (_bvk_prompt_tap): the engine does that for every loop"; fail=1; fi
 done < <(grep -rl '_bvk_prompt_tap' script --include='bashbasicsbyvk_*' | sort)
 code script/file/engine/ui/bashbasicsbyvk_viewport.sh | grep -q '_bvk_prompt_tap "\${!_ED_BUF}"' && echo "  ok   viewport.sh: the tap on the typed text is handled in _bvk_edit_press" || { echo "  FAIL viewport.sh: _bvk_edit_press no longer handles the tap on the typed text"; fail=1; }
+# 2b. ONE FOOTER TAP: a tap on a footer key ("u) Up") is handled in the engine (_bvk_edit_press -> _bvk_edit_footer -> _bvk_mouse_ftr_tap): one tap does nothing,
+#     a double tap types the key and presses Enter.  A loop only says WHERE its footer cells are (_ED_FTR_HIT); its click hook never looks at the footer.
+#     (The Settings screens once kept a private copy that set a flag nothing read: the key was typed and never submitted.)
+while IFS= read -r f; do
+  b="${f##*/}"
+  case "$b" in bashbasicsbyvk_viewport.sh|bashbasicsbyvk_mouse.sh|bashbasicsbyvk_loadmap_stubs.sh) continue ;; esac
+  if code "$f" | grep -qE '_bvk_mouse_ftr_tap|_bvk_mouse_other|_MS_FACT|_MS_FTEXT|_ST_PEND_ENTER'; then echo "  FAIL $b: handles a footer tap itself (_bvk_mouse_ftr_tap / _MS_FACT / a pending-Enter flag): the engine does that for every loop (_bvk_edit_footer)"; fail=1; fi
+done < <(grep -rlE '_bvk_mouse_ftr_tap|_bvk_mouse_other|_MS_FACT|_MS_FTEXT|_ST_PEND_ENTER' script --include='bashbasicsbyvk_*' | sort)
+code script/file/engine/ui/bashbasicsbyvk_viewport.sh | grep -q '_bvk_edit_footer; return 0' && echo "  ok   viewport.sh: the tap on a footer key is handled in _bvk_edit_press" || { echo "  FAIL viewport.sh: _bvk_edit_press no longer handles the footer tap (_bvk_edit_footer)"; fail=1; }
+for need in engine/bashbasicsbyvk_browse engine/bashbasicsbyvk_viewport engine/bashbasicsbyvk_smartmenu engine/bashbasicsbyvk_cmdmap settings/bashbasicsbyvk_settings_ui; do
+  code "$(bfn "${need##*/}.sh")" | grep -q '_ED_FTR_HIT=' && echo "  ok   ${need##*/}.sh: says where its footer cells are (_ED_FTR_HIT)" || { echo "  FAIL ${need##*/}.sh: its loop does not set _ED_FTR_HIT (_bvk_mouse_ftr_hit, or _bvk_mouse_no_footer when it has no footer)"; fail=1; }
+done
 # 3. one loop
 # every loop starts from a clean set of hooks (dynamically scoped: a loop that runs inside another's hook would inherit what it does not set)
 for need in engine/bashbasicsbyvk_browse engine/bashbasicsbyvk_viewport engine/bashbasicsbyvk_smartmenu engine/bashbasicsbyvk_cmdmap settings/bashbasicsbyvk_settings_ui; do

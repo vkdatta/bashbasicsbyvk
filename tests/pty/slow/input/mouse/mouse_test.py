@@ -399,6 +399,38 @@ def t_ftr_settings(a):
     return a.alive and 'Settings' not in a.text().split('Select:')[-1] and a.row_of(r'^\s*1\) Display') is None, 'double tap on u) Up in Settings must close it'
 case('Settings footer: double tap u) Up leaves Settings', t_ftr_settings, nfiles=20)
 
+def t_ftr_pending(a):                             # the Settings-engine screen of the report: Pending FileAPI actions ("pn")
+    open_screen(a, 'pn')
+    if a.row_of(r'Pending FileAPI actions') is None: return False, 'the Pending screen did not open'
+    r, c = ftr_col(a, 'u')
+    if not r: return False, 'no "u) Up" footer on the Pending screen'
+    a.click(r, col=c, t=0.05); a.click(r, col=c, t=1.5)
+    return a.alive and a.row_of(r'Pending FileAPI actions') is None and 'Select: u' not in a.text().split('Pending FileAPI actions')[-1], 'double tap on u) Up in Pending must go back, not only type "u" on Select:'
+case('Pending footer: double tap u) Up goes back (not just typed)', t_ftr_pending, nfiles=20)
+
+def t_ftr_pending_single(a):
+    open_screen(a, 'pn'); r, c = ftr_col(a, 'u')
+    if not r: return False, 'no "u) Up" footer on the Pending screen'
+    a.click(r, col=c, t=1.0)
+    return a.alive and a.row_of(r'Pending FileAPI actions') is not None and a.prompt() in (None, ''), 'ONE tap on a Pending footer key must do nothing (prompt %r)' % a.prompt()
+case('Pending footer: a single tap does nothing', t_ftr_pending_single, nfiles=20)
+
+def t_ftr_picker(a):                              # the "Item numbers" picker has its own footer (u) Up ...): same engine, same double tap
+    if not picker(a): return False, 'the picker did not open'
+    r, c = ftr_col(a, 'u')
+    if not r: return False, 'no "u) Up" footer on the picker'
+    a.click(r, col=c, t=0.05); a.click(r, col=c, t=1.5)
+    return a.alive and 'Select items to delete' not in a.text().split('Select:')[-1] and a.row_of(r'^\s*Select items to delete') is None, 'double tap on u) Up in the picker must close it'
+case('Picker footer: double tap u) Up closes the picker', t_ftr_picker)
+
+def t_ftr_picker_single(a):
+    if not picker(a): return False, 'the picker did not open'
+    r, c = ftr_col(a, 'u')
+    if not r: return False, 'no "u) Up" footer on the picker'
+    a.click(r, col=c, t=1.0)
+    return a.alive and a.row_of(r'Select items to delete') is not None, 'ONE tap on a picker footer key must do nothing'
+case('Picker footer: a single tap does nothing', t_ftr_picker_single)
+
 def t_ftr_settings_single(a):
     open_screen(a, 's')
     r = a.row_of(r'^\s*u\) Up'); a.click(r, col=5, t=1.0)

@@ -693,12 +693,7 @@ _sm_click() {      # called by _bvk_edit_run for a press that is not on the type
     pgup) _BVK_LAST_ITEM=""; _bvk_mouse_scroll $(( - _vp_page )) ;;
     pgdn) _BVK_LAST_ITEM=""; _bvk_mouse_scroll "$_vp_page" ;;
     *)
-      if _bvk_mouse_other "$_MS_Y" "$_BVK_CROW"; then           # a footer key (double tap only) or the prompt row (hands the touch back)
-        case "$_MS_FACT" in
-          run)  _buf="$_MS_FTEXT"; _pos=${#_buf}; _sm_after_edit; return 2 ;;   # u) Up  →  "u" typed and Enter, as if pressed
-          type) _buf="$_MS_FTEXT"; _pos=${#_buf}; _sm_after_edit; return 0 ;;
-        esac
-      else _BVK_LAST_ITEM=""; fi ;;
+      _BVK_LAST_ITEM="" ;;                                       # (a footer key is the engine's: _bvk_edit_footer)
   esac
   _sm_input_fn
   return $rc
@@ -820,7 +815,7 @@ _sm_run() {
   _SM_N="$n"; _SM_MULTI=$multi
   local $_BVK_ED_HOOKS
   local _ED_BUF=_buf _ED_POS=_pos _ED_MODE=list _ED_REDRAW=_sm_input_fn _ED_EDITED=_sm_after_edit
-  local _ED_START=_sm_start _ED_TICK=_sm_tick _ED_CLICK=_sm_click _ED_WHEEL=_sm_wheel_hook _ED_NAV=_sm_nav _ED_NAVPARK=1 _ED_BYTE=_sm_byte _ED_STTY="${_orig_stty:-}"
+  local _ED_START=_sm_start _ED_TICK=_sm_tick _ED_CLICK=_sm_click _ED_WHEEL=_sm_wheel_hook _ED_FTR_HIT=_bvk_mouse_ftr_hit _ED_NAV=_sm_nav _ED_NAVPARK=1 _ED_BYTE=_sm_byte _ED_STTY="${_orig_stty:-}"
   _bvk_edit_run
   _bvk_blk_leave
   if [ "${_vp_hint_row:-0}" = 1 ] && [ -n "${_hint_cur:-}" ]; then _hint_cur=""; _bvk_hint_leave; fi

@@ -746,7 +746,7 @@ _cm_line_edit() {
   # THE typed-line loop: keys, selection, paste + its limit, tap, mouse on / off, teardown (bashbasicsbyvk_viewport.sh).
   local $_BVK_ED_HOOKS
   local _ED_BUF=_ce_buf _ED_POS=_ce_pos _ED_MODE=text _ED_REDRAW=_cm_edit_draw _ED_EDITED=_cm_edit_draw
-  local _ED_START=_cm_edit_start _ED_CLICK=_cm_edit_click _ED_NAV=_cm_edit_nav _ED_BYTE=_cm_edit_byte
+  local _ED_START=_cm_edit_start _ED_FTR_HIT=_bvk_mouse_no_footer _ED_CLICK=_cm_edit_click _ED_NAV=_cm_edit_nav _ED_BYTE=_cm_edit_byte
   _bvk_edit_run
   (( _ED_EOF )) && { _ce_buf=""; _CM_OUT=""; _ce_rc=1; }
   _bvk_blk_leave                                             # the cursor to the last row of the text, then the suggestion rows are wiped, as a menu does

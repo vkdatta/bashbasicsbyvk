@@ -998,7 +998,7 @@ _bvk_click_pos() {
 # _bvk_prompt_tap TEXT POSVAR   THE tap on a prompt row (_MS_KIND=prompt, the row is _BVK_CROW).  Every read loop with a typed line calls
 #   this in its prompt case (main Select:, item / group numbers, smart menus, the Settings / choice-box Select:), so they cannot drift.
 #   rc 0: the cursor (POSVAR) moved to the tapped character, the selection is gone, the caller redraws the line.
-#   rc 1: nothing typed (or not on the text): the caller hands the touch back to the terminal (_bvk_mouse_other), so the keyboard opens.
+#   rc 1: nothing typed (or not on the text): the caller hands the touch back to the terminal (_bvk_edit_press), so the keyboard opens.
 _bvk_prompt_tap() {
   [ -n "$1" ] && _bvk_click_pos "$_MS_Y" "$_BVK_CROW" "$_MS_X" "$1" || return 1
   printf -v "$2" '%s' "$_BVK_CLICK_POS"; _TE_ANC=-1; _BVK_LAST_ITEM=""
@@ -1059,7 +1059,7 @@ _bvk_tty_cooked() {
 }
 # EVERY loop starts with  local $_BVK_ED_HOOKS  before it sets its own hooks: variables are dynamically scoped, so a loop that runs inside a hook of
 # another (the choice box runs "h" = Home from Settings' Enter) would otherwise inherit the hooks it does not set (drift.sh checks it).
-_BVK_ED_HOOKS="_ED_BUF _ED_POS _ED_MODE _ED_REDRAW _ED_EDITED _ED_PASTE _ED_SIG_REDRAW _ED_SIG_EDITED _ED_START _ED_TURN _ED_TICK _ED_WINCH _ED_PRE _ED_PARK _ED_CLICK _ED_WHEEL _ED_NAV _ED_NAVPARK _ED_BYTE _ED_TYPE _ED_TOOLARGE _ED_STTY _ED_DEFER_ENTER"
+_BVK_ED_HOOKS="_ED_BUF _ED_POS _ED_MODE _ED_REDRAW _ED_EDITED _ED_PASTE _ED_SIG_REDRAW _ED_SIG_EDITED _ED_START _ED_TURN _ED_TICK _ED_WINCH _ED_PRE _ED_PARK _ED_CLICK _ED_WHEEL _ED_NAV _ED_NAVPARK _ED_BYTE _ED_TYPE _ED_TOOLARGE _ED_STTY _ED_DEFER_ENTER _ED_FTR_HIT"
 _bvk_edit_type() {   # a typed character: ctrl bytes never get in; the length limit is the same for every prompt
   _is_ctrl_char "$1" && return 0
   local cur="${!_ED_BUF}" n=0
@@ -1084,15 +1084,33 @@ _bvk_edit_paste() {   # TEXT: a paste at the cursor (refused only above the one 
   [ -n "${_ED_EDITED:-}" ] && "$_ED_EDITED"
   return 0
 }
-# a press: ONE place decides what was touched.  The tap on the typed text is handled here for every loop; only the rest goes to _ED_CLICK.
+# THE footer tap (every loop; no _ED_CLICK may look at the footer).  The loop only says WHERE its footer cells are: _ED_FTR_HIT ROW PROMPT_ROW sets
+# _MS_FKEY and returns 0 on a touched "key) Label" cell (_bvk_mouse_ftr_hit for the viewport screens, _st_ftr_hit for Settings, _bvk_mouse_no_footer for none).
+# What a touch MEANS is decided once (_bvk_mouse_ftr_tap): the first tap does nothing, a DOUBLE tap types the key and presses Enter (the Enter is queued in
+# _ED_PEND and comes as its own key, so the loop's own Enter handling runs: exactly as typed), a key with a placeholder (x-N) only types its prefix.
+_bvk_mouse_no_footer() { _MS_FKEY=""; return 1; }
+_bvk_edit_footer() {
+  _bvk_mouse_ftr_tap "$_MS_FKEY"
+  case "$_MS_FACT" in
+    run|type)
+      [ -n "${_ED_PRE:-}" ] && "$_ED_PRE"                                   # the loop learns what the line was before this edit (the =filter of the main list)
+      printf -v "$_ED_BUF" '%s' "$_MS_FTEXT"; printf -v "$_ED_POS" '%s' "${#_MS_FTEXT}"; _TE_ANC=-1
+      [ -n "${_ED_EDITED:-}" ] && "$_ED_EDITED"                              # the loop redraws and follows the new text, as for a typed key
+      [ "$_MS_FACT" = run ] && _ED_PEND=1 ;;
+    *) "$_ED_REDRAW" ;;                                                     # first tap / a key that cannot be typed: only put the cursor back
+  esac
+  return 0
+}
+# a press: ONE place decides what was touched.  The tap on the typed text and the tap on a footer key are handled here for every loop; only the rest goes to _ED_CLICK.
 _bvk_edit_press() {   # rc 2 | 3 = accept
   "${_ED_PARK:-_bvk_blk_park}"
   if ! _bvk_mouse_prow; then "$_ED_REDRAW"; return 0; fi
   _bvk_mouse_hit "$_MS_Y" "$_BVK_CROW"
   if [ "$_MS_KIND" = prompt ]; then
-    if _bvk_prompt_tap "${!_ED_BUF}" "$_ED_POS"; then "$_ED_REDRAW"; else _bvk_mouse_other "$_MS_Y" "$_BVK_CROW"; fi
+    if _bvk_prompt_tap "${!_ED_BUF}" "$_ED_POS"; then "$_ED_REDRAW"; else _BVK_LAST_ITEM=""; _bvk_mouse_pass "$_BVK_PASS_TAP_MS"; fi   # nothing typed there: the touch goes back to the terminal, so the keyboard opens
     return 0
   fi
+  if [ -n "${_ED_FTR_HIT:-}" ] && "$_ED_FTR_HIT" "$_MS_Y" "$_BVK_CROW"; then _bvk_edit_footer; return 0; fi
   if [ -n "${_ED_CLICK:-}" ]; then "$_ED_CLICK"; return $?; fi
   return 0
 }
@@ -1754,7 +1772,7 @@ _multi_prompt_loop_raw() {
   _pos=0
   local $_BVK_ED_HOOKS
   local _ED_BUF=_buf _ED_POS=_pos _ED_MODE=list _ED_REDRAW=_multi_print_input_line _ED_EDITED=_multi_sync
-  local _ED_START=_multi_start _ED_TICK=_multi_tick _ED_WINCH=1 _ED_CLICK=_multi_click _ED_WHEEL=_multi_wheel _ED_NAV=_multi_nav _ED_BYTE=_multi_byte _ED_STTY="$_orig_stty"
+  local _ED_START=_multi_start _ED_TICK=_multi_tick _ED_WINCH=1 _ED_CLICK=_multi_click _ED_WHEEL=_multi_wheel _ED_FTR_HIT=_bvk_mouse_ftr_hit _ED_NAV=_multi_nav _ED_BYTE=_multi_byte _ED_STTY="$_orig_stty"
   _bvk_edit_run
   _bvk_blk_leave
   if [ "${_vp_hint_row:-0}" = 1 ] && [ -n "${_hint_cur:-}" ]; then _hint_cur=""; _bvk_hint_leave; fi

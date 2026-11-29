@@ -1063,12 +1063,7 @@ _rc_click() {      # called by _bvk_edit_run for a press that is not on the type
     pgup) _BVK_LAST_ITEM=""; _nav_jump_to $(( ${_hl_index:-1} - _vp_page_step )) ;;
     pgdn) _BVK_LAST_ITEM=""; _nav_jump_to $(( ${_hl_index:-0} + _vp_page_step )) ;;
     *)
-      if _bvk_mouse_other "$_MS_Y" "$_BVK_CROW"; then            # a footer key (double tap only) or the prompt row (hands the touch back)
-        case "$_MS_FACT" in
-          run)  _buf="$_MS_FTEXT"; _pos=${#_buf}; rc=3 ;;        # u) Up  →  "u" typed and Enter, as if pressed
-          type) _buf="$_MS_FTEXT"; _pos=${#_buf}; _sync_highlight_from_buf ;;   # x-N  →  "x-" typed, the number is yours
-        esac
-      elif _bvk_mouse_hdr_hit "$_MS_Y" "$_BVK_CROW"; then
+      if _bvk_mouse_hdr_hit "$_MS_Y" "$_BVK_CROW"; then          # (a footer key is the engine's: _bvk_edit_footer)
         _BVK_LAST_ITEM=""
         case "$_MS_HKIND" in
           cmd) _bvk_mouse_hdr_ok && { _buf="$_MS_CMD"; _pos=${#_buf}; rc=3; } ;;        # py | ⏰ 0 | 📣 0  →  lang | nf | pn, as if typed
@@ -1175,7 +1170,7 @@ _read_choice_raw() {
   local _rc_wasf=0
   local $_BVK_ED_HOOKS
   local _ED_BUF=_buf _ED_POS=_pos _ED_MODE=list _ED_REDRAW=_print_input_line _ED_EDITED=_rc_edited _ED_PASTE=_rc_paste_text
-  local _ED_START=_rc_start _ED_TURN=_rc_turn _ED_TICK=_rc_tick _ED_WINCH=1 _ED_PRE=_rc_pre _ED_CLICK=_rc_click _ED_WHEEL=_rc_wheel
+  local _ED_START=_rc_start _ED_TURN=_rc_turn _ED_TICK=_rc_tick _ED_WINCH=1 _ED_PRE=_rc_pre _ED_CLICK=_rc_click _ED_WHEEL=_rc_wheel _ED_FTR_HIT=_bvk_mouse_ftr_hit
   local _ED_NAV=_rc_nav _ED_NAVPARK=1 _ED_BYTE=_rc_byte _ED_TYPE=_rc_type_key _ED_STTY="$_orig_stty"
   _bvk_edit_run
   _bvk_blk_leave

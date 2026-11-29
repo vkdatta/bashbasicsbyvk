@@ -430,6 +430,7 @@ _st_deep_on() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_deep_on "$@"; }
 _st_fq_sync() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_fq_sync "$@"; }
 _st_hint_text() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_hint_text "$@"; }
 _st_wipe() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_wipe "$@"; }
+_st_ftr_hit() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_ftr_hit "$@"; }
 _st_click() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_click "$@"; }
 _st_crumb_tap() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_crumb_tap "$@"; }
 _st_wheel() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_wheel "$@"; }
