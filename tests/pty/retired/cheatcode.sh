@@ -25,13 +25,13 @@ for f in "$F"/cmdmap/*/*commands.sh; do source "$f"; done
 _cm_boot
 
 _CM_MAP=main; _CM_RUN_MODE=menu; _cc_collect
-for k in c- m- = loadtime print cc s h q d; do
+for k in c- m- = loadtime p cc s h q d; do
   inlist "$k" && ok "main menu lists $k" || bad "main menu should list $k"
 done
 [ "$(keys | sort | uniq -d | wc -l)" = 0 ] && ok "no command is listed twice" || bad "duplicates"
 
 _CM_MAP=main; _CM_RUN_MODE=text; _cc_collect
-for k in loadtime print cc s h q; do inlist "$k" && ok "a prompt inside a flow lists $k" || bad "text prompt should list $k"; done
+for k in loadtime p cc s h q; do inlist "$k" && ok "a prompt inside a flow lists $k" || bad "text prompt should list $k"; done
 for k in c- m- = d z; do inlist "$k" && bad "a prompt inside a flow must NOT list $k (it would answer Invalid command)" || ok "a prompt inside a flow hides $k"; done
 
 # every listed key really is accepted by the resolver (no "❌ Invalid command" can come out of cc)
@@ -52,7 +52,7 @@ _cm_table_build upgrade; own="$(for i in "${!_ct_key[@]}"; do [ "${_ct_tgt[i]%%:
 [ -z "$own" ] || { inlist "$own" && ok "a menu's own command ($own) is listed" || bad "own command $own missing"; }
 
 _CC_CTX=st; _cc_collect; _CC_CTX=""
-[ "$(keys | paste -sd' ')" = "u q = print loadtime" ] && ok "Settings / Home screens list their own grammar" || { bad "settings list"; keys | paste -sd' '; }
+[ "$(keys | paste -sd' ')" = "u q = p loadtime" ] && ok "Settings / Home screens list their own grammar" || { bad "settings list"; keys | paste -sd' '; }
 
 # ── (2) the prompt side
 _CC_PREFILL="loadtime"; _cc_take; [ "$_CC_TAKEN" = loadtime ] && [ -z "$_CC_PREFILL" ] && ok "a pick is consumed once" || bad "take"

@@ -1154,6 +1154,12 @@ _rc_byte() {        # Ctrl-A / Ctrl-E on an empty line (with text they select al
 _read_choice_raw() {
   choice=""
   [ -n "${BVK_WF_DIR:-}" ] && _wf_list play && { _buf=""; _pos=0; return 0; }   # a workflow answers (bashbasicsbyvk_wf.sh)
+  # the run may just have ENDED (finished / stopped): _wf_done / _wf_fail sent their notice to Notifications and printed nothing, because this screen is on
+  # display.  Draw it fresh in its own place: the notice appears once above it, the 🔔 count is the new one, no row moved under the person's finger.
+  if [ -t 1 ] && (( ${#_BVK_NOTE_Q[@]} )); then
+    local _rc_nl="${_BVK_SCR_EXTRA-}"; _rc_nl="${_rc_nl//[^$'\n']/}"     # the step lines the run printed over the Select row each moved the cursor one row down
+    _vp_redraw_in_place "${#_rc_nl}"
+  fi
   # SCRIPTED INPUT (tests, pipes): stdin is not a terminal → ONE line per prompt, no key reader.  A closed stdin answers q, so no loop can spin on it.
   if [ ! -t 0 ]; then IFS= builtin read -r choice || choice=q; choice="${choice%$'\r'}"; [ -n "${BVK_WF_DIR:-}" ] && _wf_list record; return 0; fi
   _can_nav=false

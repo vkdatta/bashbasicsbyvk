@@ -51,7 +51,7 @@ for _f, _ls in sources.items():
         _m = re.match(r'^([A-Za-z_][A-Za-z0-9_.:-]*)\(\)\s*\{', _l)
         if _m: FUNCS.add(_m.group(1))
 BUILTIN = {'-', '', 'bvk_main_exec'}
-TOOLS = {'print', 'loadtime', 'cc', '?', '=', 'u', 'q'}            # the dispatcher takes these at every prompt
+TOOLS = {'p', 'loadtime', 'cc', '?', '=', 'u', 'q'}            # the dispatcher takes these at every prompt
 FOOT_CALL = re.compile(r'^\s*(_mc_footer\w*|_tm_footer|_ux_pk_footer|_mc_keyed)\b')
 
 def footer_keys(lines):

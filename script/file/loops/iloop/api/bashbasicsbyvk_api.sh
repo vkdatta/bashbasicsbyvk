@@ -824,7 +824,7 @@ api_menu() {
     shopt -u nocasematch
     [ "${_BVK_TO_MAIN:-0}" = 1 ] && break          # q inside a command / prompt of this loop: close to the main loop
     # after an edit / nuke the list is re-fetched (_API_LOADED=0), so numbers and times are current
-    $_ap_fresh && _api_redraw_fresh
+    { $_ap_fresh || _bvk_screen_dirty; } && _api_redraw_fresh      # printed something (a refusal, df -h): fresh below it, never a message inside the screen on display
   done
 
   shopt -u nocasematch

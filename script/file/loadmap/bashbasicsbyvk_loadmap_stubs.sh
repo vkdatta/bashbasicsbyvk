@@ -1441,6 +1441,7 @@ _wf_numbers() { _lm_stub bashbasicsbyvk_wf.sh _wf_numbers "$@"; }
 _wf_load_run() { _lm_stub bashbasicsbyvk_wf.sh _wf_load_run "$@"; }
 _wf_run() { _lm_stub bashbasicsbyvk_wf.sh _wf_run "$@"; }
 _wf_done() { _lm_stub bashbasicsbyvk_wf.sh _wf_done "$@"; }
+_wf_line() { _lm_stub bashbasicsbyvk_wf.sh _wf_line "$@"; }
 _wf_say() { _lm_stub bashbasicsbyvk_wf.sh _wf_say "$@"; }
 _wf_next() { _lm_stub bashbasicsbyvk_wf.sh _wf_next "$@"; }
 _wf_advance() { _lm_stub bashbasicsbyvk_wf.sh _wf_advance "$@"; }

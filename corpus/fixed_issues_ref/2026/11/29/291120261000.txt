@@ -1,0 +1,13 @@
+1. ISSUE IN BRIEF
+The command that prints what is on screen (copy it or save as txt) was typed as print. The owner wants it typed as p. p is the exact command; p-N (the project map of a path) is a different, prefix command and is unchanged.
+
+1. HOW DID YOU DEBUG
+Searched every place the word print is a command: the cmd_def, the .map wiring of every menu, the dispatcher arm in bvk_main_exec, the footer allow-list, the Settings / Home branch, the workflow never-record list, the loadtime tool words, help text, docs and tests. Asked the real resolver (tests/static/lib/dump_resolve.sh) what p, P, p-1 and print resolve to in main, switch, fx, rules, settings and home.
+
+1. CAUSE
+Not a bug: a rename. The name print was written in about 45 files.
+
+1. FIX
+maincommands.sh: cmd_def p (exact, tool). Every map: p .mapto() p. cmdmap.sh: p) bvk_print_cmd. advert.sh, settings_ui.sh, wf.sh, loadtime_report, help text, llms-full.txt, tests updated. print is no longer a command. As with s, h and q, a typed p at a text prompt is the command; @p types the letter.
+
+VERIFIED: static suites (all but the known structure labels:n); mapgen --dry adds nothing; resolver: p runs the print command, P too, p-1 still the path map where it was, print is gone; tests/pty/fast/terminal/loadtime_print.sh and smartload/rename_print.py (p typed at the rename prompt, in a real pty) pass. Not run: the tmux end-to-end part of loadtime_print.sh (tmux is not installed here).

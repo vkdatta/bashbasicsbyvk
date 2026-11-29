@@ -34,7 +34,7 @@
 _LT_ON=0                # 1 = recording
 _LT_PEND=""             # non-empty = a screen change is in progress (exported: Python tools read it)
 _LT_BG=""               # non-empty = this process is a background helper (exported)
-_LT_MUTE=""             # non-empty = a tool command (print / loadtime) is running: record nothing
+_LT_MUTE=""             # non-empty = a tool command (p / loadtime) is running: record nothing
 _LT_LOG=""
 _LT_SCREEN="shell"      # name of the screen the person is looking at
 _LT_MAIN_PID=$$
@@ -134,7 +134,7 @@ _lt_ready() {
   return 0
 }
 
-# Tool commands (print / loadtime) must not count as a screen change themselves.
+# Tool commands (p / loadtime) must not count as a screen change themselves.
 _lt_tool_begin() { _LT_MUTE=1; }
 _lt_tool_end()   { _LT_MUTE=""; _LT_PEND=""; }
 

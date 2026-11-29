@@ -2,7 +2,7 @@
 # ============================================================
 #  PRINT  —  "what is on my screen right now?"  as plain text
 #
-#  Typed at any prompt:   print
+#  Typed at any prompt:   p      (p-N is something else: the project map of a path)
 #  gives the screen exactly as the last menu drew it (header, rows, footer, the "Select:" line)
 #  and offers the same two options as  p- :  1) copy to clipboard   2) save as txt
 #
@@ -14,7 +14,7 @@
 #     echo / printf     plain text printed between menus (recorded by the smart-menu layer)
 #     the prompt line   "Select:" or the text of a question
 #  Nothing is copied while you navigate: the copy is a single variable assignment per redraw.
-#  The ANSI colour / cursor codes are stripped only when  print  is typed.
+#  The ANSI colour / cursor codes are stripped only when  p  is typed.
 # ============================================================
 
 _BVK_SCR_RAW=""        # the last frame a menu drew (with its escape codes)

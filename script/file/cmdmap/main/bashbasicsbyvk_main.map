@@ -67,7 +67,7 @@ clear      .mapto()  clear      from bashbasicsbyvk_maincommands.sh
 sast       .mapto()  sast       from bashbasicsbyvk_maincommands.sh
 sys        .mapto()  sys        from bashbasicsbyvk_maincommands.sh
 kl         .mapto()  kl         from bashbasicsbyvk_maincommands.sh
-print      .mapto()  print      from bashbasicsbyvk_maincommands.sh
+p          .mapto()  p          from bashbasicsbyvk_maincommands.sh
 tidy       .mapto()  tidy       from bashbasicsbyvk_maincommands.sh
 loadtime   .mapto()  loadtime   from bashbasicsbyvk_maincommands.sh
 wf         .mapto()  wf  from bashbasicsbyvk_maincommands.sh

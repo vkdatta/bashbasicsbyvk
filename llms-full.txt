@@ -263,7 +263,7 @@ Every main command, typed at any prompt (`cc` lists the ones the current prompt 
 | `ns` | act | Back to the normal listing |  |
 | `p-` | act | Project map of a path | `p-1` |
 | `pn` | act | Pending uploads — continue, pause, resume, stop |  |
-| `print` | tool | Print what is on screen — copy it or save as txt |  |
+| `p` | tool | Print what is on screen — copy it or save as txt |  |
 | `q` | nav | Close the app |  |
 | `r` | act | Rename items |  |
 | `ram` | util | Memory usage |  |

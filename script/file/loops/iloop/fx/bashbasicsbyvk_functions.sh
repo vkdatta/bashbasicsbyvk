@@ -539,7 +539,7 @@ functions_menu() {
     # a Google Drive was just opened: leave fx so the main screen shows it
     if [ "${_GD_FX_LEAVE:-0}" = 1 ]; then _GD_FX_LEAVE=0; break; fi
 
-    if $_fx_do_fresh; then
+    if $_fx_do_fresh || _bvk_screen_dirty; then      # printed something (a refusal, a result): fresh below it, never a message inside the screen on display
       declare -F _sm_reset >/dev/null 2>&1 && _sm_reset
       _fx_build_items_for_tab
       _fx_set_viewport_for_tab

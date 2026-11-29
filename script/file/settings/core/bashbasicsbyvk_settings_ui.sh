@@ -237,7 +237,7 @@ _st_draw() {
   _ad_from_cmdfn "${_ST_CMDFN:-}"                                                           # the screen's own typed commands (clr, a-2, d ...)
   _ad_accept '?' "Read the whole explanation of the highlighted row" $(( _ST_DESC_TRUNC ? 20 : 0 )) '?' 0 "Full text"   # in the footer only when the text was cut
   _ad_accept '='      "Filter the rows  (=text · Enter keeps it · = + Enter clears it)" 0
-  _ad_accept print    "Print what is on screen — copy it or save as txt" 0
+  _ad_accept p        "Print what is on screen — copy it or save as txt" 0
   _ad_accept loadtime "Load time: what each screen change cost  (loadtime 2 · loadtime all)" 0
   _ad_from_dispatcher "${_CM_MAP:-main}"
   _ad_from_map "${_CM_MAP:-main}" st                                                        # the main words this screen's map runs (h s i -h -auth disk ram ...)
@@ -626,14 +626,14 @@ _st_byte() {          # Enter and Space; every other byte is typed by _st_type_k
         buf=""; cur=-1; top=0
         return 0
       fi
-      # print / loadtime work on every settings screen: wipe the block, run, draw it again
+      # p / loadtime work on every settings screen: wipe the block, run, draw it again
       case "${buf,,}" in
         "?")
           # the whole explanation of the highlighted setting (or of the screen)
           _st_wipe; _st_tty_cooked
           declare -F _st_desc_show >/dev/null 2>&1 && _st_desc_show
           _st_tty_raw; buf=""; return 0 ;;
-        print|loadtime|loadtime\ *)
+        p|loadtime|loadtime\ *)
           _st_wipe; _st_tty_cooked
           if declare -F bvk_main_exec >/dev/null 2>&1; then bvk_main_exec "${buf,,}"
           else echo "  (\"${buf%% *}\" needs the full app: here type a number, u = back, q = close)"; fi   # a stand-alone door has no command runner

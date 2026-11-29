@@ -612,7 +612,7 @@ rules_menu() {
 
     shopt -u nocasematch
     [ "${_BVK_TO_MAIN:-0}" = 1 ] && break          # q inside a command / prompt of this loop: close to the main loop
-    $_rl_fresh && _rl_redraw_fresh
+    { $_rl_fresh || _bvk_screen_dirty; } && _rl_redraw_fresh      # printed something (a refusal, a cancel, df -h): fresh below it, never a message inside the screen on display
   done
 
   shopt -u nocasematch

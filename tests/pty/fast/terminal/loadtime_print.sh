@@ -83,10 +83,10 @@ if command -v tmux >/dev/null 2>&1; then
   tmx_start "$S" 100 40 "$T/d" "env PATH=$B:\$PATH HOME=$H TERM=xterm-256color BVK_LOADMAP=all bash --norc --noprofile $B/o"   # all = nothing loads in the background: the report this test reads has the same length every time
   tmx_wait "$S" 15 "a.txt" || bad "app did not start"
   snd() { tmx_dol "$S" "$1"; }                       # type a line + Enter, wait for the screen to react
-  tmx_line "$S" print "Copy to clipboard" && ok "tmux: print offers copy / save at the main menu" || bad "tmux print"
+  tmx_line "$S" p "Copy to clipboard" && ok "tmux: print offers copy / save at the main menu" || bad "tmux print"
   snd 2; snd "pr.txt"; wait_file 8 "$T/d/pr.txt"
   [ -s "$T/d/pr.txt" ] && grep -q "Select:" "$T/d/pr.txt" && grep -q "a.txt" "$T/d/pr.txt" && ok "tmux: saved screen holds the rows and the Select: line" || bad "tmux saved file"
-  snd s; tmx_line "$S" print "Copy to clipboard" && ok "tmux: print works inside Settings" || bad "tmux print in settings"
+  snd s; tmx_line "$S" p "Copy to clipboard" && ok "tmux: print works inside Settings" || bad "tmux print in settings"
   snd 2; snd "st.txt"; wait_file 8 "$T/d/st.txt"
   grep -q "1) Hidden files\\|Display" "$T/d/st.txt" 2>/dev/null && ok "tmux: Settings screen captured with its first characters" || bad "tmux settings capture"
   tmx_line "$S" loadtime "LOADTIME" 10 && tmx_wait "$S" 2 "Settings" && ok "tmux: loadtime in Settings names the screens" || bad "tmux loadtime"

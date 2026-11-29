@@ -13,7 +13,7 @@
 
 declare -g _WF_HOME="${_WF_HOME:-${BVK_WF_HOME:-$HOME/.bashbasicsbyvk/workflows}}"    # the app sets it first (browse.sh); this covers the file sourced alone
 declare -g _WF_ANSWER="" _WF_MUTE=0
-declare -g _WF_NEVER=" cc print tidy loadtime start_record stop_record "   # tools about the app, not steps of a task
+declare -g _WF_NEVER=" cc p tidy loadtime start_record stop_record "   # tools about the app, not steps of a task
 declare -g _WF_CK="" _WF_CQ="" _WF_FLOW=0   # what the app asks NOW (list | menu | input | pick | confirm) and its text: the 'if' steps read it
 declare -ga _WF_WQ=() _WF_WS=() _WF_WV=() _WF_WE=()   # bashbasicsbyvk_wf_when.txt: question, setting, asked only when, whole-question flag
 declare -g _WF_WI=0 _WF_WLOADED=0 _WF_POS="" _WF_PBAD=""
@@ -65,11 +65,8 @@ _wf_fail() {
   _wf_get at; at="${_WF_G:-0}"; _wf_get name; name="$_WF_G"
   n=${#_XL_T[@]}; (( at < n )) && src="${_XL_S[$at]}"
   (( at >= n && n > 0 )) && { at=$(( n - 1 )); src="${_XL_S[$at]}"; }
-  echo
-  echo "❌ Workflow '$name' stopped at step $(( at + 1 )) of $n"
-  echo "   step:   $src"
-  echo "   reason: $why"
-  echo "   Steps before it are done; nothing after it was run. You are in control now."
+  # never printed into the screen that is on display: it goes to Notifications and above the next fresh screen (bashbasicsbyvk_notify.sh)
+  _bvk_notify -k fail "Workflow '$name' stopped at step $(( at + 1 )) of $n" "step:   $src" "reason: $why" "Steps before it are done; nothing after it was run. You are in control now."
   _wf_off
 }
 # _wf_trip "reason": the app hit a failure.  Running: stop.  Recording: forget the step that caused a refused command.
@@ -318,8 +315,10 @@ _wf_run() {   # NAME [VALUES for the {$name}s: name=value ... | value ...]
   _WF_ARGV=()
   echo "⏩ Running workflow '${name%.xlr8}' from $path"
 }
-_wf_done() { _wf_get name; [ -t 1 ] && builtin printf '\r\033[K'; echo "✅ Workflow '$_WF_G' finished: all ${#_XL_T[@]} steps."; _wf_off; }
-_wf_say() { [ -t 1 ] && builtin printf '\r\033[K'; echo "⏩ $(( $1 + 1 ))/${#_XL_T[@]}  ${_XL_S[$1]}"; }
+_wf_done() { _wf_get name; _bvk_notify -k done "Workflow '$_WF_G' finished: all ${#_XL_T[@]} steps."; _wf_off; }   # to Notifications + above the next fresh screen, never inside the one on display
+# a step's progress line: the Select row it replaces is wiped first (the screen is redrawn fresh right after: the step is answered, no prompt stays)
+_wf_line() { [ -t 1 ] && builtin printf '\r\033[K'; echo "$1"; }
+_wf_say() { _wf_line "⏩ $(( $1 + 1 ))/${#_XL_T[@]}  ${_XL_S[$1]}"; }
 # the next step that needs a prompt -> _WF_AT.  from / on are settled here.  rc 1 = the run is over (done or failed)
 _wf_next() {   # SCREEN ('' = not a list screen)
   local at t
@@ -499,10 +498,10 @@ _wf_flow() {   # IDX of an if / else / end if -> _WF_FLOW = the index of the ste
   else
     local why=""
     if [ "${_XL_A[$at]}" = asked ] && [ -z "${_XL_K[$at]}" ] && _wf_when_find "${_XL_Q[$at]}"; then _wf_when_why "$_WF_WI"; why="  ($_XL_OUT)"; fi
-    [ -t 1 ] && builtin printf '\r\033[K'; echo "⏩ $(( at + 1 ))/${#_XL_T[@]}  skipped: ${_XL_S[$at]}$why"; _WF_FLOW=$(( ${_XL_J[$at]} + 1 ))
+    _wf_line "⏩ $(( at + 1 ))/${#_XL_T[@]}  skipped: ${_XL_S[$at]}$why"; _WF_FLOW=$(( ${_XL_J[$at]} + 1 ))
   fi
 }
-_wf_skip() { echo "⏩ $(( _WF_AT + 1 ))/${#_XL_T[@]}  not asked this time: ${_XL_S[$_WF_AT]}"; _wf_advance; _wf_next "$1"; }
+_wf_skip() { _wf_line "⏩ $(( _WF_AT + 1 ))/${#_XL_T[@]}  not asked this time: ${_XL_S[$_WF_AT]}"; _wf_advance; _wf_next "$1"; }
 
 # ── hook: a list screen ────────────────────────────────────────────────────
 # reads choice (when recording) / sets choice (when running)

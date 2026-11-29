@@ -5,6 +5,6 @@ Links, Backup, Saved Surf, Snapshots and Cloud Surf are managed from any device 
 Unfinished uploads (up-, ux-, backup, save-, snapshots) are never lost: Wi-Fi off, Ctrl-C, Ctrl-Z or kill keeps the encrypted data and what already arrived. A lost connection is waited out automatically; type pn (Pending) to continue, pause, resume, or stop-for-good an upload (stop deletes the incomplete blobs). p = pause while uploading. The server keeps unfinished uploads for 3 days.
 Every link page shows who shared it (mail + d30) with a Copy button and a Report abuse link to <your worker>/help. Reports about pirated, adult, illegal or harmful content go to the admin, who can restrict the link or suspend the account.
 
-print  - capture the screen as drawn (copy to clipboard or save as txt); works in every menu.
+p      - capture the screen as drawn (copy to clipboard or save as txt); works in every menu.
 loadtime [N|all|full] - what consumed the time since the previous screen, ranked, with network timings. VK_LOADTIME=0 disables.
 cc     - cheat codes: a list of every command the current prompt accepts. =lo filters it, pick a row and the command is typed into the prompt for you; nothing runs until you press Enter (c- waits for its numbers: c-1-5). Works in every menu and prompt.

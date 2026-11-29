@@ -7,7 +7,7 @@
 #   HANDLER bvk_main_exec  → can be run from any menu / prompt (nav, util)
 #           -              → handled by the list loop itself (act, filter)
 #   CLASS   nav | util | tool | act | filter | danger
-#           tool = works at EVERY prompt, even inside a flow (print, loadtime)
+#           tool = works at EVERY prompt, even inside a flow (p, loadtime)
 #
 # Menus never copy these. A menu's .map either wires an ID from here
 # ("p-  .mapto()  p-  from bashbasicsbyvk_maincommands.sh"), replaces it with its own, or blocks it.
@@ -92,7 +92,7 @@ cmd_def ram      exact  bvk_main_exec  util   "Memory usage"
 cmd_def clear    exact  bvk_main_exec  util   "Forget the command cache (hash -r)"
 cmd_def sast     exact  bvk_main_exec  util   "Static security scan"
 cmd_def sys      exact  bvk_main_exec  util   "System information: OS, device, CPU, memory, disk, battery"
-cmd_def print    exact  bvk_main_exec  tool   "Print what is on screen — copy it or save as txt"
+cmd_def p        exact  bvk_main_exec  tool   "Print what is on screen — copy it or save as txt (p; not p-N, the path map)"
 cmd_def tidy     exact  bvk_main_exec  tool   "🧶 Template ID of this menu — copy it or save as txt"
 cmd_def loadtime word   bvk_main_exec  tool   "Load time: what each screen change cost (loadtime 2 · loadtime all)"
 cmd_def cc       exact  bvk_main_exec  tool   "Cheat codes — pick a command, it lands in the prompt"

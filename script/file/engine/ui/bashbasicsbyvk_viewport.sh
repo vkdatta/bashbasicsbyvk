@@ -776,6 +776,7 @@ _vp_rerender() {
 _vp_render_fresh() {
   [ "${_SL_WANT:-0}" = 1 ] && _sl_ready          # smartload: the wait is over; wipe its bar before this screen is drawn
   declare -F _cm_abort_report >/dev/null 2>&1 && _cm_abort_report   # a cancelled flow: say why, once, above the menu
+  (( ${#_BVK_NOTE_Q[@]} )) && _bvk_notice_flush                      # finished / failed work (_bvk_notify): printed once, ABOVE this fresh screen, never inside one that stays on display
   _hint_cur="?"          # a fresh screen: whatever sits under the prompt is unknown, repaint the hint row
   _lt_b "draw: header + footer layout"
   _vp_build_chrome
@@ -789,8 +790,21 @@ _vp_render_fresh() {
   $_vp_input_fn
 }
 
-_vp_redraw_in_place() {
-  local up=$(( _blk_h - 1 ))
+# THE redraw rule of every loop that keeps a screen on display (owner's rule, 2026-11-29): the screen is never edited by a message.
+# A handler that PRINTED something (a refusal, a result, df -h, a prompt's text) leaves the cursor below the block, so the loop must
+# draw its screen fresh below it; a handler that printed nothing (a live filter key, a tab move) needs no redraw.
+# _BVK_SCR_EXTRA is "plain output printed after the last drawn frame" (the echo / printf shims record it; a frame draw resets it);
+# cursor moves and colours do not count, a pipe records nothing (so scripted runs behave as before).
+#     $_x_fresh || _bvk_screen_dirty  →  draw the screen fresh
+_bvk_screen_dirty() {
+  local t="${_BVK_SCR_EXTRA-}" re=$'\033\\[[0-9;?]*[A-Za-z]'
+  [ -n "$t" ] || return 1
+  while [[ "$t" =~ $re ]]; do t="${t//"${BASH_REMATCH[0]}"/}"; done
+  [[ "$t" == *[![:space:]]* ]]
+}
+
+_vp_redraw_in_place() {          # [ROWS_BELOW]: rows the cursor has moved below the block's last row (lines printed after the frame)
+  local up=$(( _blk_h - 1 + ${1:-0} ))
   local rows
   rows=$(_term_rows)
   (( up > rows - 1 )) && up=$(( rows - 1 ))

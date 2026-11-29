@@ -9,7 +9,7 @@ def pop(home, work):
 a = PtyApp(ROOT, 100, 40, pop, env=dict(VK_SMARTLOAD_GRACE_MS='300'))
 a.send('r\r', until=lambda: 'Select items to rename' in a.text())
 a.send('1\r', until=lambda: 'New:' in a.text())
-a.send('print\r', until=lambda: 'Copy to clipboard' in a.text())
+a.send('p\r', until=lambda: 'Copy to clipboard' in a.text())
 a.send('u\r', until=lambda: 'Copy to clipboard' not in a.text().split('Old:')[-1])
 a.wait(lambda: 'Working' in a.text(), 2.5)          # the bar (if the bug is back) shows after the 300 ms grace
 t = a.text()

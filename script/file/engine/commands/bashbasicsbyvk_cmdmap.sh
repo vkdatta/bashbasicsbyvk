@@ -289,7 +289,7 @@ _cm_resolve() {
   _CM_HANDLER="$handler"
   local fromfile="${tgt%%:*}" in_main=0
   [ "${_ct_map[best]}" = "main" ] && in_main=1
-  # a "tool" (print, loadtime) works at EVERY prompt: it only reads state, it never changes where you are
+  # a "tool" (p, loadtime) works at EVERY prompt: it only reads state, it never changes where you are
   if [ "$class" = tool ] && [ "$fromfile" = bashbasicsbyvk_maincommands.sh ] && declare -F "$handler" >/dev/null 2>&1; then
     _CM_ACT=run; return 0
   fi
@@ -470,7 +470,7 @@ bvk_main_exec() {
     sast)   bashbasicsbyvk_sast ;;
     sys)    bashbasicsbyvk_sys ;;
     -auth)  auth_menu ;;
-    print)  bvk_print_cmd ;;
+    p)      bvk_print_cmd ;;
     tidy)   bvk_tidy_cmd ;;
     loadtime|loadtime\ *) bvk_loadtime_cmd "$c" ;;
     cc)     bvk_cc_cmd ;;
@@ -527,7 +527,7 @@ _cm_read_choice() {
     _read_choice_raw
     _cm_gate_choice && return 0
     # a message is on screen; draw the menu again below it (same convention as _bvk_invalid).
-    # A command that opened a smart menu (print → "1) Copy …") leaves ITS rows in the row cache: rebuild them.
+    # A command that opened a smart menu (p → "1) Copy …") leaves ITS rows in the row cache: rebuild them.
     # A menu whose list order depends on a setting (Settings › Display › Sort order typed as  s ) names a hook in
     # _vp_after_cmd_fn: it re-applies that setting to the menu's own arrays before the redraw.
     [ -n "${_vp_after_cmd_fn:-}" ] && "$_vp_after_cmd_fn"

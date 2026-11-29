@@ -80,11 +80,11 @@ _ad_open() {
 }
 
 # cc's two tabs: is KEY a GENERAL command (works on every screen) or MENU SPECIFIC (only this menu handles it)?
-#   general = the free keys (u q h cc), rf =, print / loadtime, and every key the map wires to a main command run by bvk_main_exec
+#   general = the free keys (u q h cc), rf =, p / loadtime, and every key the map wires to a main command run by bvk_main_exec
 _ad_is_general() {
   local k="${1,,}"
   [ -n "${_AD_GEN[$k]+x}" ] && return 0
-  case "$_AD_FREE_KEYS$_AD_GENERAL_KEYS print loadtime " in *" $k "*) return 0 ;; esac
+  case "$_AD_FREE_KEYS$_AD_GENERAL_KEYS p loadtime " in *" $k "*) return 0 ;; esac
   return 1
 }
 

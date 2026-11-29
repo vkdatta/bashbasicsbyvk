@@ -4,7 +4,7 @@
 #
 #  Typed at any prompt that takes u or q:   tidy
 #  prints the TEMPLATE ID of the screen you are on (6 letters / digits, e.g. K7M2QX) and asks what to do with it,
-#  the same two options as  print  and  p- :   1) copy to clipboard   2) save as txt
+#  the same two options as  p  and  p- :   1) copy to clipboard   2) save as txt
 #
 #  A template ID names a LAYOUT TEMPLATE, not a screen: every screen built on the same template has the same ID
 #  (Delete and Rename are both "step menu").  Why: to tell the agent "make every menu with template ID A look like template ID B"

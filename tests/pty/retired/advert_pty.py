@@ -99,7 +99,7 @@ for name, path, mp in SCREENS:
         NOTE = ('❌', '🔴', '📜', '❗', '💡')
         def body(a): return [l for l in rows(a)[1:-1] if not l.strip().startswith(NOTE)]    # the screen without its first (status) row, the prompt and a note
         a.line('='); a.settle(0.4); home_body = body(a)
-        universe = sorted((set(map_words(mp)) | (set(map_words('main')) if mp == 'main' else set()) | C | F | {'?', 'print', 'cc', 'loadtime', 'clr', 'a', 'd'}) - NEVER - STRUCT)
+        universe = sorted((set(map_words(mp)) | (set(map_words('main')) if mp == 'main' else set()) | C | F | {'?', 'p', 'cc', 'loadtime', 'clr', 'a', 'd'}) - NEVER - STRUCT)
         accepted = set(); unjudged = set(); control = None
         for w in universe:
             if w in DANGER: unjudged.add(w); continue

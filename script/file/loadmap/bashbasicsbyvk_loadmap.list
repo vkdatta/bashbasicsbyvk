@@ -1,8 +1,8 @@
 [fg]
 bashbasicsbyvk_loadmap.sh|||BOOTSTRAP: the loader itself. o sources it before this list is read; the loader skips it
 bashbasicsbyvk_loadtime.sh|||the load-time recorder: first, so the loading of the scripts is on its timeline (o runs _lt_init right after it)
-bashbasicsbyvk_smartload.sh|||the loading bar; its shims are called by print / smartmenu, so it loads before them
-bashbasicsbyvk_print.sh|||the `print` command shim; reads what the last frame drew
+bashbasicsbyvk_smartload.sh|||the loading bar; its shims are called by p / smartmenu, so it loads before them
+bashbasicsbyvk_print.sh|||the `p` (print) command shim; reads what the last frame drew
 bashbasicsbyvk_smartmenu.sh|||smart menus + the `read` shim every prompt goes through
 bashbasicsbyvk_advert.sh|||the advertiser: menus declare their commands once; cc and the footer only render that list (budget 50, cc 0, footer 10)
 bashbasicsbyvk_menuchrome.sh|||footer keys / menu chrome

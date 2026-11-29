@@ -67,7 +67,7 @@ disk       .mapto()  disk       from bashbasicsbyvk_maincommands.sh
 ram        .mapto()  ram        from bashbasicsbyvk_maincommands.sh
 clear      .mapto()  clear      from bashbasicsbyvk_maincommands.sh
 sast       .mapto()  block()
-print      .mapto()  print      from bashbasicsbyvk_maincommands.sh
+p          .mapto()  p          from bashbasicsbyvk_maincommands.sh
 tidy       .mapto()  tidy       from bashbasicsbyvk_maincommands.sh
 loadtime   .mapto()  loadtime   from bashbasicsbyvk_maincommands.sh
 wf         .mapto()  block()

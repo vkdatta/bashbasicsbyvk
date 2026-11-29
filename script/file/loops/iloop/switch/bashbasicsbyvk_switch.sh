@@ -693,7 +693,7 @@ switch_menu() {
     [ "${_BVK_TO_MAIN:-0}" = 1 ] && break          # q inside a command / prompt of this loop: close to the main loop
 
     # ── Re-render after action
-    if $_sw_do_fresh; then
+    if $_sw_do_fresh || _bvk_screen_dirty; then      # printed something (a refusal, a result): fresh below it, never a message inside the screen on display
       declare -F _sm_reset >/dev/null 2>&1 && _sm_reset
       _sw_build_items_for_tab
       _sw_set_viewport_for_tab

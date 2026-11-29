@@ -11,7 +11,7 @@ source "$F/engine/ui/bashbasicsbyvk_menuchrome.sh" 2>/dev/null
 
 echo "=== PART 1: Settings/Home engine (_st_run) — what cc lists vs what the screen accepts ==="
 # cc list for ctx=st is hard-coded in _cc_collect
-CC_ST="u q = print loadtime"
+CC_ST="u q = p loadtime"
 echo "cc (st ctx) lists: $CC_ST"
 for m in settings home pending; do
   _CM_TBL_MAP=""; _cm_table_build "$m"

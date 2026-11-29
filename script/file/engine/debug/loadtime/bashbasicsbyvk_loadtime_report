@@ -22,7 +22,7 @@ import ssl
 import sys
 import time
 
-TOOL_WORDS = ("print", "loadtime")
+TOOL_WORDS = ("p", "loadtime")
 NET_PHASES = (("DNS lookup", "dns"), ("TCP connect", "tcp"), ("TLS handshake", "tls"),
               ("server wait (request sent → first byte)", "wait"), ("download", "dl"))
 

@@ -180,6 +180,7 @@ _xui_loop() {
     [ "${_BVK_TO_MAIN:-0}" = 1 ] && return 0      # q here or in a deeper screen / prompt: close to the main loop
     case "$rc" in
       0) _xui_fresh ;;
+      1) _bvk_screen_dirty && _xui_fresh ;;      # the handler printed something (a refusal, a result): the screen is drawn fresh below it, never left with a message inside
       2) return 0 ;;
       3) _xui_tab_redraw ;;
     esac

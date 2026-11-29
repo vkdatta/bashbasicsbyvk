@@ -11,9 +11,9 @@ p = os.path.join(bvk.F, 'engine', 'debug', 'tidy', 'bashbasicsbyvk_tidy_gen')
 spec = spec_from_loader('tidy_gen', SourceFileLoader('tidy_gen', p)); g = module_from_spec(spec); spec.loader.exec_module(g)
 rs = g.rows(); R.check(len(rs) + 3)
 for b in g.problems(rs, g.functions(), g.maps()): R.add('tidy:list:' + re.sub(r'\W+', '_', b)[:60], b)
-for m, v in sorted(bvk.parse_maps().items()):                       # a map that answers print answers tidy
+for m, v in sorted(bvk.parse_maps().items()):                       # a map that answers p answers tidy
     txt = bvk.read(v['file']); R.check()
-    if re.search(r'^print\s+\.mapto\(\)', txt, re.M) and not re.search(r'^tidy\s+\.mapto\(\)', txt, re.M): R.add('tidy:map:' + m, 'map %s answers print but not tidy' % m)
+    if re.search(r'^p\s+\.mapto\(\)', txt, re.M) and not re.search(r'^tidy\s+\.mapto\(\)', txt, re.M): R.add('tidy:map:' + m, 'map %s answers p but not tidy' % m)
 # the processor itself: every template loads and passes its own check (bash, no app start: the definer + the processor only)
 import subprocess
 T = os.path.join(bvk.F, 'templates')
