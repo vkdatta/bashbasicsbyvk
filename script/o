@@ -85,7 +85,7 @@ while true; do
   _lt_b "count items in this folder"; total=$(count_items_in_path "$path"); _lt_e
 
   imaginary_mode=false
-  _filter_reset_state
+  _filter_reset_state            # every round starts unfiltered; a filter that was on before a screen switch is put back by _read_choice_filtered (_filter_keep_*, filter.sh)
   items=()
   _hl_index=0
 

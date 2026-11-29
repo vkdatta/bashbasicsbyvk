@@ -601,13 +601,82 @@ _filter_commit() {
   _vp_render_from_top
 }
 
+# ── THE rule: a filter that is on stays on across a screen switch ───────────
+# Every loop rebuilds its list at the top of each round (_filter_reset_state + a fresh scan), so a command that opens another screen
+# (s, h, fx, sw, wf, -h, f, i ...) and comes back used to wipe the filter, while cc (it never leaves the read) kept it.  Now ONE pair
+# of functions, called from _read_choice_filtered (the reader of every loop, so no loop has its own copy):
+#   _filter_keep_capture   a command was typed while a filter is on → remember the filter for THIS place of THIS loop
+#   _filter_keep_restore   the same loop reads again at the same place with the filter gone → apply it again, to the FRESH list
+# "Place" = the loop (its function), the folder / sub-level / tab it shows (_FK_WHERE, the tab variables of tabmenu) — so going into a
+# folder, up, to another tab or to another loop leaves the old filter behind, as before.  A note is used once (restore consumes it).
+# A loop of another owner that reads at the same depth or shallower is not an ancestor: whatever it left behind is stale and dropped.
+# The Workflows list (wf) is a place of its own on the SAME loop: notes of the folder it was typed in wait there until  u  comes back.
+# A new screen that shows "where am I" in one more variable adds its name to _FK_WHERE; nothing else changes.
+declare -ga _FK_REC=()          # notes: owner US depth US where US force US query  (US = $'\037')
+declare -g  _FK_SIG=""
+_FK_WHERE="path group_prefix _fav_on _fx_adf_cur_staging _rl_cur _AU_SCREEN _AU_PLAN_LEVEL _API_SVC _XUI_DEPTH"
+
+_filter_is_on() { [ -n "${_filter_query:-}" ]; }
+
+_filter_keep_sigset() {          # → _FK_SIG (a global: no subshell on every command)
+  local v; _FK_SIG="${_gv_crumbs[*]-}"
+  for v in $_FK_WHERE "${_TM_VAR[@]}"; do _FK_SIG+="|${!v-}"; done
+}
+
+_filter_keep_capture() {         # $1 owner (the loop's function)  $2 its call depth
+  local US=$'\037' r n=()
+  _filter_keep_sigset
+  for r in "${_FK_REC[@]}"; do [[ "$r" == "$1$US$2$US$_FK_SIG$US"* ]] || n+=("$r"); done     # an older note of this very place
+  _filter_is_on && n+=("$1$US$2$US$_FK_SIG$US${_filter_force_rec:-false}$US$_filter_query")
+  _FK_REC=("${n[@]}")
+}
+
+_filter_keep_restore() {         # $1 owner  $2 depth
+  (( ${#_FK_REC[@]} )) || return 0
+  local US=$'\037' r n=() hit="" ro rd rest rf rq
+  _filter_keep_sigset
+  for r in "${_FK_REC[@]}"; do
+    ro="${r%%"$US"*}"; rest="${r#*"$US"}"; rd="${rest%%"$US"*}"
+    if [ "$ro" != "$1" ]; then
+      [ "$rd" -ge "$2" ] || n+=("$r")                      # an ancestor's note waits; a loop that was left (same depth or shallower) leaves a stale one
+    elif [[ "$r" == "$1$US$2$US$_FK_SIG$US"* ]]; then
+      hit="$r"                                             # this place: used below, once
+    elif _wfv_on; then
+      n+=("$r")                                            # on the Workflows list the notes of this loop wait for  u
+    fi
+  done
+  _FK_REC=("${n[@]}")
+  [ -n "$hit" ] || return 0
+  _filter_is_on && return 0                                # the loop kept its filter itself (it did not rebuild): nothing to put back
+  rest="${hit#"$1$US$2$US$_FK_SIG$US"}"; rf="${rest%%"$US"*}"; rq="${rest#*"$US"}"
+  [ "${_SL_WANT:-0}" = 1 ] && _sl_pulse                    # smartload: this moves the cursor by hand
+  builtin printf '\033[?25l'                               # no white box on the prompt while a recursive search runs
+  _filter_force_rec="$rf"
+  if ${imaginary_mode:-false}; then
+    _imag_filter_query="$rq"
+    _imag_filter_apply                                     # redraws by itself
+  else
+    [ "${#_filter_src[@]}" -eq 0 ] && _filter_snapshot
+    _filter_query="$rq"
+    _filter_apply
+    _hl_index=0
+    _vp_count
+    _vp_cache_reset
+    _vp_prime_rows
+    _vp_redraw_in_place
+  fi
+  builtin printf '\033[?25h'
+}
+
 # Drop-in replacement for _read_choice in every loop.
 _read_choice_filtered() {
+  local _fk_o="${FUNCNAME[1]:-main}" _fk_d="${#FUNCNAME[@]}"
+  _filter_keep_restore "$_fk_o" "$_fk_d"                   # back from a screen this loop opened: the filter it had is on again
   while true; do
     _read_choice
     case "$choice" in
       =*) _filter_commit ;;
-      *)  return 0 ;;
+      *)  _filter_keep_capture "$_fk_o" "$_fk_d"; return 0 ;;
     esac
   done
 }
