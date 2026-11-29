@@ -46,6 +46,7 @@ cmd_def z        exact  -              act    "Organise by year, month, extensio
 cmd_def fs       exact  -              act    "Force-show every item (big folder)"
 cmd_def ns       exact  -              act    "Back to the normal listing"
 cmd_def fa       word   -              act    "Favourite — add an alias"  "fa 3"
+cmd_def xe       exact  -              act    "Exclude list"
 cmd_def rf       exact  bvk_main_exec  util   "Refresh — the main list reloads the shell, every other screen redraws"
 cmd_def l-       prefix -              act    "Lock items"               "l-1,3"
 cmd_def ul-      prefix -              act    "Unlock items"             "ul-1,3"

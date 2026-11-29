@@ -46,9 +46,10 @@ Snapshot targets|*	The files and folders this device snapshots. Pick one to open
 Snapshot list|*	The saved copies of a file or folder. Pick one to restore it into a new folder, to change how long it is kept, or to delete it. Snapshots cannot be renamed.
 Snapshot target|*	One file or folder on the snapshot list. Open its saved copies, or stop snapshotting it.
 Snapshot|*	One saved copy. Restore it into a new folder here, change how long it is kept, or delete it for good.
-Exclude List for Recents|*	Files and folders that match a rule below never show up in the Recents tab. Pick a rule by its number to edit or remove it. Type a to add a rule, r to remove one, e to edit the rules file by hand. A rule only hides items from Recents; nothing is deleted or moved.
-Exclude What?|*	Pick what the new rule should look for. A file rule matches the name of a file; a folder rule matches the name of a folder and hides everything inside it. Equals is the exact name, from path is one exact place on this device. The next question asks for the text.
-Remove from exclude list|*	Pick the rule to remove. The files or folders it was hiding can show up in Recents again. Nothing is deleted. The list stays open so you can remove more than one; u goes back.
+Exclude List|specific	Rules for this search only. They apply to the search you are in (or to this visit to Recents) and are erased when it ends. Add one when you just want to hide something for now.
+Exclude List|general	Rules that are kept and apply to every search (or to Recents every time). Switch a rule off with x and its number; it stays in the list.
+Exclude What?|*	Pick what the new rule should look for. A file rule matches the name of a file; a folder rule matches the name of a folder and hides everything inside it. Equals is the exact name, from path is one exact place on this device. The next question asks for the text. The rule goes into the tab you came from (Specific or General).
+Remove from exclude list|*	Pick the rule to remove. The files or folders it was hiding can show up again. Nothing is deleted. The list stays open so you can remove more than one; u goes back.
 Sort order|*	Decide how the items in this list are put in order. The row with the mark is the order in use now. The change happens immediately and is remembered. It only changes the order on the screen; no file is renamed or moved.
 Sort order|az	Alphabetical order from A to Z, like a dictionary. Good for finding something when you know its name.
 Sort order|za	Reverse alphabetical order, from Z back to A. Useful when the names you want tend to be near the end of the alphabet, for example files named with dates that count upwards.

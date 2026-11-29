@@ -36,6 +36,19 @@ declare -g  _filter_force_rec=false    # this query was typed with "==" → recu
 #   include  filter also matches hidden files, even if they are not shown
 #   exclude  filter never shows hidden files, even if they are shown
 
+# ── Exclude list (xe) for the filters ──────────────────────────────────────────────────────────────
+# Files and folders that match a rule never show up in a filter's results.  The rules, the screen and the matcher are shared with Recents
+# (bashbasicsbyvk_exclude.sh); the filter has its OWN lists: general = this file, specific = a temp list that lasts for one search.
+_XE_FILTER_FILE="${HOME}/.bashbasicsbyvk/filter_exclude.conf"
+# _filter_xe_prep   rc 0 when a rule applies to the search about to run (the rules are loaded: _xe_hit); only a real folder view is filtered
+_filter_xe_prep() {
+  [ -s "$_XE_FILTER_FILE" ] || [ "${_XE_SPEC_LIVE_filter:-0}" = 1 ] || return 1      # nothing written: the exclude file is not even loaded
+  _filter_rec_context || return 1
+  _xe_rules filter || return 1
+  [ "${_XE_SPEC_LIVE_filter:-0}" = 1 ] && _XE_SPEC_USED_filter=1                    # the Specific list has been used by a search: it is erased with that search
+  return 0
+}
+
 # true/false: should the imaginary (grouped) scan look at hidden files?
 _filter_effective_hidden() {
   case "${filter_hidden_mode:-respect}" in
@@ -137,9 +150,10 @@ _filter_hint_text() {
 # sorted like the folder view. Folder symlinks are not followed (no loops);
 # hidden folders are not entered unless hidden files are in play.
 _filter_rec_scan() {
-  local q="$1" hid
+  local q="$1" hid xf=""
   hid="$(_filter_effective_hidden)"
-  python3 - "$path" "$q" "${filter_mode:-partial}" "$hid" "${sort_mode:-az}" <<'PYEOF'
+  _filter_xe_prep && xf="$(_xe_files filter)"          # the exclude rule files (xe): the walk skips an excluded folder, it is never entered
+  BVK_XE_FILES="$xf" python3 - "$path" "$q" "${filter_mode:-partial}" "$hid" "${sort_mode:-az}" <<'PYEOF'
 import os, sys
 root, q, mode, hid, sm = sys.argv[1:6]
 q = q.lower(); show_hidden = hid == "true"
@@ -147,12 +161,52 @@ hits = []
 def match(n):
     n = n.lower()
     return n.startswith(q) if mode == "exact" else q in n
+# exclude rules: the same kinds and the same meaning as _xe_hit (bashbasicsbyvk_exclude.sh)
+xl = []
+for fp in os.environ.get("BVK_XE_FILES", "").split("\n"):
+    if not fp: continue
+    try:
+        for line in open(fp, encoding="utf-8", errors="replace"):
+            t = line.strip()
+            if not t or t[0] in "#!": continue
+            kv = t.split(None, 1)
+            if len(kv) == 2: xl.append((kv[0].lower(), kv[1].strip()))
+    except OSError:
+        pass
+home = os.path.expanduser("~")
+def tilde(v): return home + v[1:] if v.startswith("~") else v
+def xl_hit(p, isdir, folders_only=False):
+    bn = p.rsplit("/", 1)[-1]
+    parts = [x for x in (p if isdir else p.rsplit("/", 1)[0]).split("/") if x]
+    for k, v in xl:
+        if k == "foldername":
+            if "/" + v + "/" in p + "/": return True
+        elif k == "dirpath":
+            if (p + "/").startswith(tilde(v).rstrip("/") + "/"): return True
+        elif k.startswith("foldername-"):
+            for x in parts:
+                if (k == "foldername-contains" and v in x) or (k == "foldername-starts" and x.startswith(v)) or (k == "foldername-ends" and x.endswith(v)): return True
+        elif folders_only: continue
+        elif k == "filename":
+            if bn == v: return True
+        elif k == "filename-contains":
+            if v in bn: return True
+        elif k == "filename-starts":
+            if bn.startswith(v): return True
+        elif k == "filename-ends":
+            if bn.endswith(v): return True
+        elif k == "filepath":
+            if p == tilde(v): return True
+    return False
 for dp, dns, fns in os.walk(root, followlinks=False):
     if not show_hidden:
         dns[:] = [d for d in dns if not d.startswith(".")]
         fns = [f for f in fns if not f.startswith(".")]
-    for n in dns + fns:
-        if match(n):
+    alld = list(dns)
+    if xl:
+        dns[:] = [d for d in dns if not xl_hit(os.path.join(dp, d), True, True)]     # an excluded folder is not entered
+    for n in alld + fns:
+        if match(n) and not (xl and xl_hit(os.path.join(dp, n), n in alld)):
             hits.append(os.path.join(dp, n))
 def key_stat(p, f):
     try:
@@ -223,15 +277,16 @@ _filter_apply() {
   items=()
   _filter_map=()
   _filter_map_active=true
-  local f bn bl i=0
+  local f bn bl i=0 xl=false
+  _filter_xe_prep && xl=true                           # exclude list (xe): a file or folder with a rule never shows
   for f in "${_filter_src[@]}"; do
     bn="${f##*/}"
     if [ "$hm" = "exclude" ] && [[ "$bn" == .* ]]; then i=$(( i + 1 )); continue; fi
     bl="${bn,,}"
     if [ "${filter_mode:-partial}" = "exact" ]; then
-      [[ "$bl" == "$q"* ]] && { items+=("$f"); _filter_map+=("$i"); }
+      [[ "$bl" == "$q"* ]] && { $xl && _xe_hit "$f" || { items+=("$f"); _filter_map+=("$i"); }; }
     else
-      [[ "$bl" == *"$q"* ]] && { items+=("$f"); _filter_map+=("$i"); }
+      [[ "$bl" == *"$q"* ]] && { $xl && _xe_hit "$f" || { items+=("$f"); _filter_map+=("$i"); }; }
     fi
     i=$(( i + 1 ))
   done
@@ -239,6 +294,7 @@ _filter_apply() {
 }
 
 _filter_clear() {
+  [ "${_XE_SPEC_LIVE_filter:-0}" = 1 ] && _xe_spec_end filter      # the search is over: its Specific exclude list goes with it
   items=("${_all_items[@]}")
   _REC_LABEL=(); _filter_rec_active=false; _filter_force_rec=false
   _filter_query=""
@@ -322,6 +378,33 @@ for p in paths:
 PYEOF
 }
 
+# _imag_filter_regroup PATH...   group_counts / group_chars again from these paths (same grouping rule as the scan: group_key of browse.sh)
+_imag_filter_regroup() {
+  local _rf tag a b
+  _rf="$(_bvk_tmp)"
+  printf '%s\n' "$@" >"$_rf"
+  group_counts=(); group_chars=()
+  while IFS=$'\t' read -r tag a b; do
+    [ "$tag" = G ] && { group_counts["$a"]="$b"; group_chars+=("$a"); }
+  done < <(_bvk_py_group "$group_prefix" "$_rf" <<'PYEOF'
+import sys
+n = len(sys.argv[1])
+counts = {}
+order = []
+for line in open(sys.argv[2], encoding="utf-8", errors="replace"):
+    tail = line.rstrip("\n").rsplit("/", 1)[-1].lower()[n:]
+    ch = group_key(tail[0] if tail else "")
+    if ch not in counts:
+        counts[ch] = 0
+        order.append(ch)
+    counts[ch] += 1
+for ch in order:
+    print(f"G\t{ch}\t{counts[ch]}")
+PYEOF
+)
+  rm -f "$_rf"
+}
+
 _imag_filter_apply() {
   local q; if [ "${#_imag_filter_query}" -gt 255 ]; then q=$'\001'; else q="${_imag_filter_query,,}"; fi   # longer than any file name: matches nothing
   local threshold="${index_mode_threshold:-200}"
@@ -362,6 +445,14 @@ _imag_filter_apply() {
   done <"$_gf"
   rm -f "$_gf"
 
+  # exclude list (xe): drop what a rule hides; the scan counted it in the groups, so they are counted again when the groups stay
+  local _xn=0 _xp
+  if _filter_xe_prep; then
+    local -a _xk=()
+    for _xp in "${_paths[@]}"; do _xe_hit "$_xp" && { _xn=$(( _xn + 1 )); continue; }; _xk+=("$_xp"); done
+    _paths=("${_xk[@]}")
+  fi
+
   local tot="${#_paths[@]}"
   _filter_query="$_imag_filter_query"
   _imag_filter_committed=true
@@ -380,6 +471,7 @@ _imag_filter_apply() {
 
   # ── Still above threshold: stay imaginary, groups reflect the filter
   else
+    [ "$_xn" -gt 0 ] && _imag_filter_regroup "${_paths[@]}"
     imaginary_mode=true
     _all_items=()
     items=()
@@ -627,7 +719,10 @@ _filter_keep_capture() {         # $1 owner (the loop's function)  $2 its call d
   local US=$'\037' r n=()
   _filter_keep_sigset
   for r in "${_FK_REC[@]}"; do [[ "$r" == "$1$US$2$US$_FK_SIG$US"* ]] || n+=("$r"); done     # an older note of this very place
-  _filter_is_on && n+=("$1$US$2$US$_FK_SIG$US${_filter_force_rec:-false}$US$_filter_query")
+  if _filter_is_on; then
+    n+=("$1$US$2$US$_FK_SIG$US${_filter_force_rec:-false}$US$_filter_query")
+    [ "${_XE_SPEC_USED_filter:-0}" = 1 ] && _XE_SPEC_OWNER_filter="$1"            # the loop whose search used the Specific exclude list (erased if that place is left)
+  fi
   _FK_REC=("${n[@]}")
 }
 
@@ -646,7 +741,11 @@ _filter_keep_restore() {         # $1 owner  $2 depth
     fi
   done
   _FK_REC=("${n[@]}")
-  [ -n "$hit" ] || return 0
+  if [ -z "$hit" ]; then
+    # the loop that ran the search reads again somewhere else (a folder was entered, u): that search is over, so is its Specific exclude list
+    [ "${_XE_SPEC_USED_filter:-0}" = 1 ] && [ "${_XE_SPEC_OWNER_filter:-}" = "$1" ] && _xe_spec_end filter
+    return 0
+  fi
   _filter_is_on && return 0                                # the loop kept its filter itself (it did not rebuild): nothing to put back
   rest="${hit#"$1$US$2$US$_FK_SIG$US"}"; rf="${rest%%"$US"*}"; rq="${rest#*"$US"}"
   [ "${_SL_WANT:-0}" = 1 ] && _sl_pulse                    # smartload: this moves the cursor by hand

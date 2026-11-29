@@ -59,7 +59,7 @@ _GD_SET_VARS=(show_hidden_files index_mode_threshold terminal_bg_color terminal_
   rename_csv_above rename_noext_mode chmod_recursive_mode find_case_mode find_regex_mode find_depth_mode find_word_mode find_hidden_mode find_target_mode find_binary_mode find_vcs_mode find_confirm_mode find_input_mode find_maxsize_mb find_threads xfer_chunk_mb xfer_streams)
 
 # state kept GLOBAL on purpose (not swapped per profile): upgrades, UDF scripts, the local daemon, logs
-_GD_GLOBAL_TOPS="gdrive upgrade execute recents.list recents.tsv track.lock daemons pointers.state recents_exclude.conf daemon.version daemon.status lastdir health.log index_roots.conf .watchdog_install_attempted"
+_GD_GLOBAL_TOPS="gdrive upgrade execute recents.list recents.tsv track.lock daemons pointers.state recents_exclude.conf filter_exclude.conf daemon.version daemon.status lastdir health.log index_roots.conf .watchdog_install_attempted"
 
 _mc_footer_register browse_gd u.up gd:Drive_menu gdx:Leave_Drive q '|' h:Home s:Settings -h:Help -u:Upgrade 2>/dev/null
 

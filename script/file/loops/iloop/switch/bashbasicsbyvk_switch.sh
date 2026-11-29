@@ -22,177 +22,7 @@ _sw_ensure_store() {
   mkdir -p "$_SW_DIR" 2>/dev/null
 }
 
-# ── Exclude list helpers
-
-# Ensure the exclude file exists
-_sw_excl_ensure() {
-  if [ ! -f "$_RC_EXCLUDE_FILE" ]; then
-    cat > "$_RC_EXCLUDE_FILE" << 'EXCL_TEMPLATE'
-# recents_exclude.conf — files/folders to hide from recents
-#
-# Syntax:  <type>  <value>        (the xe screen writes these for you)
-#   filename             NAME      — file named exactly NAME, in any directory
-#   filename-contains    TEXT      — file whose name contains TEXT
-#   filename-starts      TEXT      — file whose name starts with TEXT
-#   filename-ends        TEXT      — file whose name ends with TEXT
-#   filepath             /abs/path — this exact file only
-#   foldername           NAME      — everything inside any folder named exactly NAME
-#   foldername-contains  TEXT      — ... any folder whose name contains TEXT
-#   foldername-starts    TEXT      — ... any folder whose name starts with TEXT
-#   foldername-ends      TEXT      — ... any folder whose name ends with TEXT
-#   dirpath              /abs/path — everything under this directory
-#
-# Examples:
-#   filename   .env
-#   foldername .git
-#   foldername node_modules
-#   foldername __pycache__
-#   filepath   /home/user/notes/secret.txt
-#   dirpath    /home/user/work/private
-EXCL_TEMPLATE
-  fi
-}
-
-# Read the active (non-comment) rules into three parallel arrays: kind, value, line number in the file.
-# _sw_excl_rows then turns them into the display rows the screens show (_SW_XROW), so no screen prints its own list.
-declare -ga _SW_XK=() _SW_XV=() _SW_XLN=() _SW_XROW=()
-_sw_excl_load() {
-  _sw_excl_ensure
-  _SW_XK=(); _SW_XV=(); _SW_XLN=(); _SW_XROW=()
-  local line kind value lineno=0 lab
-  while IFS= read -r line || [ -n "$line" ]; do
-    lineno=$(( lineno + 1 ))
-    [[ "$line" =~ ^[[:space:]]*# || -z "${line// }" ]] && continue
-    read -r kind value <<< "$line"
-    _SW_XK+=("$kind"); _SW_XV+=("$value"); _SW_XLN+=("$lineno")
-    lab="$(_rc_excl_label "$kind")" || lab="❓ $kind"
-    _SW_XROW+=("$lab $value")
-  done < "$_RC_EXCLUDE_FILE"
-}
-
-# Add one rule: question 1 = Exclude What? (kind of rule), question 2 = the text for that kind.
-_sw_excl_add() {
-  _sw_excl_ensure
-  local pick kind lab value what
-  _bvk_menu pick -t "Exclude What?" -i "🚫" -n \
-    "@h:For files" \
-    "1:filename contains" "2:filename equals" "3:filename from path" "4:filename starts with" "5:filename ends with" \
-    "@h:For folders (everything inside is hidden too)" \
-    "6:foldername contains" "7:foldername equals" "8:foldername from path" "9:foldername starts with" "10:foldername ends with" \
-    || { echo "🔙 Back"; return 0; }      # u / q = back out (AGENTS rule 6: a fixed-answer question is a _bvk_menu)
-  case "$pick" in
-    1) kind="filename-contains"   ; what="Name contains" ;;
-    2) kind="filename"            ; what="Exact name" ;;
-    3) kind="filepath"            ; what="Full path of the file" ;;
-    4) kind="filename-starts"     ; what="Name starts with" ;;
-    5) kind="filename-ends"       ; what="Name ends with" ;;
-    6) kind="foldername-contains" ; what="Name contains" ;;
-    7) kind="foldername"          ; what="Exact name" ;;
-    8) kind="dirpath"             ; what="Full path of the folder" ;;
-    9) kind="foldername-starts"   ; what="Name starts with" ;;
-    10) kind="foldername-ends"    ; what="Name ends with" ;;
-    *) echo "Cancelled."; return 0 ;;
-  esac
-  lab="$(_rc_excl_label "$kind")"
-  echo
-  echo "🚫 Exclude What? › ${lab#* }"
-  _bvk_read value "$what: " -I || return 0
-  value="${value#"${value%%[![:space:]]*}"}"; value="${value%"${value##*[![:space:]]}"}"      # trim the ends, keep spaces inside a name
-  [ -z "$value" ] && { echo "Cancelled — empty value."; return 0; }
-  case "$kind" in
-    filepath|dirpath)
-      value="${value/#\~/$HOME}"                                                              # ~ → home; a relative path is taken from here
-      [[ "$value" == /* ]] || value="$PWD/$value" ;;
-    *) [[ "$value" == */* ]] && { echo "🔴  A name has no / in it. Use \"from path\" for a place."; return 0; } ;;
-  esac
-  if grep -qxF -- "$kind  $value" "$_RC_EXCLUDE_FILE" 2>/dev/null; then
-    echo "📜  Rule already exists: ${lab#* } $value"
-    return 0
-  fi
-  printf '%s  %s\n' "$kind" "$value" >> "$_RC_EXCLUDE_FILE"
-  echo "💫 Added: ${lab#* } $value"
-  echo "   (applies at once)"
-}
-
-# Remove rule number $1 (index into _SW_XK, from _sw_excl_load).
-_sw_excl_drop() {
-  local i="$1"
-  [ -n "${_SW_XLN[$i]:-}" ] || return 1
-  sed -i "${_SW_XLN[$i]}d" "$_RC_EXCLUDE_FILE"
-  echo "🚮 Removed: ${_SW_XROW[$i]}"
-}
-
-# Remove from the typed key r: pick a rule, it goes; the list stays open until it is empty or u.
-_sw_excl_remove() {
-  local pick i
-  while true; do
-    _sw_excl_load
-    if [ "${#_SW_XK[@]}" -eq 0 ]; then echo "No rules to remove."; return 0; fi
-    local -a items=()
-    for i in "${!_SW_XROW[@]}"; do items+=("$(( i + 1 )):${_SW_XROW[$i]}"); done
-    _bvk_menu pick -t "Remove from exclude list" -i "🚫" -n -p "${items[@]}" || return 0       # u = back to the exclude list, q = quit (the caller reads _bvk_back)
-    [[ "$pick" =~ ^[0-9]+$ ]] || return 0
-    _sw_excl_drop $(( pick - 1 )) || return 0
-  done
-}
-
-# A rule was picked in the list: Edit Rule (change its text) or Remove Rule.
-_sw_excl_rule() {
-  local i="$1" act value kind="${_SW_XK[$1]}"
-  _bvk_menu act -t "${_SW_XROW[$i]}" -i "🚫" -n -p "e:Edit Rule" "r:Remove Rule" || return 0
-  case "$act" in
-    r) _sw_excl_drop "$i" ;;
-    e) echo
-       _bvk_read value "New text: " -I || return 0
-       value="${value#"${value%%[![:space:]]*}"}"; value="${value%"${value##*[![:space:]]}"}"
-       [ -z "$value" ] && { echo "Cancelled — empty value."; return 0; }
-       case "$kind" in
-         filepath|dirpath) value="${value/#\~/$HOME}"; [[ "$value" == /* ]] || value="$PWD/$value" ;;
-         *) [[ "$value" == */* ]] && { echo "🔴  A name has no / in it. Use \"from path\" for a place."; return 0; } ;;
-       esac
-       sed -i "${_SW_XLN[$i]}s|.*|$(printf '%s  %s' "$kind" "$value" | sed 's/[|&\\]/\\&/g')|" "$_RC_EXCLUDE_FILE"
-       echo "💫 Changed: $(_rc_excl_label "$kind" | cut -d' ' -f2-) $value" ;;
-  esac
-}
-
-# Open the config file in $EDITOR / nano / vi
-_sw_excl_edit() {
-  _sw_excl_ensure
-  local ed="${EDITOR:-}"
-  if [ -z "$ed" ]; then
-    command -v nano &>/dev/null && ed="nano" || ed="vi"
-  fi
-  echo "📝 Opening $_RC_EXCLUDE_FILE in $ed"
-  "$ed" "$_RC_EXCLUDE_FILE"
-  echo "   (applies at once)"
-}
-
-# Main exclude manager — called by 'xe' inside recents tab.  ONE screen: the rules are the numbered rows (pick one: Edit Rule / Remove Rule);
-# the actions are typed keys in the footer (a add · r remove · e edit file).
-_sw_excl_menu() {
-  local xc i
-  local -a rows acts
-  while true; do
-    _sw_excl_load
-    rows=(); for i in "${!_SW_XROW[@]}"; do rows+=("$(( i + 1 )):${_SW_XROW[$i]}"); done
-    acts=("a|add:Add rule" "r|remove:Remove rule" "e|edit:Edit file")
-    # THE native choice menu (rule 18): u = back to recents, q = quit
-    if [ "${#rows[@]}" -gt 0 ]; then
-      _bvk_menu xc -t "Exclude List for Recents" -i "🚫" -k -n -p -a "${acts[0]}" -a "${acts[1]}" -a "${acts[2]}" "${rows[@]}"
-    else        # no rule to pick: the three actions are the rows
-      _bvk_menu xc -t "Exclude List for Recents" -i "🚫" -k -n -e "(no rules yet)" "${acts[@]}"
-    fi || {
-      _bvk_back && { echo "🔙 Back to recents"; return 0; }
-      _bvk_quit; return 0
-    }
-    case "$xc" in
-      a)  _sw_excl_add    ;;
-      r)  _sw_excl_remove ;;
-      e)  _sw_excl_edit   ;;
-      [0-9]*) _sw_excl_rule $(( xc - 1 )) ;;
-    esac
-  done
-}
+# ── Exclude list (xe): the shared screen and rules engine live in bashbasicsbyvk_exclude.sh (scope recents)
 
 # ── Tab state
 _sw_tab="bookmarks"   # bookmarks | recents | favourites
@@ -471,7 +301,15 @@ _sw_perform_switch() {
   printf '🔀 → %s\n' "$_sw_cd_target"
 }
 
+# every way out of the Switch screen (q, sw, a jump to a bookmark / recent) ends the visit: the Specific exclude list of Recents is erased
 switch_menu() {
+  local _sw_rc=0
+  _sw_menu_body "$@" || _sw_rc=$?
+  [ "${_XE_SPEC_LIVE_recents:-0}" = 1 ] && _xe_spec_end recents
+  return "$_sw_rc"
+}
+
+_sw_menu_body() {
   _lm_need bashbasicsbyvk_track.sh       # _SW_DIR, the bookmark and recents helpers
   _sw_ensure_store
 
@@ -530,8 +368,8 @@ switch_menu() {
         ;;
 
       xe|XE)
-        # Exclude list — accessible from either tab, most useful in recents
-        _sw_excl_menu
+        # Exclude list — accessible from either tab, most useful in recents; the Specific tab is erased when this screen closes
+        _xe_run recents
         ;;
 
  clr|CLR)
