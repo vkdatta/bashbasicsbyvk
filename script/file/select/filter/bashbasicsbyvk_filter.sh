@@ -36,7 +36,7 @@ declare -g  _filter_force_rec=false    # this query was typed with "==" → recu
 #   include  filter also matches hidden files, even if they are not shown
 #   exclude  filter never shows hidden files, even if they are shown
 
-# ── Exclude list (xe) for the filters ──────────────────────────────────────────────────────────────
+# ── Exclude list (xl) for the filters ──────────────────────────────────────────────────────────────
 # Files and folders that match a rule never show up in a filter's results.  The rules, the screen and the matcher are shared with Recents
 # (bashbasicsbyvk_exclude.sh); the filter has its OWN lists: general = this file, specific = a temp list that lasts for one search.
 _XE_FILTER_FILE="${HOME}/.bashbasicsbyvk/filter_exclude.conf"
@@ -48,6 +48,44 @@ _filter_xe_prep() {
   [ "${_XE_SPEC_LIVE_filter:-0}" = 1 ] && _XE_SPEC_USED_filter=1                    # the Specific list has been used by a search: it is erased with that search
   return 0
 }
+
+# ── The hit stash (Excel-style): a search is found ONCE, the exclude rules are only flags laid over what it found ───────────────────────
+#   recursive (== or Search depth on): ONE file per search in $_FS_DIR (key = folder · query · mode · hidden) holds every match the walk met
+#     BEFORE any rule (d = folder, f = file), the folders the walk did not enter because a folder rule hid them (P) and the modified time of every
+#     folder it entered (M: a folder that changed on disk since is listed again, the rest is trusted).  Rules are applied to
+#     it every time, so a rule switched on / off, added, removed or edited costs one pass over the matches, never a walk of the tree; a folder
+#     whose rule went away is walked ALONE and merged in.  Four files at most (the oldest goes), none older than 30 minutes is used.
+#   flat (= in a folder view): the same in memory, _FS_P / _FS_I = every match of the query in _filter_src BEFORE the rules, and its slot.
+#   Dropped by: the filter being cleared, rf, the age limit, or a different search (new key).
+declare -g  _FS_DIR="" _FS_SIG="" _FS_STAMP=""
+declare -ga _FS_P=() _FS_I=()
+_filter_stash_dir() { _FS_DIR="${_BVK_DSIZE_TMP:-${TMPDIR:-/tmp}/bvk-${UID:-0}}/fstash"; }
+_filter_stash_drop() {
+  _FS_SIG=""; _FS_P=(); _FS_I=()
+  _filter_stash_dir
+  [ -d "$_FS_DIR" ] && rm -rf -- "$_FS_DIR" 2>/dev/null
+  return 0
+}
+
+# ── The filter scope (fx > file > filter: filter.selected.items / filter.select.items.csv) ───────────────────────────────────────
+# When paths are chosen there, = and == search ONLY inside them: a chosen folder is walked, a chosen file is matched by its own name; nothing else
+# is looked at, wherever the folder view is.  It stays on until it is cleared (the same fx action offers Clear), so the typed query is the only thing to change.
+declare -ga _FILTER_SCOPE=()
+_filter_scope_on() { (( ${#_FILTER_SCOPE[@]} )); }
+_filter_scope_set() {                  # PATH...  → the scope (absolute, no duplicates, only what exists); prints how many
+  local p; local -A seen=(); _FILTER_SCOPE=()
+  for p in "$@"; do
+    [ -n "$p" ] || continue
+    [[ "$p" == /* ]] || p="$PWD/$p"
+    [ "${#p}" -gt 1 ] && p="${p%/}"
+    { [ -e "$p" ] || [ -L "$p" ]; } || continue
+    [ -n "${seen["$p"]+x}" ] && continue
+    seen["$p"]=1; _FILTER_SCOPE+=("$p")
+  done
+  _filter_stash_drop
+  return 0
+}
+_filter_scope_clear() { _FILTER_SCOPE=(); _filter_stash_drop; return 0; }
 
 # true/false: should the imaginary (grouped) scan look at hidden files?
 _filter_effective_hidden() {
@@ -101,7 +139,7 @@ _filter_is_recursive() {
 # "recursive" is wanted for the query being typed: Settings → Search depth = On,
 # or the query was started with "==" (see _filter_deferred_buf).
 _filter_rec_wanted() {
-  [ "${filter_recursive:-false}" = "true" ] || ${_filter_force_rec:-false}
+  _filter_scope_on || [ "${filter_recursive:-false}" = "true" ] || ${_filter_force_rec:-false}     # a chosen scope is always searched through, never just the folder on screen
 }
 
 # Can this screen be searched recursively at all? (a real folder view, flat OR grouped;
@@ -149,15 +187,20 @@ _filter_hint_text() {
 # paths whose NAME matches $1 (same partial/exact rule as the flat filter),
 # sorted like the folder view. Folder symlinks are not followed (no loops);
 # hidden folders are not entered unless hidden files are in play.
+# The matches are kept in the hit stash (see _filter_stash_dir): a second call for the same search only re-applies the exclude rules to
+# the stash and walks the folders whose rule went away; the tree is never walked twice.
 _filter_rec_scan() {
   local q="$1" hid xf=""
   hid="$(_filter_effective_hidden)"
-  _filter_xe_prep && xf="$(_xe_files filter)"          # the exclude rule files (xe): the walk skips an excluded folder, it is never entered
-  BVK_XE_FILES="$xf" python3 - "$path" "$q" "${filter_mode:-partial}" "$hid" "${sort_mode:-az}" <<'PYEOF'
-import os, sys
+  _filter_xe_prep && xf="$(_xe_files filter)"          # the exclude rule files (xl): the walk skips an excluded folder, it is never entered
+  _filter_stash_dir
+  local sc=""; (( ${#_FILTER_SCOPE[@]} )) && sc="$(printf '%s\n' "${_FILTER_SCOPE[@]}")"
+  BVK_XE_FILES="$xf" BVK_FSTASH="$_FS_DIR" BVK_FSCOPE="$sc" python3 - "$path" "$q" "${filter_mode:-partial}" "$hid" "${sort_mode:-az}" <<'PYEOF'
+import os, sys, hashlib, time
 root, q, mode, hid, sm = sys.argv[1:6]
 q = q.lower(); show_hidden = hid == "true"
-hits = []
+scope = [x for x in os.environ.get("BVK_FSCOPE", "").split("\n") if x]     # chosen paths (fx > file > filter): only they are searched
+roots = scope or [root]
 def match(n):
     n = n.lower()
     return n.startswith(q) if mode == "exact" else q in n
@@ -198,32 +241,132 @@ def xl_hit(p, isdir, folders_only=False):
         elif k == "filepath":
             if p == tilde(v): return True
     return False
-for dp, dns, fns in os.walk(root, followlinks=False):
-    if not show_hidden:
-        dns[:] = [d for d in dns if not d.startswith(".")]
-        fns = [f for f in fns if not f.startswith(".")]
-    alld = list(dns)
-    if xl:
-        dns[:] = [d for d in dns if not xl_hit(os.path.join(dp, d), True, True)]     # an excluded folder is not entered
-    for n in alld + fns:
-        if match(n) and not (xl and xl_hit(os.path.join(dp, n), n in alld)):
-            hits.append(os.path.join(dp, n))
+hits = []      # (1 folder | 0 file, full path): every match met, BEFORE the rules
+pruned = []    # folders the walk did not enter because a folder rule hid them
+dirs = {}      # every folder the walk entered -> its modified time (ns): a folder that changed on disk is listed again, the rest is trusted
+def walk(top):
+    for dp, dns, fns in os.walk(top, followlinks=False):
+        try: dirs[dp] = os.stat(dp).st_mtime_ns
+        except OSError: pass
+        if not show_hidden:
+            dns[:] = [d for d in dns if not d.startswith(".")]
+            fns = [f for f in fns if not f.startswith(".")]
+        alld = list(dns)
+        keep = []
+        for d in dns:
+            p = os.path.join(dp, d)
+            if p in dirs: continue                               # walked before: its matches are in the stash already (never twice)
+            if xl and xl_hit(p, True, True): pruned.append(p)    # an excluded folder is not entered (kept in the stash: its rule may go away)
+            else: keep.append(d)
+        dns[:] = keep
+        for n in alld:
+            if "\n" not in n and match(n): hits.append((1, os.path.join(dp, n)))
+        for n in fns:
+            if "\n" not in n and match(n): hits.append((0, os.path.join(dp, n)))
+# the stash of this search
+sd = os.environ.get("BVK_FSTASH", ""); sf = ""; mt = None
+if sd:
+    sf = os.path.join(sd, hashlib.sha1("\0".join((root, q, mode, hid, "\n".join(scope))).encode("utf-8", "surrogateescape")).hexdigest())
+loaded = False; dirty = False
+if sf:
+    try:
+        mt = os.stat(sf).st_mtime
+        if time.time() - mt < 1800:
+            with open(sf, encoding="utf-8", errors="surrogateescape") as f:
+                ok = f.readline() == "BVKFS2\n"; ended = False
+                for ln in (f if ok else ()):
+                    if ln == "END\n": ended = True; break
+                    t, _, p = ln.rstrip("\n").partition("\t")
+                    if t == "P": pruned.append(p)
+                    elif t == "d": hits.append((1, p))
+                    elif t == "f": hits.append((0, p))
+                    elif t == "M":
+                        m, _, p = p.partition("\t")
+                        dirs[p] = int(m)
+                loaded = ok and ended
+    except OSError:
+        pass
+def relist(d):                                             # ONE changed folder: its entries are read again; a new sub-folder is walked whole
+    try:
+        mt_d = os.stat(d).st_mtime_ns
+        es = list(os.scandir(d))
+    except OSError:
+        dirs.pop(d, None); return
+    dirs[d] = mt_d
+    for e in es:
+        n = e.name
+        if (not show_hidden and n.startswith(".")) or "\n" in n: continue
+        try: isd = e.is_dir()
+        except OSError: isd = False
+        p = os.path.join(d, n)
+        if isd and not e.is_symlink() and p not in dirs:
+            if xl and xl_hit(p, True, True): pruned.append(p)
+            else: walk(p)
+        if match(n): hits.append((1 if isd else 0, p))
+if not loaded:
+    hits[:] = []; pruned[:] = []; dirs.clear(); mt = None
+    for r in roots:
+        if scope:                                          # a chosen file or folder is a hit by its own name too
+            nm = r.rsplit("/", 1)[-1]
+            if "\n" not in nm and match(nm) and (os.path.lexists(r)): hits.append((1 if os.path.isdir(r) else 0, r))
+        if os.path.isdir(r) and not os.path.islink(r) and r not in dirs: walk(r)
+    dirty = True
+else:
+    chg = set()
+    for d, m in list(dirs.items()):                       # what changed on disk since the stash was made (a folder's time moves when an entry is made, removed or renamed)
+        try:
+            if os.stat(d).st_mtime_ns != m: chg.add(d)
+        except OSError: chg.add(d); dirs.pop(d, None)
+    if chg:
+        hits[:] = [h for h in hits if os.path.dirname(h[1]) not in chg]
+        pruned[:] = [p for p in pruned if os.path.dirname(p) not in chg]
+        for d in sorted(chg): relist(d)
+        dirty = True
+    keep = []; todo = []
+    for p in pruned:
+        (keep if xl and xl_hit(p, True, True) else todo).append(p)
+    if todo:                                               # a folder rule went away: walk only those folders, merge, keep the rest
+        pruned[:] = keep
+        for p in todo:
+            if p not in dirs and not os.path.islink(p): walk(p)
+        dirty = True
+if sf and dirty:
+    try:
+        os.makedirs(sd, exist_ok=True)
+        tmp = sf + ".%d.tmp" % os.getpid()
+        with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
+            f.write("BVKFS2\n")
+            for d, m in dirs.items(): f.write("M\t%d\t%s\n" % (m, d))
+            for p in pruned: f.write("P\t" + p + "\n")
+            for isd, p in hits: f.write(("d\t" if isd else "f\t") + p + "\n")
+            f.write("END\n")
+        os.replace(tmp, sf)
+        if mt is not None: os.utime(sf, (mt, mt))          # a top-up does not make the old matches younger
+        old = sorted((os.path.join(sd, x) for x in os.listdir(sd) if not x.endswith(".tmp")), key=os.path.getmtime, reverse=True)
+        for x in old[4:]: os.unlink(x)                     # four searches at most
+    except OSError:
+        pass
+chosen = set(scope); seen = set(); vis = []
+for isd, p in hits:                                        # the rules, laid over the stash (no twice, a chosen path must still exist)
+    if p in seen or (xl and xl_hit(p, bool(isd))) or (p in chosen and not os.path.lexists(p)): continue
+    seen.add(p); vis.append(p)
+hits = vis
 def key_stat(p, f):
     try:
         st = os.stat(p)
         return f(st, p)
     except OSError:
         return 0
-rel = lambda p: os.path.relpath(p, root).lower()
+rel = (lambda p: p.lower()) if scope else (lambda p: os.path.relpath(p, root).lower())
 if   sm == "za":    hits.sort(key=rel, reverse=True)
 elif sm == "new":   hits.sort(key=lambda p: key_stat(p, lambda s, _: s.st_mtime), reverse=True)
 elif sm == "old":   hits.sort(key=lambda p: key_stat(p, lambda s, _: s.st_mtime))
 elif sm == "big":   hits.sort(key=lambda p: key_stat(p, lambda s, q: 0 if os.path.isdir(q) else s.st_size), reverse=True)
 elif sm == "small": hits.sort(key=lambda p: key_stat(p, lambda s, q: 0 if os.path.isdir(q) else s.st_size))
 else:               hits.sort(key=rel)
-out = sys.stdout
+out = sys.stdout.buffer
 for p in hits:
-    out.write(p + "\n")
+    out.write(os.fsencode(p) + b"\n")
 PYEOF
 }
 
@@ -277,24 +420,38 @@ _filter_apply() {
   items=()
   _filter_map=()
   _filter_map_active=true
-  local f bn bl i=0 xl=false
-  _filter_xe_prep && xl=true                           # exclude list (xe): a file or folder with a rule never shows
-  for f in "${_filter_src[@]}"; do
-    bn="${f##*/}"
-    if [ "$hm" = "exclude" ] && [[ "$bn" == .* ]]; then i=$(( i + 1 )); continue; fi
-    bl="${bn,,}"
-    if [ "${filter_mode:-partial}" = "exact" ]; then
-      [[ "$bl" == "$q"* ]] && { $xl && _xe_hit "$f" || { items+=("$f"); _filter_map+=("$i"); }; }
-    else
-      [[ "$bl" == *"$q"* ]] && { $xl && _xe_hit "$f" || { items+=("$f"); _filter_map+=("$i"); }; }
-    fi
-    i=$(( i + 1 ))
+  local f bn bl i=0 j xl=false sig last="" n="${#_filter_src[@]}"
+  (( n )) && last="${_filter_src[n-1]}"
+  sig="$q"$'\037'"${filter_mode:-partial}"$'\037'"$hm"$'\037'"$n"$'\037'"${_filter_src[0]-}"$'\037'"$last"
+  if [ "$sig" != "$_FS_SIG" ] || [ "$path" -nt "${_FS_STAMP:-/nonexistent}" ]; then   # the hit stash: the matches of THIS query in THIS list are found once (before any rule); a folder that changed since is read again
+    _FS_P=(); _FS_I=()
+    [ -n "$_FS_STAMP" ] || _FS_STAMP="$(_bvk_tmp fstamp)"
+    : >"$_FS_STAMP"
+    for f in "${_filter_src[@]}"; do
+      bn="${f##*/}"
+      if [ "$hm" = "exclude" ] && [[ "$bn" == .* ]]; then i=$(( i + 1 )); continue; fi
+      bl="${bn,,}"
+      if [ "${filter_mode:-partial}" = "exact" ]; then
+        [[ "$bl" == "$q"* ]] && { _FS_P+=("$f"); _FS_I+=("$i"); }
+      else
+        [[ "$bl" == *"$q"* ]] && { _FS_P+=("$f"); _FS_I+=("$i"); }
+      fi
+      i=$(( i + 1 ))
+    done
+    _FS_SIG="$sig"
+  fi
+  _filter_xe_prep && xl=true                           # exclude list (xl): the rules are flags over the matches; a file or folder with a rule never shows
+  for j in "${!_FS_P[@]}"; do
+    $xl && _xe_hit "${_FS_P[j]}" && continue
+    items+=("${_FS_P[j]}"); _filter_map+=("${_FS_I[j]}")
   done
+  if [ -z "$q" ] || (( ${#_FS_P[@]} > 300000 )); then _FS_SIG=""; _FS_P=(); _FS_I=(); fi     # everything matches / a huge stash: not worth the memory
   _meta_loaded=false; _win_lo=0; _win_hi=0
 }
 
 _filter_clear() {
   [ "${_XE_SPEC_LIVE_filter:-0}" = 1 ] && _xe_spec_end filter      # the search is over: its Specific exclude list goes with it
+  _filter_stash_drop                                                 # ... and so are its found matches (the next search looks at the disk again)
   items=("${_all_items[@]}")
   _REC_LABEL=(); _filter_rec_active=false; _filter_force_rec=false
   _filter_query=""
@@ -445,7 +602,7 @@ _imag_filter_apply() {
   done <"$_gf"
   rm -f "$_gf"
 
-  # exclude list (xe): drop what a rule hides; the scan counted it in the groups, so they are counted again when the groups stay
+  # exclude list (xl): drop what a rule hides; the scan counted it in the groups, so they are counted again when the groups stay
   local _xn=0 _xp
   if _filter_xe_prep; then
     local -a _xk=()

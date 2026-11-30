@@ -39,7 +39,7 @@
 7P68NA | list menu     | map:xui_ghu                      | cmdmap/xui_ghu/bashbasicsbyvk_xui_ghu.map
 7P68NA | list menu     | map:xui_nf                       | cmdmap/xui_nf/bashbasicsbyvk_xui_nf.map
 7P68NA | list menu     | map:xui_ru                       | cmdmap/xui_ru/bashbasicsbyvk_xui_ru.map
-7P68NA | list menu     | map:xui_xe                       | cmdmap/xui_xe/bashbasicsbyvk_xui_xe.map
+7P68NA | list menu     | map:xui_xl                       | cmdmap/xui_xl/bashbasicsbyvk_xui_xl.map
 JR9TZ5 | main list     | fn:_results_view                 | engine/ui/bashbasicsbyvk_results.sh
 JR9TZ5 | main list     | map:main                         | cmdmap/main/bashbasicsbyvk_main.map
 JR9TZ5 | main list     | map:results                      | cmdmap/results/bashbasicsbyvk_results.map
@@ -161,7 +161,7 @@ V3PX4Y | tabbed menu   | fn:rbam_menu                     | loops/iloop/rbam/bas
 V3PX4Y | tabbed menu   | fn:rules_menu                    | select/bashbasicsbyvk_rules.sh
 V3PX4Y | tabbed menu   | fn:switch_menu                   | loops/iloop/switch/bashbasicsbyvk_switch.sh
 V3PX4Y | tabbed menu   | fn:upgrade_menu                  | loops/iloop/upgrade/bashbasicsbyvk_upgrade.sh
-V3PX4Y | tabbed menu   | fn:xe_header                     | functions/file_ops/bashbasicsbyvk_exclude.sh
+V3PX4Y | tabbed menu   | fn:xl_header                     | functions/file_ops/bashbasicsbyvk_exclude.sh
 V3PX4Y | tabbed menu   | map:fx                           | cmdmap/fx/bashbasicsbyvk_fx.map
 V3PX4Y | tabbed menu   | map:rules                        | cmdmap/rules/bashbasicsbyvk_rules.map
 V3PX4Y | tabbed menu   | map:switch                       | cmdmap/switch/bashbasicsbyvk_switch.map

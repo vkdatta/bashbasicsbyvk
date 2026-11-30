@@ -127,7 +127,7 @@ _rc_save() {
     && mv -f -- "$tmp" "$_RC_FILE" || rm -f -- "$tmp"
 }
 
-# the recents_exclude.conf rules (xe in the Recents tab).  The kinds, the matcher and the xe screen are shared with the filters: bashbasicsbyvk_exclude.sh
+# the recents_exclude.conf rules (xl in the Recents tab).  The kinds, the matcher and the xl screen are shared with the filters: bashbasicsbyvk_exclude.sh
 _rc_excluded() {                       # <abs path> → 0 when a rule (general or this visit's specific list) hides it
   _xe_rules recents || return 1
   _xe_hit "$1"

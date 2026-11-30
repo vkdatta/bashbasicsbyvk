@@ -210,7 +210,7 @@ while true; do
     up-*)        handle_up_upload "$choice" ;;
     eb-*)        handle_eb "$choice" ;;
     chmod-*)     handle_chmod "$choice" ;;
-    xe)          handle_xe ;;
+    xl)          handle_xl ;;
     xtr-*)       handle_xtr "$choice" ;;
     i-*)         handle_info "$choice" ;;
     ux-*)        handle_ux_upload "$choice" ;;

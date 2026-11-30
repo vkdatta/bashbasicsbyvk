@@ -3,7 +3,7 @@
 # Edit the descriptions: they are the live suggestion text.
 cmd_def sw       exact   -  local  "Exit"
 cmd_def fx       exact   -  local  "Functions (fx) — CSV-driven actions"
-cmd_def xe       exact   -  local  "Exclude list"
+cmd_def xl       exact   -  local  "Exclude list"
 cmd_def clr      exact   -  local  "Clear list"
 cmd_def q        exact   -  local  "Quit"
 cmd_def -h       exact   -  local  "Help"

@@ -7,7 +7,7 @@
 
 sw         .mapto()  sw         from bashbasicsbyvk_switchmenucommands.sh
 fx         .mapto()  fx         from bashbasicsbyvk_switchmenucommands.sh
-xe         .mapto()  xe         from bashbasicsbyvk_switchmenucommands.sh
+xl         .mapto()  xl         from bashbasicsbyvk_switchmenucommands.sh
 clr        .mapto()  clr        from bashbasicsbyvk_switchmenucommands.sh
 q          .mapto()  q          from bashbasicsbyvk_switchmenucommands.sh
 -h         .mapto()  -h         from bashbasicsbyvk_switchmenucommands.sh

@@ -22,7 +22,7 @@ _sw_ensure_store() {
   mkdir -p "$_SW_DIR" 2>/dev/null
 }
 
-# ── Exclude list (xe): the shared screen and rules engine live in bashbasicsbyvk_exclude.sh (scope recents)
+# ── Exclude list (xl): the shared screen and rules engine live in bashbasicsbyvk_exclude.sh (scope recents)
 
 # ── Tab state
 _sw_tab="bookmarks"   # bookmarks | recents | favourites
@@ -97,7 +97,7 @@ _sw_menu_header_imaginary() {
   echo "$_imag_banner"
 }
 
-# one footer for all three tabs: u q h cc (+ the group prefix note on Bookmarks). Every other key (a b r e xe clr e-N …) is listed by cc.
+# one footer for all three tabs: u q h cc (+ the group prefix note on Bookmarks). Every other key (a b r e xl clr e-N …) is listed by cc.
 _sw_menu_footer() {
   local -a _f=()
   [ "$_sw_tab" = bookmarks ] && [ -n "$group_prefix" ] && _f+=("|" "u.prefix" "#Group prefix now: ${group_prefix^^}*")
@@ -367,7 +367,7 @@ _sw_menu_body() {
         break
         ;;
 
-      xe|XE)
+      xl|XL)
         # Exclude list — accessible from either tab, most useful in recents; the Specific tab is erased when this screen closes
         _xe_run recents
         ;;

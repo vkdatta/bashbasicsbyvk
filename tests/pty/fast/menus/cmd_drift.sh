@@ -24,7 +24,7 @@ for m in main switch fx api home find upgrade; do
 done
 [ "$(act switch text s)" = run ]   && ok "switch: s inside a question opens Settings (guide rule)" || bad "switch: s in a question = $(act switch text s)"
 [ "$(act switch text c)" = block ] && ok "switch: c inside a question is blocked like in main" || bad "switch: c in a question = $(act switch text c)"
-[ "$(act switch text xe)" = none ] && ok "switch: its own xe (no main twin) is plain text inside a question" || bad "switch: xe in a question = $(act switch text xe)"
+[ "$(act switch text xl)" = none ] && ok "switch: its own xl (no main twin) is plain text inside a question" || bad "switch: xl in a question = $(act switch text xl)"
 [ "$(act switch menu b-1)" = local ] && ok "switch list prompt: b-1 is the menu's own command" || bad "switch list: b-1 = $(act switch menu b-1)"
 [ "$(act switch menu b)" = local ]   && ok "switch list prompt: b is wired (footer says b) Remove)" || bad "switch list: b = $(act switch menu b)"
 

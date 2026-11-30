@@ -1,0 +1,35 @@
+1. ISSUE IN BRIEF
+After a trip into the exclude list (xl) the = / == filter looked at the disk again: a recursive search walked the whole tree and a flat one looped over the whole folder, even when one rule had changed, because only the query text was kept and the found matches were thrown away. Wanted: switching, adding, removing or editing a rule re-applies at once to the matches already found, like a spreadsheet filter, and the disk is read only for what changed.
+
+1. HOW DID YOU DEBUG
+Read filter.sh (_filter_apply, _filter_rec_scan, _filter_rec_fill, _filter_clear, the keep / restore notes) and exclude.sh (_xe_rules, _xe_hit, _xe_files); follow-up of BB-291120261609-1, BB-291120261650-1 and BB-301120260632-1. The restore after a screen switch calls _filter_apply with the saved query only, so nothing of the result survived: a recursive query always reached os.walk, a flat one the bash loop over _filter_src. The recursive walk also pruned an excluded folder, so a rule that went away had nothing to bring back. Tested the new python scanner (extracted from its heredoc) on a synthetic tree against a no-stash run of the same code: 11 cases (rule on / off / on, file rule, file created, file deleted, folder renamed, new folder tree, folder removed, file created in a formerly pruned folder), all equal to the ground truth; the first run found a duplicate-hit bug (a folder walked while its rule was off and pruned again later was walked twice), fixed and re-run. Timing on 220,000 files / 2,400 folders: first scan 0.18 s, re-open with nothing changed 0.07 s, rule removed 0.20 s, rule on again 0.11 s, no stash 0.19 s: on this warm machine the saving is small; it matters on cold or slow storage and on very large trees. The flat stash was run in a small harness with stubbed rules (on / off, new query, empty query, drop). Static run: footer, intent and the rest 0 new findings; structure shows one finding (labels:n) that the delivered base shows too. NOT run: the screens in a real terminal (pty), the grouped (imaginary) filter path.
+
+1. CAUSE
+Only the query was kept, never the result, and matching and hiding were one pass: a hidden folder was never entered, so the result could not be rebuilt without walking again.
+
+1. FIX
+filter.sh: a hit stash. Recursive: _filter_rec_scan keeps ONE file per search (folder, query, mode, hidden) in $_BVK_DSIZE_TMP/fstash with every match before any rule (d / f), the folders not entered because a folder rule hid them (P) and the modified time of every folder entered (M). A later call re-applies the rules to the stash; a rule that went away walks only its folders; a folder whose time changed on disk is listed again (a new sub-folder is walked whole); four files at most, none older than 30 minutes. Flat: _filter_apply keeps _FS_P / _FS_I (every match before the rules), valid while the query, mode, list and the folder's own time are unchanged. _filter_clear drops both (_filter_stash_drop). Lesson: keep what was expensive to find and lay the cheap, changeable thing (the rules) over it. Not changed: the grouped scan (_imag_filter_scan) still lists the folder with the native gfilter, then drops excluded paths as before.
+
+2. ISSUE IN BRIEF
+The typed command of the exclude list was xe; it had to be xl (exclude list) everywhere: the main and Switch commands, the command maps of every menu, the screen and its map folder, the docs and the tests.
+
+2. HOW DID YOU DEBUG
+Listed every word xe outside corpus/ (script, tests, README, llms*.txt): the commands in maincommands.sh and switchmenucommands.sh, the maps that wire or block it, script/o, switch.sh, the screen functions in exclude.sh, tidy.list, the load mapper and its stubs, cmd_drift.sh, llms-full.txt. Checked the new word against existing names: no command xl exists; the identifier prefixes _xl_ / _XL_ are already used by the xlr8 workflow-language code. Diffed the result against the original archive: only the intended lines changed. Verified by reading, adf_registry, cmd_docs and one static run; not run in a terminal.
+
+2. CAUSE
+The command word had been xe; the owner wants xl (exclude list).
+
+2. FIX
+The command word, the screen id (xl_build / xl_row / xl_header / xl_footer, handle_xl, case xl|XL in switch.sh), the map folder cmdmap/xui_xl with bashbasicsbyvk_xui_xl.map and bashbasicsbyvk_xui_xlmenucommands.sh, every map line, the load mapper lines and stubs, tidy.list, the docs (cmd_docs.sh --write) and cmd_drift.sh. The engine helpers keep their prefix _xe_ / _XE_ on purpose: _xl_ / _XL_ would collide with the xlr8 code. Old notes in corpus/ are history and still say xe.
+
+3. ISSUE IN BRIEF
+fx > file had no filter group. Wanted: filter.selected.items and filter.select.items.csv, the same two ways to choose items as every other file action, to make the = / == filters search ONLY inside the chosen folders and files instead of every item of the folder on screen (a scope, not an exclude list).
+
+3. HOW DID YOU DEBUG
+Read bashbasicsbyvk_adf_selected.sh and the CSV twins (delete_csv, zip_csv), _fx_adf_register_fx (the tree path file/<group>/<label> comes from the label, so the group is file/filter), _fx_sel_need, _csv_resolve_report, adf_registry.sh, the load mapper's WITH column, and filter.sh (_filter_rec_wanted, _filter_rec_scan). First delivery misread the request as "hide the chosen items" (exclude rules) and was corrected by the owner the same day: the actions had been written without asking what "filter" meant, and the exclude list was the nearest thing in the code. The scanner with a scope was tested on a synthetic tree against a no-stash run of the same code: a folder plus a single file, overlapping picks (no duplicates), a rule on / off inside the scope, a file created in a chosen folder, a chosen file and a chosen folder deleted; all equal to the ground truth. _filter_scope_set / _clear / _rec_wanted were run in a small harness. Static run and the free checks (adf_registry, cmd_docs). The two fx screens were NOT run in a terminal.
+
+3. CAUSE
+The feature did not exist.
+
+3. FIX
+New script/file/loops/iloop/fx/file_fx/filter/bashbasicsbyvk_adf_filter.sh (filter.selected.items, filter.select.items.csv; while a scope is on it offers Choose new / Clear). filter.sh: _FILTER_SCOPE with _filter_scope_set / _filter_scope_clear / _filter_scope_on; a scope makes _filter_rec_wanted true so = and == always search through it; _filter_rec_scan walks each chosen folder, matches a chosen file or folder by its own name, drops duplicates and chosen paths that vanished, and keys the hit stash by the scope. One load mapper line ([no]) and one WITH entry; stubs regenerated from a scratch copy (loadmap_gen --write refuses on the _FK_WHERE problems that the delivered base already has). Lesson: when a request names a feature but not its meaning, ask in one line before building.

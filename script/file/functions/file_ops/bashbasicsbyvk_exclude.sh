@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# bashbasicsbyvk_exclude.sh — THE exclude list (xe): one engine and one screen for Recents and for the = / == filters
+# bashbasicsbyvk_exclude.sh — THE exclude list (xl): one engine and one screen for Recents and for the = / == filters
 # ════════════════════════════════════════════════════════════════════════════
-#  xe opens   🚫 Exclude List for Recents     (typed in sw → Recents)       scope  recents
+#  xl opens   🚫 Exclude List for Recents     (typed in sw → Recents)       scope  recents
 #             🚫 Exclude List for Filters     (typed in a folder view)      scope  filter
 #
 #      [🎯 Specific] [🌏 General]              two tabs (tabmenu, ← / → or a tap)
@@ -37,8 +37,8 @@ declare -ga _XE_K=() _XE_V=() _XE_ON=() _XE_LN=() _XE_ROW_TXT=()      # the rule
 declare -ga _XER_K=() _XER_V=()            # the ENABLED rules of a scope (general + specific): what _xe_hit reads
 
 # ── Tabs: defined once in the master template (bashbasicsbyvk_tabmenu.sh) ──
-_tm_define xe _XE_TAB "🚫 Exclude List" "Exclude List" specific:"🎯 Specific" general:"🌏 General"
-_TM_DESC_WRAP[xe]=1                    # its words are ONE dim paragraph (Exclude List|<tab>:<scope> in the Settings description table)
+_tm_define xl _XE_TAB "🚫 Exclude List" "Exclude List" specific:"🎯 Specific" general:"🌏 General"
+_TM_DESC_WRAP[xl]=1                    # its words are ONE dim paragraph (Exclude List|<tab>:<scope> in the Settings description table)
 
 # ── the kinds: ONE table.  The matcher, the screens and the rules files all read it.
 #   file rules    filename (equals) · filename-contains · filename-starts · filename-ends · filepath (from path)
@@ -79,7 +79,7 @@ _xe_ensure() {                         # SCOPE: the general file exists (with it
   cat > "$f" << EXCL_TEMPLATE
 # $(basename "$f") — files/folders to hide from $(_xe_noun "$1")
 #
-# Syntax:  <type>  <value>        (the xe screen writes these for you; a leading ! switches a rule off)
+# Syntax:  <type>  <value>        (the xl screen writes these for you; a leading ! switches a rule off)
 #   filename             NAME      — file named exactly NAME, in any directory
 #   filename-contains    TEXT      — file whose name contains TEXT
 #   filename-starts      TEXT      — file whose name starts with TEXT
@@ -102,7 +102,7 @@ EXCL_TEMPLATE
 
 _xe_file() {                           # SCOPE TAB -> _XE_F  (the specific file is made on first use)
   if [ "$2" = general ]; then _XE_F="$(_xe_general_file "$1")"; return 0; fi
-  [ -n "${_XE_SPECF[$1]:-}" ] && [ -f "${_XE_SPECF[$1]}" ] || _XE_SPECF[$1]="$(_bvk_tmp "xe-$1")"
+  [ -n "${_XE_SPECF[$1]:-}" ] && [ -f "${_XE_SPECF[$1]}" ] || _XE_SPECF[$1]="$(_bvk_tmp "xl-$1")"
   _XE_F="${_XE_SPECF[$1]}"
 }
 
@@ -316,10 +316,10 @@ _xe_edit_file() {
   echo "   (applies at once)"
 }
 
-# ── the screen: an _xui_loop screen named xe (xe_build / xe_row / xe_header / xe_footer, handler _xe_cmd) ──
+# ── the screen: an _xui_loop screen named xl (xl_build / xl_row / xl_header / xl_footer, handler _xe_cmd) ──
 _xe_st() { if [ "${_XE_ON[$1]}" = 1 ]; then _XE_ST=A; else _XE_ST=D; fi; }       # SLOT -> _XE_ST
 
-xe_build() {
+xl_build() {
   _xe_load "$_XE_SCOPE" "$_XE_TAB"
   _xui_begin_items "${_XE_ROW_TXT[@]}"
   local cnt=${#_XE_K[@]} i max=4
@@ -341,7 +341,7 @@ _xe_cell() {                 # SLOT COL UNDERLINED(0|1) -> _XE_CELL: [x] green w
   (( $3 )) && _XE_CELL=$'\033[4m'"$_XE_CELL"$'\033[24m'
   return 0
 }
-xe_row() {
+xl_row() {
   _xui_slot "$1"
   local k=$_XUI_SLOT i=$1 name pad c u cells=()
   name="${_XE_ROW_TXT[$k]}"
@@ -354,8 +354,8 @@ xe_row() {
   done
   printf -v _vp_line ' %*d) %s%s  %s %s' "$_XE_DW" "$i" "$name" "$pad" "${cells[0]}" "${cells[1]}"
 }
-xe_header() { _tm_head -t "🚫 Exclude List for $(_xe_noun "$_XE_SCOPE")" -f "$_XE_SCOPE" -n "$_XE_MSG" xe; }     # template V3PX4Y
-xe_footer() { _tm_footer "|" "a:add" "r:remove" "e:edit"; }
+xl_header() { _tm_head -t "🚫 Exclude List for $(_xe_noun "$_XE_SCOPE")" -f "$_XE_SCOPE" -n "$_XE_MSG" xl; }     # template V3PX4Y
+xl_footer() { _tm_footer "|" "a:add" "r:remove" "e:edit"; }
 
 # ── the cell cursor: ← → ↑ ↓ and the tap (hooks of the shared prompt, set for this screen only; the same as chmod-N) ──
 _xe_cell_set() {             # ROW COL ("" = the row alone): the highlight, the line and the underlined cell follow
@@ -417,7 +417,7 @@ _xe_cmd() {                  # the _xui_loop handler: 0 redraw · 1 nothing · 3
   case "$c" in
     __sw_tab_right__|__sw_tab_left__)
       _XE_HL=${_hl_index:-0}; _XE_ROW=0; _XE_COL=""; _XE_MSG=""
-      _tm_key xe "$c" nowrap || return 1
+      _tm_key xl "$c" nowrap || return 1
       return 3 ;;
     a) _xe_add; return 0 ;;
     r) _xe_remove; return 0 ;;
@@ -446,7 +446,7 @@ _xe_cmd() {                  # the _xui_loop handler: 0 redraw · 1 nothing · 3
 _xe_run() {
   _XE_SCOPE="$1"; _XE_TAB=specific; _XE_MSG=""; _XE_HL=0; _XE_ROW=0; _XE_COL=""
   _xui_enter
-  _xui_screen xe
+  _xui_screen xl
   _vp_nav_fn=_xe_nav; _vp_click_fn=_xe_click
   _TE_LR_PASS='^[0-9]+(-[CEce][AaDd]?)?$'                # ← → on a typed row number or cell (1 · 1-CA) go to _xe_nav, not to the text caret
   _xui_loop _xe_cmd
@@ -455,4 +455,4 @@ _xe_run() {
   return 0
 }
 
-handle_xe() { _xe_run filter; }          # xe typed in a folder view (script/o): the exclude list of the = and == filters
+handle_xl() { _xe_run filter; }          # xl typed in a folder view (script/o): the exclude list of the = and == filters

@@ -125,7 +125,7 @@ bashbasicsbyvk_auth_submenucommands.sh|||command-map commands of one menu (loade
 bashbasicsbyvk_auth_usermenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
 bashbasicsbyvk_xui_rbmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
 bashbasicsbyvk_xui_chmmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
-bashbasicsbyvk_xui_xemenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_xlmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
 bashbasicsbyvk_xui_csmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
 bashbasicsbyvk_xui_nfmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
 bashbasicsbyvk_xui_ghpmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
@@ -152,7 +152,7 @@ bashbasicsbyvk_upgrade.sh|||upgrade loop (-u)
 bashbasicsbyvk_version.sh|||version menu (Install / Info) opened by a number in the upgrade loop
 bashbasicsbyvk_api.sh|||api: link manager
 bashbasicsbyvk_pending.sh|||pn: pending uploads menu
-bashbasicsbyvk_functions.sh||bashbasicsbyvk_adf_rename_csv.sh,bashbasicsbyvk_adf_move_csv.sh,bashbasicsbyvk_adf_copy_csv.sh,bashbasicsbyvk_adf_shortcut_csv.sh,bashbasicsbyvk_adf_upload_csv.sh,bashbasicsbyvk_adf_map_csv.sh,bashbasicsbyvk_adf_bookmark_csv.sh,bashbasicsbyvk_adf_delete_common.sh,bashbasicsbyvk_adf_delete_ext.sh,bashbasicsbyvk_adf_delete_date.sh,bashbasicsbyvk_adf_zip_csv.sh,bashbasicsbyvk_adf_unzip_csv.sh,bashbasicsbyvk_adf_delete_csv.sh,bashbasicsbyvk_adf_upload_text_csv.sh,bashbasicsbyvk_adf_import_link.sh,bashbasicsbyvk_adf_selection.sh,bashbasicsbyvk_adf_selected.sh,bashbasicsbyvk_adf_gdrive.sh,bashbasicsbyvk_adf_cfwp.sh,bashbasicsbyvk_adf_github.sh,bashbasicsbyvk_adf_cloudshell.sh|fx menu (and the registry the adf_* files fill)
+bashbasicsbyvk_functions.sh||bashbasicsbyvk_adf_rename_csv.sh,bashbasicsbyvk_adf_move_csv.sh,bashbasicsbyvk_adf_copy_csv.sh,bashbasicsbyvk_adf_shortcut_csv.sh,bashbasicsbyvk_adf_upload_csv.sh,bashbasicsbyvk_adf_map_csv.sh,bashbasicsbyvk_adf_bookmark_csv.sh,bashbasicsbyvk_adf_delete_common.sh,bashbasicsbyvk_adf_delete_ext.sh,bashbasicsbyvk_adf_delete_date.sh,bashbasicsbyvk_adf_zip_csv.sh,bashbasicsbyvk_adf_unzip_csv.sh,bashbasicsbyvk_adf_delete_csv.sh,bashbasicsbyvk_adf_upload_text_csv.sh,bashbasicsbyvk_adf_import_link.sh,bashbasicsbyvk_adf_selection.sh,bashbasicsbyvk_adf_selected.sh,bashbasicsbyvk_adf_filter.sh,bashbasicsbyvk_adf_gdrive.sh,bashbasicsbyvk_adf_cfwp.sh,bashbasicsbyvk_adf_github.sh,bashbasicsbyvk_adf_cloudshell.sh|fx menu (and the registry the adf_* files fill)
 bashbasicsbyvk_adf_rename_csv.sh|||tool, run as its own process
 bashbasicsbyvk_adf_move_csv.sh|||tool, run as its own process
 bashbasicsbyvk_adf_copy_csv.sh|||tool, run as its own process
@@ -170,6 +170,7 @@ bashbasicsbyvk_adf_upload_text_csv.sh|||tool, run as its own process
 bashbasicsbyvk_adf_import_link.sh|||tool, run as its own process
 bashbasicsbyvk_adf_selection.sh|||tool, run as its own process
 bashbasicsbyvk_adf_selected.sh|||tool, run as its own process
+bashbasicsbyvk_adf_filter.sh|||tool, run as its own process
 bashbasicsbyvk_adf_gdrive.sh|||tool, run as its own process
 bashbasicsbyvk_adf_cfwp.sh|||tool, run as its own process
 bashbasicsbyvk_adf_github.sh|||tool, run as its own process
@@ -311,9 +312,9 @@ bashbasicsbyvk_xui_ru.map|||command-map wiring, read as data
 bashbasicsbyvk_xui_nf.map|||command-map wiring, read as data
 bashbasicsbyvk_xui_rb.map|||command-map wiring, read as data
 bashbasicsbyvk_xui_chm.map|||command-map wiring, read as data
-bashbasicsbyvk_xui_xe.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_xl.map|||command-map wiring, read as data
 
-bashbasicsbyvk_exclude.sh|bashbasicsbyvk_track.sh||xe: the exclude list of Recents and of the = / == filters (rules engine + tabbed screen); loaded by the first xe, by a Recents build that has a rule, or by a filter that has one
+bashbasicsbyvk_exclude.sh|bashbasicsbyvk_track.sh||xl: the exclude list of Recents and of the = / == filters (rules engine + tabbed screen); loaded by the first xl, by a Recents build that has a rule, or by a filter that has one
 bashbasicsbyvk_xlr8.sh|||workflows: reads the xlr8 language; loaded by the first wf / start_record
 bashbasicsbyvk_wf.sh|bashbasicsbyvk_xlr8.sh||workflows: record, run, list; the prompt hooks call it only while BVK_WF_DIR is set
 bashbasicsbyvk_wf_when.txt|||data: the questions the app does not always ask; the recorder writes them inside if asked ... end if
