@@ -710,15 +710,38 @@ _FK_WHERE="path group_prefix _fav_on _fx_adf_cur_staging _rl_cur _AU_SCREEN _AU_
 
 _filter_is_on() { [ -n "${_filter_query:-}" ]; }
 
+# The place is a list of  name=value  pairs (RS between them).  A note is the SAME place when every name it recorded still has its value:
+# a name the note never saw (a screen's tab variable that only exists since its file was loaded, e.g. by the screen the person just left)
+# is not part of that place.  Unset and empty read as 0, so a variable that a lazy file creates later (_XUI_DEPTH) does not look changed.
 _filter_keep_sigset() {          # → _FK_SIG (a global: no subshell on every command)
-  local v; _FK_SIG="${_gv_crumbs[*]-}"
-  for v in $_FK_WHERE "${_TM_VAR[@]}"; do _FK_SIG+="|${!v-}"; done
+  local v RS=$'\036'; _FK_SIG="@crumbs=${_gv_crumbs[*]-}"
+  for v in $_FK_WHERE "${_TM_VAR[@]}"; do _FK_SIG+="$RS$v=${!v:-0}"; done
+}
+_filter_keep_samesig() {         # NOTE'S SIG → 0 when every name in it has the same value now
+  local RS=$'\036' p k cur
+  local -a ps
+  IFS=$RS read -ra ps <<< "$1"
+  for p in "${ps[@]}"; do
+    k="${p%%=*}"
+    if [ "$k" = "@crumbs" ]; then cur="${_gv_crumbs[*]-}"; else cur="${!k:-0}"; fi
+    [ "$cur" = "${p#*=}" ] || return 1
+  done
+}
+# _filter_keep_field NOTE N → _FK_F  (1 owner · 2 depth · 3 place · 4 force · 5 query)
+_filter_keep_field() {
+  local US=$'\037' r="$1" i
+  for (( i = 1; i < $2; i++ )); do r="${r#*"$US"}"; done
+  [ "$2" = 5 ] && { _FK_F="$r"; return 0; }
+  _FK_F="${r%%"$US"*}"
 }
 
 _filter_keep_capture() {         # $1 owner (the loop's function)  $2 its call depth
-  local US=$'\037' r n=()
+  local US=$'\037' r n=() ro rd
   _filter_keep_sigset
-  for r in "${_FK_REC[@]}"; do [[ "$r" == "$1$US$2$US$_FK_SIG$US"* ]] || n+=("$r"); done     # an older note of this very place
+  for r in "${_FK_REC[@]}"; do                                                             # an older note of this very place goes
+    _filter_keep_field "$r" 1; ro="$_FK_F"; _filter_keep_field "$r" 2; rd="$_FK_F"; _filter_keep_field "$r" 3
+    [ "$ro" = "$1" ] && [ "$rd" = "$2" ] && _filter_keep_samesig "$_FK_F" || n+=("$r")
+  done
   if _filter_is_on; then
     n+=("$1$US$2$US$_FK_SIG$US${_filter_force_rec:-false}$US$_filter_query")
     [ "${_XE_SPEC_USED_filter:-0}" = 1 ] && _XE_SPEC_OWNER_filter="$1"            # the loop whose search used the Specific exclude list (erased if that place is left)
@@ -734,7 +757,7 @@ _filter_keep_restore() {         # $1 owner  $2 depth
     ro="${r%%"$US"*}"; rest="${r#*"$US"}"; rd="${rest%%"$US"*}"
     if [ "$ro" != "$1" ]; then
       [ "$rd" -ge "$2" ] || n+=("$r")                      # an ancestor's note waits; a loop that was left (same depth or shallower) leaves a stale one
-    elif [[ "$r" == "$1$US$2$US$_FK_SIG$US"* ]]; then
+    elif [ "$rd" = "$2" ] && { _filter_keep_field "$r" 3; _filter_keep_samesig "$_FK_F"; }; then
       hit="$r"                                             # this place: used below, once
     elif _wfv_on; then
       n+=("$r")                                            # on the Workflows list the notes of this loop wait for  u
@@ -747,7 +770,7 @@ _filter_keep_restore() {         # $1 owner  $2 depth
     return 0
   fi
   _filter_is_on && return 0                                # the loop kept its filter itself (it did not rebuild): nothing to put back
-  rest="${hit#"$1$US$2$US$_FK_SIG$US"}"; rf="${rest%%"$US"*}"; rq="${rest#*"$US"}"
+  _filter_keep_field "$hit" 4; rf="$_FK_F"; _filter_keep_field "$hit" 5; rq="$_FK_F"
   [ "${_SL_WANT:-0}" = 1 ] && _sl_pulse                    # smartload: this moves the cursor by hand
   builtin printf '\033[?25l'                               # no white box on the prompt while a recursive search runs
   _filter_force_rec="$rf"

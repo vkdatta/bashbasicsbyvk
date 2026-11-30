@@ -5,5 +5,3 @@
 cmd_def a      exact   -  local  "Add a rule to this tab"
 cmd_def r      exact   -  local  "Remove a rule from this tab"
 cmd_def e      exact   -  local  "Edit the rules file of this tab by hand"
-cmd_def e-     prefix  -  local  "Rule N: Edit Rule / Remove Rule" "e-2"
-cmd_def x-     prefix  -  local  "Switch rule(s) on / off" "x-1,3"

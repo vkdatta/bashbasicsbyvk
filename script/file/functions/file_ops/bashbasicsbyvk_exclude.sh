@@ -13,9 +13,13 @@
 #              filters  : erased when the search is cleared, or when the folder it was used in is left   (filter.sh calls _xe_spec_end)
 #              recents  : erased when the Switch screen closes                                         (switch.sh calls _xe_spec_end)
 #
-#  Keys on the screen:   N        the rule: Edit Rule / Remove Rule        e-N or a tap on [e]   the same
-#                        x-N      switch the rule on / off (x-1,3 · x-a)    a tap on [x]          the same
-#                        a add · r remove · e edit the rules file by hand
+#  Keys on the screen (the Select: line is the cell cursor, exactly like chmod-N):
+#      N  Enter           the rule: Edit Rule / Remove Rule
+#      N  then →          the line becomes  N-CA  (row N, the Checkbox, Active)  or  N-CD  (Disabled): that is the cell
+#      →  ←  on a cell    C → E and back (E = the Editor cell);  ← on C goes back to the row number;  ↑ ↓ the same column of the row above / below
+#      Enter on N-CA      switches the rule off: the line becomes N-CD (and N-CD → N-CA);   Enter on N-E opens the rule: Edit Rule / Remove Rule
+#      tap [x]            switches the rule;   tap [e] = the rule box;   tap a tab = that tab
+#      a add · r remove · e edit the rules file by hand
 #
 #  A rule file line is  <kind>  <value>.  A rule that is switched off is  !<kind>  <value>  (a reader that does not know the "!"
 #  ignores it, so an old build never applies a rule the person switched off).  Kinds: see _xe_label.
@@ -28,11 +32,13 @@
 declare -gA _XE_SPECF=()                 # scope → the temp file of its specific list (made on the first rule)
 declare -g  _XE_SCOPE=recents _XE_TAB=specific _XE_F="" _XE_MSG="" _XE_HL=0
 declare -g  _XE_NW=8 _XE_DW=2 _XE_C0=0   # the row geometry (the tap hit-test)
-declare -ga _XE_K=() _XE_V=() _XE_ON=() _XE_LN=() _XE_ROW=()      # the rules of the CURRENT tab: kind · value · on(1/0) · line in the file · "icon words value"
+declare -g  _XE_ROW=0 _XE_COL="" _XE_ST=""   # the cell cursor: row, column (C | E), and the state of a checkbox (A on | D off)
+declare -ga _XE_K=() _XE_V=() _XE_ON=() _XE_LN=() _XE_ROW_TXT=()      # the rules of the CURRENT tab: kind · value · on(1/0) · line in the file · "icon words value"
 declare -ga _XER_K=() _XER_V=()            # the ENABLED rules of a scope (general + specific): what _xe_hit reads
 
 # ── Tabs: defined once in the master template (bashbasicsbyvk_tabmenu.sh) ──
 _tm_define xe _XE_TAB "🚫 Exclude List" "Exclude List" specific:"🎯 Specific" general:"🌏 General"
+_TM_DESC_WRAP[xe]=1                    # its words are ONE dim paragraph (Exclude List|<tab>:<scope> in the Settings description table)
 
 # ── the kinds: ONE table.  The matcher, the screens and the rules files all read it.
 #   file rules    filename (equals) · filename-contains · filename-starts · filename-ends · filepath (from path)
@@ -174,7 +180,7 @@ _xe_hit() {
 
 # ── the rows of one tab (the screen, the remove list and the rule box all read these) ────────────────
 _xe_load() {                           # SCOPE TAB
-  _XE_K=(); _XE_V=(); _XE_ON=(); _XE_LN=(); _XE_ROW=()
+  _XE_K=(); _XE_V=(); _XE_ON=(); _XE_LN=(); _XE_ROW_TXT=()
   [ "$2" = general ] && _xe_ensure "$1"
   _xe_file "$1" "$2"
   [ -r "$_XE_F" ] || return 0
@@ -184,7 +190,7 @@ _xe_load() {                           # SCOPE TAB
     _xe_parse "$line" || continue
     _XE_K+=("$_XEP_K"); _XE_V+=("$_XEP_V"); _XE_ON+=("$_XEP_ON"); _XE_LN+=("$ln")
     lab="$(_xe_label "$_XEP_K")" || lab="❓ $_XEP_K"
-    _XE_ROW+=("$lab $_XEP_V")
+    _XE_ROW_TXT+=("$lab $_XEP_V")
   done < "$_XE_F"
 }
 
@@ -257,7 +263,7 @@ _xe_drop() {
   local i="$1"
   [ -n "${_XE_LN[$i]:-}" ] || return 1
   _xe_rewrite "$_XE_F" "${_XE_LN[$i]}"
-  echo "🚮 Removed: ${_XE_ROW[$i]}"
+  echo "🚮 Removed: ${_XE_ROW_TXT[$i]}"
 }
 
 # r: pick a rule, it goes; the list stays open until it is empty or u.
@@ -267,7 +273,7 @@ _xe_remove() {
     _xe_load "$_XE_SCOPE" "$_XE_TAB"
     if [ "${#_XE_K[@]}" -eq 0 ]; then echo "No rules to remove."; return 0; fi
     local -a items=()
-    for i in "${!_XE_ROW[@]}"; do items+=("$(( i + 1 )):${_XE_ROW[$i]}"); done
+    for i in "${!_XE_ROW_TXT[@]}"; do items+=("$(( i + 1 )):${_XE_ROW_TXT[$i]}"); done
     _bvk_menu pick -t "Remove from exclude list" -i "🚫" -n -p "${items[@]}" || return 0       # u = back to the exclude list, q = quit (the caller reads _bvk_back)
     [[ "$pick" =~ ^[0-9]+$ ]] || return 0
     _xe_drop $(( pick - 1 )) || return 0
@@ -277,7 +283,7 @@ _xe_remove() {
 # A rule was picked in the list: Edit Rule (change its text) or Remove Rule.
 _xe_rule() {
   local i="$1" act value kind="${_XE_K[$1]}"
-  _bvk_menu act -t "${_XE_ROW[$i]}" -i "🚫" -n -p "e:Edit Rule" "r:Remove Rule" || return 0
+  _bvk_menu act -t "${_XE_ROW_TXT[$i]}" -i "🚫" -n -p "e:Edit Rule" "r:Remove Rule" || return 0
   case "$act" in
     r) _xe_drop "$i" ;;
     e) echo
@@ -293,8 +299,8 @@ _xe_rule() {
 _xe_flip() {
   local i="$1"
   [ -n "${_XE_LN[$i]:-}" ] || return 1
-  if [ "${_XE_ON[$i]}" = 1 ]; then _xe_rewrite "$_XE_F" "${_XE_LN[$i]}" "!${_XE_K[$i]}  ${_XE_V[$i]}"; _XE_MSG="💫 Off: ${_XE_ROW[$i]}"
-  else                             _xe_rewrite "$_XE_F" "${_XE_LN[$i]}" "${_XE_K[$i]}  ${_XE_V[$i]}";  _XE_MSG="💫 On: ${_XE_ROW[$i]}"; fi
+  if [ "${_XE_ON[$i]}" = 1 ]; then _xe_rewrite "$_XE_F" "${_XE_LN[$i]}" "!${_XE_K[$i]}  ${_XE_V[$i]}"; _XE_MSG="💫 Off: ${_XE_ROW_TXT[$i]}"
+  else                             _xe_rewrite "$_XE_F" "${_XE_LN[$i]}" "${_XE_K[$i]}  ${_XE_V[$i]}";  _XE_MSG="💫 On: ${_XE_ROW_TXT[$i]}"; fi
 }
 
 # Open the rules file of this tab in $EDITOR / nano / vi
@@ -311,12 +317,14 @@ _xe_edit_file() {
 }
 
 # ── the screen: an _xui_loop screen named xe (xe_build / xe_row / xe_header / xe_footer, handler _xe_cmd) ──
+_xe_st() { if [ "${_XE_ON[$1]}" = 1 ]; then _XE_ST=A; else _XE_ST=D; fi; }       # SLOT -> _XE_ST
+
 xe_build() {
   _xe_load "$_XE_SCOPE" "$_XE_TAB"
-  _xui_begin_items "${_XE_ROW[@]}"
-  local cnt=${#_XE_K[@]} i w max=4
+  _xui_begin_items "${_XE_ROW_TXT[@]}"
+  local cnt=${#_XE_K[@]} i max=4
   _XE_DW=${#cnt}; (( _XE_DW < 2 )) && _XE_DW=2
-  for i in "${!_XE_ROW[@]}"; do _bvk_dispw "${_XE_ROW[$i]}"; (( _BVK_W > max )) && max=$_BVK_W; done
+  for i in "${!_XE_ROW_TXT[@]}"; do _bvk_dispw "${_XE_ROW_TXT[$i]}"; (( _BVK_W > max )) && max=$_BVK_W; done
   _vp_usable
   _XE_NW=$(( _vp_usable_w - (_XE_DW + 3) - 2 - 7 ))
   (( _XE_NW > max )) && _XE_NW=$max
@@ -326,76 +334,113 @@ xe_build() {
   _hl_index=$_XE_HL
   return 0
 }
+_xe_cell() {                 # SLOT COL UNDERLINED(0|1) -> _XE_CELL: [x] green when the rule is on, [ ] off, [e] plain; the cursor cell is underlined
+  if [ "$2" = C ]; then
+    if [ "${_XE_ON[$1]}" = 1 ]; then _XE_CELL=$'\033[32m[x]\033[39m'; else _XE_CELL='[ ]'; fi      # \e[39m, never \e[0m: a highlighted row stays highlighted
+  else _XE_CELL='[e]'; fi
+  (( $3 )) && _XE_CELL=$'\033[4m'"$_XE_CELL"$'\033[24m'
+  return 0
+}
 xe_row() {
   _xui_slot "$1"
-  local k=$_XUI_SLOT i=$1 name pad mark="[ ]"
-  [ "${_XE_ON[$k]}" = 1 ] && mark="[x]"
-  name="${_XE_ROW[$k]}"
+  local k=$_XUI_SLOT i=$1 name pad c u cells=()
+  name="${_XE_ROW_TXT[$k]}"
   (( ${#name} > _XE_NW )) && name="${name:0:_XE_NW-1}…"
   _bvk_dispw "$name"
   printf -v pad '%*s' $(( _XE_NW > _BVK_W ? _XE_NW - _BVK_W : 0 )) ''
-  printf -v _vp_line ' %*d) %s%s  %s [e]' "$_XE_DW" "$i" "$name" "$pad" "$mark"
+  for c in C E; do
+    u=0; (( i == _XE_ROW )) && [ "$c" = "$_XE_COL" ] && u=1
+    _xe_cell "$k" "$c" "$u"; cells+=("$_XE_CELL")
+  done
+  printf -v _vp_line ' %*d) %s%s  %s %s' "$_XE_DW" "$i" "$name" "$pad" "${cells[0]}" "${cells[1]}"
 }
-xe_header() {
-  local note
-  _vp_usable
-  note="Files and folders that match a rule below never show up in $([ "$_XE_SCOPE" = filter ] && echo "the Filters" || echo "Recents"). Pick a rule by its number to edit or remove it; tap [x] or type x-N to switch it on or off."
-  note="$(printf '%s' "$note" | fold -s -w "$(( _vp_usable_w > 20 ? _vp_usable_w : 20 ))")"
-  [ -n "$_XE_MSG" ] && note+=$'\n'"$_XE_MSG"
-  _tm_head -t "🚫 Exclude List for $(_xe_noun "$_XE_SCOPE")" -n "$note" xe
-}
+xe_header() { _tm_head -t "🚫 Exclude List for $(_xe_noun "$_XE_SCOPE")" -f "$_XE_SCOPE" -n "$_XE_MSG" xe; }     # template V3PX4Y
 xe_footer() { _tm_footer "|" "a:add" "r:remove" "e:edit"; }
 
-# a tap on a row at column _MS_X: on [x] it switches the rule (x-N), on [e] it opens the rule (e-N); 1 = anything else (the row is picked as usual)
-_xe_click() {
-  local c=$(( _MS_X - 1 - _XE_C0 ))
-  (( c >= 0 )) || return 1
-  if   (( c <= 2 )); then _buf="x-$_MS_ITEM"
-  elif (( c >= 4 && c <= 6 )); then _buf="e-$_MS_ITEM"
-  else return 1; fi
+# ── the cell cursor: ← → ↑ ↓ and the tap (hooks of the shared prompt, set for this screen only; the same as chmod-N) ──
+_xe_cell_set() {             # ROW COL ("" = the row alone): the highlight, the line and the underlined cell follow
+  local n="$1" col="$2" old="${_XE_ROW:-0}"
+  _XE_ROW=$n; _XE_COL=$col
+  (( old >= 1 )) && unset "_vp_rowcache[$old]"
+  unset "_vp_rowcache[$n]"
+  _nav_jump_to "$n"
+  if [ -n "$col" ]; then
+    if [ "$col" = C ]; then _xui_slot "$n"; _xe_st "$_XUI_SLOT"; _buf="$n-C$_XE_ST"; else _buf="$n-E"; fi
+  else _buf="$n"; fi
   _pos=${#_buf}
+  _vp_repaint_row "$n"
+  [ -n "${_vp_input_fn:-}" ] && "$_vp_input_fn"
+  return 0
+}
+_xe_nav() {                  # KEY -> 0 when the key was taken here
+  local key="$1" n col t
+  [[ "$_buf" =~ ^([0-9]+)(-([CEce])[AaDd]?)?$ ]] || return 1
+  n=$(( 10#${BASH_REMATCH[1]} )); col="${BASH_REMATCH[3]^^}"
+  _vp_count
+  (( n >= 1 && n <= _vp_n )) || return 1
+  if [ -z "$col" ]; then                                 # only a row number typed: ← → still move the caret, → at its end opens the checkbox
+    case "$key" in
+      left)  (( _pos > 0 )) && { _pos=$(( _pos - 1 )); "$_vp_input_fn"; }; return 0 ;;
+      right) if (( _pos < ${#_buf} )); then _pos=$(( _pos + 1 )); "$_vp_input_fn"; else _xe_cell_set "$n" C; fi; return 0 ;;
+      *) return 1 ;;
+    esac
+  fi
+  case "$key" in
+    right) [ "$col" = C ] && col=E ;;
+    left)  [ "$col" = E ] && col=C || col="" ;;
+    up)    t=$(( n - 1 )); (( t < 1 )) && t=1; n=$t ;;
+    down)  t=$(( n + 1 )); (( t > _vp_n )) && t=$_vp_n; n=$t ;;
+    *) return 1 ;;
+  esac
+  _xe_cell_set "$n" "$col"
+  return 0
+}
+_xe_click() {                # a tap on a row at column _MS_X: on a cell it sets the line to that cell (the screen then accepts it); 1 = not a cell
+  local c=$(( _MS_X - 1 - _XE_C0 )) k
+  local -a cols=(C E)
+  (( c >= 0 )) || return 1
+  k=$(( c / 4 )); (( k <= 1 )) || return 1
+  _xe_cell_set "$_MS_ITEM" "${cols[k]}"
   return 0
 }
 
-_xe_cmd() {                            # the _xui_loop handler: 0 redraw · 1 nothing · 3 redraw in place · 9 not mine
-  local c="$1" n idx slot spec
+_xe_cmd() {                  # the _xui_loop handler: 0 redraw · 1 nothing · 3 redraw in place · 9 not mine
+  local c="$1" n col
   case "$c" in
     __sw_tab_right__|__sw_tab_left__)
-      _XE_MSG=""; _tm_key xe "$c" nowrap || return 1
-      _XE_HL=0; return 3 ;;
+      _XE_HL=${_hl_index:-0}; _XE_ROW=0; _XE_COL=""; _XE_MSG=""
+      _tm_key xe "$c" nowrap || return 1
+      return 3 ;;
     a) _xe_add; return 0 ;;
     r) _xe_remove; return 0 ;;
     e) _xe_edit_file; return 0 ;;
-    x-*)
-      spec="${c#*-}"; _XE_MSG=""
-      [ "$spec" = a ] && spec="1-${#items[@]}"
-      local -a flips=()
-      for idx in $(parse_selection "$spec" "${#items[@]}"); do
-        _xui_row "$idx" || continue
-        flips+=("$_XUI_SLOT")
-      done
-      (( ${#flips[@]} )) || { _bvk_invalid; return 0; }
-      for slot in "${flips[@]}"; do _xe_flip "$slot"; done
-      (( ${#flips[@]} > 1 )) && _XE_MSG="💫 Switched ${#flips[@]} rules"
-      _XE_HL=${_hl_index:-0}
-      return 3 ;;
-    e-*|[0-9]*)
-      n="${c#e-}"
-      [[ "$n" =~ ^[0-9]+$ ]] || { _bvk_invalid; return 0; }
-      _xui_row $(( 10#$n )) || { _bvk_invalid; return 0; }
-      _XE_MSG=""; _XE_HL=$(( 10#$n ))
-      _xe_rule "$_XUI_SLOT"
-      return 0 ;;
+    [0-9]*)
+      if [[ "$c" =~ ^([0-9]+)-([CEce])([AaDd]?)$ ]]; then
+        n=$(( 10#${BASH_REMATCH[1]} )); col="${BASH_REMATCH[2]^^}"
+        _xui_row "$n" || { _bvk_invalid; return 0; }
+        _XE_HL=$n; _XE_ROW=$n; _XE_COL=$col; _XE_MSG=""
+        if [ "$col" = E ]; then _xe_rule "$_XUI_SLOT"; _XE_ROW=0; _XE_COL=""; return 0; fi
+        _xe_flip "$_XUI_SLOT"
+        _xe_load "$_XE_SCOPE" "$_XE_TAB"; _xe_st "$_XUI_SLOT"; _CC_PREFILL="$n-C$_XE_ST"                        # the line starts as  1-CD  (the new state): Enter again switches back
+        return 3
+      elif [[ "$c" =~ ^[0-9]+$ ]]; then
+        n=$(( 10#$c ))
+        _xui_row "$n" || { _bvk_invalid; return 0; }
+        _XE_HL=$n; _XE_ROW=0; _XE_COL=""; _XE_MSG=""
+        _xe_rule "$_XUI_SLOT"                                                  # a row number + Enter = the rule box
+        return 0
+      else _bvk_invalid; return 0; fi ;;
     *) return 9 ;;
   esac
 }
 
 # _xe_run SCOPE   open the exclude screen (scope: recents | filter).  u = back, q = close to the main loop.
 _xe_run() {
-  _XE_SCOPE="$1"; _XE_TAB=specific; _XE_MSG=""; _XE_HL=0
+  _XE_SCOPE="$1"; _XE_TAB=specific; _XE_MSG=""; _XE_HL=0; _XE_ROW=0; _XE_COL=""
   _xui_enter
   _xui_screen xe
-  _vp_click_fn=_xe_click
+  _vp_nav_fn=_xe_nav; _vp_click_fn=_xe_click
+  _TE_LR_PASS='^[0-9]+(-[CEce][AaDd]?)?$'                # ← → on a typed row number or cell (1 · 1-CA) go to _xe_nav, not to the text caret
   _xui_loop _xe_cmd
   _xui_leave
   return 0

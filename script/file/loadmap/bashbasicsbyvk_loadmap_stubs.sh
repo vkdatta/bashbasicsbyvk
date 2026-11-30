@@ -1411,10 +1411,14 @@ _xe_remove() { _lm_stub bashbasicsbyvk_exclude.sh _xe_remove "$@"; }
 _xe_rule() { _lm_stub bashbasicsbyvk_exclude.sh _xe_rule "$@"; }
 _xe_flip() { _lm_stub bashbasicsbyvk_exclude.sh _xe_flip "$@"; }
 _xe_edit_file() { _lm_stub bashbasicsbyvk_exclude.sh _xe_edit_file "$@"; }
+_xe_st() { _lm_stub bashbasicsbyvk_exclude.sh _xe_st "$@"; }
 xe_build() { _lm_stub bashbasicsbyvk_exclude.sh xe_build "$@"; }
+_xe_cell() { _lm_stub bashbasicsbyvk_exclude.sh _xe_cell "$@"; }
 xe_row() { _lm_stub bashbasicsbyvk_exclude.sh xe_row "$@"; }
 xe_header() { _lm_stub bashbasicsbyvk_exclude.sh xe_header "$@"; }
 xe_footer() { _lm_stub bashbasicsbyvk_exclude.sh xe_footer "$@"; }
+_xe_cell_set() { _lm_stub bashbasicsbyvk_exclude.sh _xe_cell_set "$@"; }
+_xe_nav() { _lm_stub bashbasicsbyvk_exclude.sh _xe_nav "$@"; }
 _xe_click() { _lm_stub bashbasicsbyvk_exclude.sh _xe_click "$@"; }
 _xe_cmd() { _lm_stub bashbasicsbyvk_exclude.sh _xe_cmd "$@"; }
 _xe_run() { _lm_stub bashbasicsbyvk_exclude.sh _xe_run "$@"; }

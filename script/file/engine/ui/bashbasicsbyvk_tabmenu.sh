@@ -38,7 +38,7 @@
 #  A new description line:  add  "<Desc screen>|<tab key>"  to bashbasicsbyvk_settings_desc.sh (nothing breaks without one).
 # ============================================================
 
-declare -gA _TM_VAR=() _TM_N=() _TM_KEY=() _TM_LAB=() _TM_TITLE=() _TM_SCREEN=()
+declare -gA _TM_VAR=() _TM_N=() _TM_KEY=() _TM_LAB=() _TM_TITLE=() _TM_SCREEN=() _TM_DESC_WRAP=()
 declare -g  _TM_I=0                         # _tm_idx result: the 0-based position of the current tab
 _TM_TAB_SEP=" "                             # what sits between two tab labels (the tap hit-test measures it, so it can be changed here)
 
@@ -107,7 +107,7 @@ _tm_bar_v() {
 }
 _tm_bar() { local _b; _tm_bar_v _b "$1"; printf '%s' "$_b"; }
 
-# _tm_desc_line NAME [folder]   the plain-words line under the tab bar: ONE row, cut with …
+# _tm_desc_line NAME [folder]   the plain-words line under the tab bar: ONE row, cut with …  (a screen that sets _TM_DESC_WRAP[NAME]=1 gets a dim, wrapped paragraph instead)
 #   key  "<Desc screen>|<tab key>:<folder>"  — the nearest parent folder wins —  else  "<Desc screen>|<tab key>"
 _tm_desc_line() {
   local _tm_cur="${2:-}" _tm_v="${_TM_VAR[$1]}" _tm_scr="${_TM_SCREEN[$1]}" _tm_txt="" _tm_k
@@ -118,6 +118,7 @@ _tm_desc_line() {
     [[ "$_tm_cur" == */* ]] && _tm_cur="${_tm_cur%/*}" || _tm_cur=""
   done
   [ -z "$_tm_txt" ] && _tm_txt="${_ST_DESC[$_tm_scr|${!_tm_v-}]:-}"
+  [ -n "${_TM_DESC_WRAP[$1]:-}" ] && { _desc_print_dim "$_tm_txt"; return 0; }   # a screen with a paragraph: dim and wrapped like every Settings description
   _vp_usable
   (( ${#_tm_txt} > _vp_usable_w )) && _tm_txt="${_tm_txt:0:_vp_usable_w-1}…"
   printf '%s\n' "$_tm_txt"
