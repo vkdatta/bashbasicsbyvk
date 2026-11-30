@@ -118,7 +118,7 @@ _tm_desc_line() {
     [[ "$_tm_cur" == */* ]] && _tm_cur="${_tm_cur%/*}" || _tm_cur=""
   done
   [ -z "$_tm_txt" ] && _tm_txt="${_ST_DESC[$_tm_scr|${!_tm_v-}]:-}"
-  [ -n "${_TM_DESC_WRAP[$1]:-}" ] && { _desc_print_dim "$_tm_txt"; return 0; }   # a screen with a paragraph: dim and wrapped like every Settings description
+  [ -n "${_TM_DESC_WRAP[$1]:-}" ] && { _desc_print_dim "$_tm_txt" && printf '\n'; return 0; }     # + a blank row: the paragraph does not sit on the count row   # a screen with a paragraph: dim and wrapped like every Settings description
   _vp_usable
   (( ${#_tm_txt} > _vp_usable_w )) && _tm_txt="${_tm_txt:0:_vp_usable_w-1}…"
   printf '%s\n' "$_tm_txt"

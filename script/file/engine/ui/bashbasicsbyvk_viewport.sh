@@ -809,11 +809,15 @@ _vp_redraw_in_place() {          # [ROWS_BELOW]: rows the cursor has moved below
   rows=$(_term_rows)
   (( up > rows - 1 )) && up=$(( rows - 1 ))
   (( up < 0 )) && up=0
+  # ?2026h BEFORE the erase: the terminal holds the blank screen until the new frame is complete (the frame is built after the erase,
+  # which can take a moment: without the hold the erased block was painted first = a flicker); ?2026l closes it again (the roll path prints none)
+  builtin printf '\033[?2026h'
   (( up > 0 )) && builtin printf '\033[%dA' "$up"
   builtin printf '\r\033[J'
   _vp_force_pop=1
   _vp_render_fresh
   _vp_force_pop=0
+  builtin printf '\033[?2026l'
 }
 
 # Fresh (block-emitting) render of the current list from the top: reset scroll + caches,
@@ -839,6 +843,7 @@ _vp_tab_repaint() {
   local _rows; _rows=$(_term_rows)
   (( _up > _rows - 1 )) && _up=$(( _rows - 1 ))
   (( _up < 0 ))         && _up=0
+  printf '\033[?2026h'                      # held until the frame is complete (see _vp_redraw_in_place): no blank block painted between the erase and the new frame
   (( _up > 0 ))         && printf '\033[%dA' "$_up"
   printf '\r\033[J'
   _hint_cur="?"
@@ -847,6 +852,7 @@ _vp_tab_repaint() {
   _vp_ensure_visible "${_hl_index:-1}"
   _vp_roll_set
   _vp_emit
+  printf '\033[?2026l'
 }
 
 # "🔍 filter: Q*  (shown/total)" header row — identical in every loop header.

@@ -374,6 +374,14 @@ _xe_cell_set() {             # ROW COL ("" = the row alone): the highlight, the 
 }
 _xe_nav() {                  # KEY -> 0 when the key was taken here
   local key="$1" n col t
+  if [[ "$_buf" =~ ^[0-9]*$ ]] && { [ "$key" = up ] || [ "$key" = down ]; }; then    # ↑ ↓ on an empty line (or a row number): the next row, WITH its checkbox cursor (N-CA / N-CD)
+    _vp_count
+    (( _vp_n > 0 )) || return 1
+    n=${_hl_index:-0}
+    if [ "$key" = down ]; then n=$(( n + 1 )); (( n > _vp_n )) && n=1; else n=$(( n - 1 )); (( n < 1 )) && n=$_vp_n; fi
+    _xe_cell_set "$n" C
+    return 0
+  fi
   [[ "$_buf" =~ ^([0-9]+)(-([CEce])[AaDd]?)?$ ]] || return 1
   n=$(( 10#${BASH_REMATCH[1]} )); col="${BASH_REMATCH[3]^^}"
   _vp_count
@@ -443,6 +451,7 @@ _xe_run() {
   _TE_LR_PASS='^[0-9]+(-[CEce][AaDd]?)?$'                # ← → on a typed row number or cell (1 · 1-CA) go to _xe_nav, not to the text caret
   _xui_loop _xe_cmd
   _xui_leave
+  _XE_TAB=specific                                       # closed: back to the tab it opens on, so the filter note of the list below stays the same place (a tab left on General made it another place)
   return 0
 }
 

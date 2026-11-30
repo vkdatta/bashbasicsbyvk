@@ -749,8 +749,9 @@ _filter_keep_capture() {         # $1 owner (the loop's function)  $2 its call d
   _FK_REC=("${n[@]}")
 }
 
-_filter_keep_restore() {         # $1 owner  $2 depth
+_filter_keep_restore() {         # $1 owner  $2 depth  [$3 early = BEFORE the first draw of the list: only the items are narrowed, nothing is drawn]
   (( ${#_FK_REC[@]} )) || return 0
+  [ "${3:-}" = early ] && ${imaginary_mode:-false} && return 0       # the grouped scan draws by itself: its note waits for the late call
   local US=$'\037' r n=() hit="" ro rd rest rf rq
   _filter_keep_sigset
   for r in "${_FK_REC[@]}"; do
@@ -771,6 +772,14 @@ _filter_keep_restore() {         # $1 owner  $2 depth
   fi
   _filter_is_on && return 0                                # the loop kept its filter itself (it did not rebuild): nothing to put back
   _filter_keep_field "$hit" 4; rf="$_FK_F"; _filter_keep_field "$hit" 5; rq="$_FK_F"
+  if [ "${3:-}" = early ]; then                            # the list is not on the screen yet: narrow it, the first draw then shows the filtered list
+    _filter_force_rec="$rf"
+    [ "${#_filter_src[@]}" -eq 0 ] && _filter_snapshot
+    _filter_query="$rq"
+    _filter_apply
+    _hl_index=0
+    return 0
+  fi
   [ "${_SL_WANT:-0}" = 1 ] && _sl_pulse                    # smartload: this moves the cursor by hand
   builtin printf '\033[?25l'                               # no white box on the prompt while a recursive search runs
   _filter_force_rec="$rf"
@@ -791,6 +800,11 @@ _filter_keep_restore() {         # $1 owner  $2 depth
 }
 
 # Drop-in replacement for _read_choice in every loop.
+# _filter_keep_restore_early   the loop calls it right BEFORE it draws its list: a filter that was on before a screen switch is already
+# applied to that first draw.  Without it the full list was drawn first and the filter appeared only after the idle loading that runs
+# between the draw and the read (seconds on a slow machine) = the flicker.  Same owner / depth as _read_choice_filtered computes.
+_filter_keep_restore_early() { _filter_keep_restore "${FUNCNAME[1]:-main}" "${#FUNCNAME[@]}" early; }
+
 _read_choice_filtered() {
   local _fk_o="${FUNCNAME[1]:-main}" _fk_d="${#FUNCNAME[@]}"
   _filter_keep_restore "$_fk_o" "$_fk_d"                   # back from a screen this loop opened: the filter it had is on again

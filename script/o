@@ -158,6 +158,7 @@ while true; do
   _vp_rowtext_fn=""
   _vp_cache_reset
   _lt_b "draw the menu"
+  _filter_keep_restore_early     # a filter that was on before a screen switch is on in the FIRST draw (no unfiltered list, then the filter seconds later)
   _vp_prime_rows
   _vp_render_fresh
   _lt_e
