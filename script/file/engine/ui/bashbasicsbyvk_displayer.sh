@@ -142,6 +142,10 @@ declare -g _RS_SIG=""               # _resort_by_size: the input it last ranked,
 declare -ga _RS_OUT=()
 declare -g _RS_SIG_OUT=""
 declare -g _BVK_DSIZE_GEN=0         # bumped by _dsize_invalidate: a job from an older generation is thrown away
+declare -g _BVK_DSIZE_VER=0         # bumped when item_dsize gets new numbers: _resort_by_size ranks the list again (at the next redraw, never live)
+declare -g _BVK_DSIZE_LOADED=0      # the disk cache was read into item_dsize this session
+declare -gA _dsz_fresh=()           # folder -> the _BVK_DSIZE_GEN it was measured in; a number from an older generation or from the disk cache is only a hint
+declare -g _BVK_DSIZE_CACHE="${BVK_DSIZE_CACHE:-${HOME}/.bashbasicsbyvk/dsize.cache}"   # folder sizes of earlier sessions: path|bytes, newest line wins
 
 # Per-session temp dir for job scratch
 # (an exported name inherited from an earlier session may point to a folder that is gone: every _bvk_tmp call then fell back to mktemp + rm)
@@ -551,33 +555,48 @@ for p in paths:
 PYEOF
 }
 
+# _dsize_cache_load — folder sizes of earlier sessions, read ONCE per session into item_dsize (never over a number measured now).
+# They are only a hint for the first ranking and the first rows: the background job measures every shown folder again.
+# A line is path|bytes (a path may hold a |: the number is after the LAST one). Many repeats of a folder: the file is rewritten with one line each.
+_dsize_cache_load() {
+  [ "${_BVK_DSIZE_LOADED:-0}" = 1 ] && return 0
+  _BVK_DSIZE_LOADED=1
+  [ -r "$_BVK_DSIZE_CACHE" ] || return 0
+  local line dp ds n=0
+  local -A _seen=()
+  while IFS= read -r line; do
+    n=$(( n + 1 ))
+    dp="${line%|*}"; ds="${line##*|}"
+    [ -n "$dp" ] && [[ "$ds" =~ ^[0-9]+$ ]] || continue          # -1 (unreadable) and junk lines are never a hint
+    _seen["$dp"]="$ds"
+  done < "$_BVK_DSIZE_CACHE"
+  for dp in "${!_seen[@]}"; do
+    [ -n "${item_dsize[$dp]+x}" ] || item_dsize["$dp"]="${_seen[$dp]}"
+  done
+  if (( n > 5000 )); then
+    for dp in "${!_seen[@]}"; do printf '%s|%s\n' "$dp" "${_seen[$dp]}"; done > "$_BVK_DSIZE_CACHE" 2>/dev/null
+  fi
+  return 0
+}
+
 # _resort_by_size — sort big / small must rank a FOLDER by what is inside it. The scan and the sort helpers stat a
-# folder as size 0, so every folder landed at one end of the list whatever it held. Here the folders' recursive sizes
-# are measured (one parallel pass, only the folders not cached yet, stored in item_dsize so the rows reuse them) and
-# the list is ordered again: a folder counts its recursive size, a file its own size, equal sizes keep name order.
+# folder as size 0, so every folder landed at one end of the list whatever it held. A folder counts its recursive size,
+# a file its own size, equal sizes keep name order.
+# It NEVER waits for the measuring (a big tree took seconds before the first paint): it ranks by the sizes it knows now
+# (this session's, else the disk cache's, else 0) and starts the background job for the rest (_load_dir_size_window).
+# When the job is harvested (_dir_size_job_poll) _BVK_DSIZE_VER changes and the NEXT redraw ranks again: rows never move under the finger.
 _resort_by_size() {
   case "${sort_mode:-az}" in big|small) ;; *) return 0 ;; esac
   (( ${#items[@]} > 1 )) || return 0
-  # the main loop calls apply_sort on every pass: same list, same disk state (generation) = the answer is already known
-  local _rs_sig; printf -v _rs_sig '%s|%s|%s' "$sort_mode" "${_BVK_DSIZE_GEN:-0}" "$(printf '%s\n' "${items[@]}")"
+  _dsize_cache_load
+  # the main loop calls apply_sort on every pass: same list, same disk state (generation), same numbers (version) = the answer is already known
+  local _rs_sig; printf -v _rs_sig '%s|%s|%s|%s' "$sort_mode" "${_BVK_DSIZE_GEN:-0}" "${_BVK_DSIZE_VER:-0}" "$(printf '%s\n' "${items[@]}")"
   [ "$_rs_sig" = "${_RS_SIG_OUT:-}" ] && return 0                   # this list is already the ranked one
   if [ "$_rs_sig" = "${_RS_SIG:-}" ] && [ "${#_RS_OUT[@]}" -eq "${#items[@]}" ]; then items=("${_RS_OUT[@]}"); return 0; fi
-  local f dp ds tmp_in tmp_out any=false
-  tmp_in="$(_bvk_tmp rs_in)"; tmp_out="$(_bvk_tmp rs_out)"
-  for f in "${items[@]}"; do
-    [ -d "$f" ] || continue
-    any=true
-    [ -n "${item_dsize[$f]+x}" ] || printf '%s\n' "$f"
-  done > "$tmp_in"
-  $any || { case "$tmp_in" in "${_BVK_DSIZE_TMP:-/nonexistent}"/*) : >"$tmp_in"; : >"$tmp_out" ;; *) rm -f "$tmp_in" "$tmp_out" ;; esac; return 0; }
-  if [ -s "$tmp_in" ]; then
-    _py_recursive_size "$tmp_in" > "$tmp_out" 2>/dev/null
-    while IFS='|' read -r dp ds; do
-      [ -z "$dp" ] && continue
-      [[ "${ds:-}" =~ ^-?[0-9]+$ ]] || continue
-      item_dsize["$dp"]="$ds"
-    done < "$tmp_out"
-  fi
+  local f any=false tmp_in
+  for f in "${items[@]}"; do [ -d "$f" ] && { any=true; break; }; done
+  $any && _load_dir_size_window                                      # background, returns at once
+  tmp_in="$(_bvk_tmp rs_in)"
   for f in "${items[@]}"; do
     if [ -d "$f" ]; then printf 'D\t%s\t%s\n' "${item_dsize[$f]:-0}" "$f"
     else printf 'F\t0\t%s\n' "$f"; fi
@@ -602,10 +621,10 @@ rows.sort(key=lambda r: r[0], reverse=(sys.argv[2] == "big"))
 sys.stdout.write("\n".join(r[2] for r in rows))
 PYEOF
 )"
-  case "$tmp_in" in "${_BVK_DSIZE_TMP:-/nonexistent}"/*) : >"$tmp_in"; : >"$tmp_out" ;; *) rm -f "$tmp_in" "$tmp_out" ;; esac
+  case "$tmp_in" in "${_BVK_DSIZE_TMP:-/nonexistent}"/*) : >"$tmp_in" ;; *) rm -f "$tmp_in" ;; esac
   [ -n "$sorted" ] && mapfile -t items <<< "$sorted"
   _RS_SIG="$_rs_sig"; _RS_OUT=("${items[@]}")
-  printf -v _RS_SIG_OUT '%s|%s|%s' "$sort_mode" "${_BVK_DSIZE_GEN:-0}" "$(printf '%s\n' "${items[@]}")"
+  printf -v _RS_SIG_OUT '%s|%s|%s|%s' "$sort_mode" "${_BVK_DSIZE_GEN:-0}" "${_BVK_DSIZE_VER:-0}" "$(printf '%s\n' "${items[@]}")"
   return 0
 }
 
@@ -830,8 +849,9 @@ _needs_dir_size() {
 
 # _dsize_invalidate — the folder-size cache is only true until something on disk changes.
 # Call it after ANY delete, move, copy, rename, create, extract, edit or find & replace. A folder's size includes
-# everything below it, so one change makes every folder above it wrong: the whole cache goes, the running size job
-# is stopped (its answer would describe the old disk), and the metadata window reloads on the next draw.
+# everything below it, so one change makes every folder above it wrong: every number turns into a hint (kept, so a size
+# sort still ranks at once), the running size job is stopped (its answer would describe the old disk), the shown folders
+# are measured again in the background, and the metadata window reloads on the next draw.
 _dsize_invalidate() {
   _BVK_DSIZE_GEN=$(( ${_BVK_DSIZE_GEN:-0} + 1 ))
   if [ -n "${_BVK_DSIZE_JOB_PID:-}" ]; then
@@ -843,18 +863,21 @@ _dsize_invalidate() {
     rm -f "${_BVK_DSIZE_JOB_OUT:-/nonexistent}" 2>/dev/null
   fi
   _BVK_DSIZE_JOB_PID=""; _BVK_DSIZE_JOB_IN=""; _BVK_DSIZE_JOB_OUT=""
-  item_dsize=()
+  # item_dsize is KEPT: the numbers become hints (_dsz_fresh no longer matches the new generation), the next draw measures the shown folders again in the background
   item_size=(); item_mtime=(); item_icon=(); item_children=()
   _win_lo=0; _win_hi=0; _meta_loaded=false
   return 0
 }
 
-# Spawn (or replace) a background job that computes recursive sizes for
-# any dirs in the current window that don't yet have cached sizes.
-# Non-blocking: returns immediately.
+# Spawn a background job that computes recursive sizes for the folders that need a number measured in this generation:
+# the folders of the metadata window when the size column is on, and EVERY folder of the list when the sort is big / small.
+# Non-blocking: returns immediately. The job also appends its answer to the disk cache (it still does when the app is left first).
 _load_dir_size_window() {
-  _needs_dir_size || return 0
-  [ "$_win_lo" -lt 1 ] && return 0
+  local _by_size=false
+  case "${sort_mode:-az}" in big|small) _by_size=true ;; esac
+  $_by_size || _needs_dir_size || return 0
+  $_by_size || [ "$_win_lo" -ge 1 ] || return 0
+  _dsize_cache_load
 
   # If a job is still running, do not spawn another.
   if [ -n "$_BVK_DSIZE_JOB_PID" ] && kill -0 "$_BVK_DSIZE_JOB_PID" 2>/dev/null; then
@@ -871,11 +894,12 @@ _load_dir_size_window() {
   local tmp_in
   if [ -n "${_BVK_DSIZE_TMP:-}" ] && [ -d "$_BVK_DSIZE_TMP" ]; then tmp_in="$_BVK_DSIZE_TMP/in.$$.$RANDOM$RANDOM"   # no mktemp process
   else tmp_in=$(mktemp) || return 0; fi
-  local i f
-  for (( i=_win_lo; i<=_win_hi; i++ )); do
+  local i f lo hi
+  if $_by_size; then lo=1; hi=${#items[@]}; else lo=$_win_lo; hi=$_win_hi; fi
+  for (( i=lo; i<=hi; i++ )); do
     f="${items[$((i-1))]}"
     [ -d "$f" ] || continue
-    [ -n "${item_dsize[$f]+x}" ] && continue
+    [ "${_dsz_fresh[$f]:-}" = "${_BVK_DSIZE_GEN:-0}" ] && continue
     printf '%s\n' "$f"
   done > "$tmp_in"
 
@@ -888,7 +912,11 @@ _load_dir_size_window() {
   _BVK_DSIZE_JOB_OUT="${tmp_in}.out"
   _BVK_DSIZE_JOB_GEN="$_BVK_DSIZE_GEN"
 
-  { declare -F _lt_bg >/dev/null 2>&1 && _lt_bg; _py_recursive_size "$tmp_in" > "$_BVK_DSIZE_JOB_OUT" 2>/dev/null; } &
+  { declare -F _lt_bg >/dev/null 2>&1 && _lt_bg
+    local _res; _res="$(_py_recursive_size "$tmp_in" 2>/dev/null)"
+    printf '%s\n' "$_res" > "$_BVK_DSIZE_JOB_OUT" 2>/dev/null
+    [ -n "$_res" ] && [ -d "${_BVK_DSIZE_CACHE%/*}" ] && printf '%s\n' "$_res" >> "$_BVK_DSIZE_CACHE" 2>/dev/null
+  } &
   _BVK_DSIZE_JOB_PID=$!
   disown 2>/dev/null || true
   return 0
@@ -908,6 +936,12 @@ _dir_size_job_poll() {
         [[ "${ds:-}" =~ ^-?[0-9]+$ ]] || continue          # no number = no answer: never cached as 0
         item_dsize["$dp"]="$ds"                            # -1 = the folder cannot be read: shown as ---
       done < "$_BVK_DSIZE_JOB_OUT"
+      # every folder the job was asked for counts as measured in this generation, answered or not: a folder the job could not
+      # answer is not asked again and again (the next batch below would never end)
+      if [ -f "$_BVK_DSIZE_JOB_IN" ]; then
+        while IFS= read -r dp; do [ -n "$dp" ] && _dsz_fresh["$dp"]="$_BVK_DSIZE_GEN"; done < "$_BVK_DSIZE_JOB_IN"
+      fi
+      _BVK_DSIZE_VER=$(( ${_BVK_DSIZE_VER:-0} + 1 ))       # new numbers: a size sort ranks again at the next redraw
     fi
     rm -f "$_BVK_DSIZE_JOB_OUT" "$_BVK_DSIZE_JOB_IN"
   fi
@@ -978,7 +1012,8 @@ _build_suffix_v() {
         if [ -d "$fpath" ]; then
           # Recursive size for dirs, from async cache.
           local dsz="${item_dsize[$fpath]:-}"
-          if [ -n "$dsz" ]; then
+          # only a number measured in THIS generation is shown as the size; a hint (disk cache, before a change) is ⏳ until the job answers
+          if [ -n "$dsz" ] && [ "${_dsz_fresh[$fpath]:-}" = "${_BVK_DSIZE_GEN:-0}" ]; then
             _fmt_size_v "$dsz"
             _bs_out+=" | $_fs_out"
           else

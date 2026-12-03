@@ -47,7 +47,7 @@ _eb_dir_bytes() {
     printf '%s\n' "$d" > "$tmp"
     v="$(_py_recursive_size "$tmp" 2>/dev/null)"; rm -f "$tmp"
     v="${v##*|}"
-    if [[ "$v" =~ ^[0-9]+$ ]]; then _EB_B="$v"; item_dsize["$d"]="$v"; return 0; fi
+    if [[ "$v" =~ ^[0-9]+$ ]]; then _EB_B="$v"; item_dsize["$d"]="$v"; _dsz_fresh["$d"]="${_BVK_DSIZE_GEN:-0}"; return 0; fi
   fi
   v="$(du -sb -- "$d" 2>/dev/null | { read -r n _; printf '%s' "$n"; })"
   if [[ "$v" =~ ^[0-9]+$ ]]; then _EB_B="$v"; return 0; fi
