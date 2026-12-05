@@ -23,14 +23,14 @@ handle_file() {
 
         case "$action" in
             0) if $wf; then _wf_run_here "$shown"; else run_file "$file"; fi; return 1 ;;
-            1) force_open "$file"; return 1 ;;
+            1) _rf_view "$file"; return 1 ;;
             2) _hf_tracked "$file" _hf_edit "$file"; $wf && _wf_check "$file"; return 1 ;;
             3) bashbasicsbyvk_copy "$file"; return 1 ;;
             4) _fa_delete "$file"; return 1 ;;
             5) _hf_tracked "$file" _fa_erase "$file"; return 1 ;;
             6) _hf_tracked "$file" _fa_overwrite "$file"; return 1 ;;
             7) _RN_NEW_PATH=""; rename_item "$file"; [ -n "$_RN_NEW_PATH" ] && _rc_record "$_RN_NEW_PATH"; return 1 ;;
-            8) force_share "$file"; return 1 ;;
+            8) _rf_share "$file"; return 1 ;;
             9) _lk_file_toggle "$file"; return 1 ;;
             10) copy_to_clipboard "${file##*/}"; return 1 ;;
             11) _file_abs_path "$file"; copy_to_clipboard "$_FILE_ABS"; return 1 ;;
@@ -84,14 +84,6 @@ _file_goto_parent() {
     _bvk_quit
 }
 
-determine_shared_dir() {
-    if [ -d "$HOME/storage/shared" ]; then
-        echo "$HOME/storage/shared/Download"
-    else
-        echo "/sdcard/Download"
-    fi
-}
-
 # _rf_mime <file>   the MIME type in _RF_MIME ("" when unknown); `file` is optional, so no tool = unknown
 _rf_mime() {
     _RF_MIME=""
@@ -113,6 +105,12 @@ _rf_is_text() {
 _rf_page() {
     local p="${PAGER:-less}"
     if command -v "${p%% *}" >/dev/null 2>&1; then $p "$1"; else cat -- "$1"; fi
+}
+
+# _rf_hold   what was just printed stays until a key is pressed (the list redraws over it afterwards)
+_rf_hold() {
+    local _a
+    _bvk_read _a "  Press any key to go back… " -1; echo
 }
 
 # _rf_is_elf <file>   0 when the first four bytes are the ELF magic (a compiled program)
@@ -152,63 +150,57 @@ _rf_shebang() {
     [ -n "$_RF_EXE" ]
 }
 
-# _copy_to_shared <file>   copies it into the shared Download folder as <timestamp>_<name>; the copy's path is left in _SHARED_COPY.
-# returns 1 (with a message) when the file is missing or the copy fails.  Used by force_open and force_share.
-_copy_to_shared() {
-    local src="$1" shared_dir base ts dest
-    if [ ! -e "$src" ]; then
-        echo "❌ File not found: $src"
-        return 1
-    fi
-    shared_dir="$(determine_shared_dir)"
-    if ! mkdir -p -- "$shared_dir" 2>/dev/null || [ ! -w "$shared_dir" ]; then
-        echo "❌ Cannot write to $shared_dir (Termux: run termux-setup-storage)"
-        return 1
-    fi
-    base=$(basename "$src")
-    ts=$(date +%s)
-    dest="$shared_dir/${ts}_$base"
-    [ -e "$dest" ] && dest="$shared_dir/${ts}_${RANDOM}_$base"          # two copies in the same second must not overwrite each other
-    cp -f -- "$src" "$dest" || { echo "❌ Failed to copy to shared storage"; return 1; }
-    _SHARED_COPY="$dest"
+# ── View, Share and Run on a document.  How a machine hands a file to its screen is bashbasicsbyvk_handoff's business (phone, Mac, WSL, Linux with a screen);
+# this file only passes the file on:
+#   a machine with a desktop       the default app shows it (or the share sheet / file manager takes it, for Share);
+#   a machine with no screen       (a server, Docker, Cloud Shell, an ssh session) the file goes through up-, and the bashbasicsbyvk viewer shows it from the link.
+# Nothing is rendered here: a 1000-page PDF is never converted to text in a terminal.
+
+# _rf_gui <file>   hands the file to the machine's desktop.  rc 0 handed over, 3 this machine has no desktop to hand it to, 4 it did not take the file
+_rf_gui() {
+    local rc
+    bashbasicsbyvk_handoff "$1"; rc=$?
+    [ "$rc" = 127 ] && rc=3                     # the tool itself is not installed: the same as "no desktop"
+    return $rc
 }
 
-force_open() {
-    local dest
-    _copy_to_shared "$1" || return 1
-    dest="$_SHARED_COPY"
-    if command -v termux-open >/dev/null 2>&1; then
-        termux-open "$dest" && return 0
-    fi
-    if command -v am >/dev/null 2>&1; then
-        _rf_mime "$dest"
-        am start -a android.intent.action.VIEW -d "file://$dest" -t "${_RF_MIME:-application/octet-stream}" >/dev/null 2>&1 && return 0
-        echo "🔴 Open via am failed"
-        return 1
-    fi
-    echo "❌ No suitable open method available"
-    return 1
+# _rf_upload <file>   the no-screen route: the same encrypted upload as up- (sign-in, credits, "no credit" messages and the link are all up-'s own)
+_rf_upload() {
+    _file_abs_path "${1#./}"
+    echo "⛅ No screen on this machine: sending ${1##*/} to the viewer (encrypted upload, up-)"
+    _up_do_multipart_upload "$_FILE_ABS"
+    _rf_hold
 }
 
-force_share() {
-    local dest
-    _copy_to_shared "$1" || return 1
-    dest="$_SHARED_COPY"
-    if command -v termux-share >/dev/null 2>&1; then
-        termux-share -a send "$dest" && return 0                         # one attempt: a second call would pop a second share sheet
-        echo "🔴 Share via termux-share failed"
-    fi
-    if command -v am >/dev/null 2>&1; then
-        _rf_mime "$dest"
-        am start -a android.intent.action.SEND -t "${_RF_MIME:-application/octet-stream}" \
-            --eu android.intent.extra.STREAM "file://$dest" \
-            --es android.intent.extra.SUBJECT "${dest##*/}" \
-            --grant-read-uri-permission >/dev/null 2>&1 && return 0
-        echo "🔴 Share via am failed"
+# View
+_rf_view() {
+    local file="$1" rc
+    if [ ! -e "$file" ]; then
+        echo "❌ File not found: $file"
         return 1
     fi
-    echo "❌ No suitable share method available"
-    return 1
+    [[ "$file" == */* ]] || file="./$file"       # a bare name would be read as an option
+    _rf_gui "$file"; rc=$?
+    case "$rc" in
+        0) return 0 ;;
+        4) echo "❗ This machine's desktop did not open ${file##*/}."; _rf_hold; return 1 ;;      # a screen exists: never upload behind the person's back
+    esac
+    _rf_upload "$file"
+}
+
+# Share: a phone hands the file to its share sheet, a machine with a file manager shows the file there, a machine with neither sends it through up-.
+_rf_share() {
+    local file="$1" rc
+    if [ ! -e "$file" ]; then
+        echo "❌ File not found: $file"
+        return 1
+    fi
+    _file_abs_path "$file"
+    bashbasicsbyvk_handoff --share "$_FILE_ABS"; rc=$?
+    [ "$rc" = 0 ] && return 0
+    if [ "$rc" = 4 ]; then echo "❗ The share sheet did not take ${file##*/}."; _rf_hold; return 1; fi
+    bashbasicsbyvk_handoff --reveal "$_FILE_ABS" && return 0
+    _rf_upload "$file"
 }
 
 # Every program run_file starts (a script, a binary, a compiled file) goes through here.  It is not our app's environment: the loading bar covers only its
@@ -235,13 +227,12 @@ _rf_build_run() {
 
 # _rf_image <file>   Run on a picture: drawn in the terminal by bashbasicsbyvk_imgview (half-block colours, shrunk to fit, never enlarged), then one key
 # takes the person back.  The tool asks the central installer for Pillow itself (feature run.image).  When it cannot draw the file
-# (not a real picture, Pillow declined) the file opens in the phone's viewer as before.
+# (not a real picture, Pillow declined) the file is viewed like any other: the machine's desktop, or up- on a machine with no screen.
 _rf_image() {
-    local _a
     if _rf_go bashbasicsbyvk_imgview "$1"; then
-        _bvk_read _a "  Press any key to go back… " -1; echo
+        _rf_hold
     else
-        force_open "$1"
+        _rf_view "$1"
     fi
 }
 
@@ -274,7 +265,7 @@ run_file() {
             return 1
         fi
         _rf_go "$file"; rc=$?
-        [ "$rc" = 126 ] && echo "❌ Cannot execute here (shared storage does not allow it): copy the file into your home folder first"
+        [ "$rc" = 126 ] && echo "❌ Cannot execute here (this folder does not allow running programs): copy the file into your home folder first"
         return $rc
     fi
     name="${file##*/}"; ext=""
@@ -285,7 +276,7 @@ run_file() {
             if command -v python3 >/dev/null 2>&1; then _rf_go python3 -u "$file"; elif command -v python >/dev/null 2>&1; then _rf_go python -u "$file"; elif _dep_need -c "Running a .py file" python3; then _rf_go python3 -u "$file"; fi
             ;;
         pyc)
-            echo "❌ Cannot run .pyc directly in Termux without proper interpreter setup"
+            echo "❌ A .pyc file cannot be run directly here: it needs the same Python version that compiled it (python3 file.pyc)"
             ;;
         js|mjs|cjs)
             if command -v node >/dev/null 2>&1; then _rf_go node "$file"; elif command -v deno >/dev/null 2>&1; then _rf_go deno run "$file"; elif _dep_need -c "Running a JavaScript file" nodejs; then _rf_go node "$file"; fi
@@ -385,22 +376,22 @@ run_file() {
             echo "📦 '${file##*/}' is not a readable archive ($_ARC_WHY) — nothing to extract."
             ;;
         pdf|epub|mobi|azw3)
-            force_open "$file"
+            _rf_view "$file"
             ;;
         png|jpg|jpeg|jpe|gif|bmp|webp|tif|tiff|ico|ppm|pgm)
             _rf_image "$file"
             ;;
         svg)
-            force_open "$file"      # Pillow cannot read vector files
+            _rf_view "$file"        # Pillow cannot read vector files: the desktop's viewer, else the XML as text
             ;;
         doc|docx|xls|xlsx|ppt|pptx)
-            force_open "$file"
+            _rf_view "$file"
             ;;
         *)
             if _rf_is_text "$file"; then
                 if [ -x "$file" ]; then _rf_go bash "$file"; else _rf_page "$file"; fi      # an executable text file with no shebang and no known extension is a shell script
             else
-                force_open "$file"
+                _rf_view "$file"
             fi
             ;;
     esac

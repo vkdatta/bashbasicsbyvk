@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# bashbasicsbyvk_handoff - hands a FILE to the desktop of the machine the app runs on.  One place that knows how each kind of machine opens things,
+# so View, Run (pdf / office / svg / binary), Share and the help index never carry a platform's name in their own code or messages.
+#
+#   bashbasicsbyvk_handoff FILE            open it with the machine's default app
+#   bashbasicsbyvk_handoff --reveal FILE   show it in the file manager (Share, on a machine with no share sheet)
+#   bashbasicsbyvk_handoff --share FILE    hand it to the phone's share sheet (Android only)
+#
+# It prints nothing: the caller decides what the person sees.  Exit codes:
+#   0  handed over            1  no such file / bad usage
+#   3  this machine has no desktop to hand it to (no screen, a remote session, no opener): the caller sends the file through up- instead
+#   4  there is a desktop, but it did not take the file
+#
+# Which machine is decided by what it CAN do, never by a name list:
+#   android  Termux (termux-open / am); the file goes through the shared Download folder when that is writable, else straight from where it is
+#   macos    open                      wsl   wslview, else explorer.exe     x11   xdg-open / gio, only with a screen (DISPLAY / WAYLAND_DISPLAY)
+# A remote session (ssh) into a phone, a Mac or WSL would open things on THAT machine's screen, not the person's, so it counts as "no desktop".
+# Docker, Cloud Shell, servers and any Linux without a screen are the same case: exit 3.
+
+_bo_remote() { [ -n "${SSH_CONNECTION:-}${SSH_CLIENT:-}${SSH_TTY:-}" ]; }
+
+# _BO_KIND = android | macos | wsl | x11 | "" (no desktop here)
+_bo_kind() {
+    _BO_KIND=""
+    if [[ "${OSTYPE:-}" == linux-android* || "${PREFIX:-}" == *com.termux* ]]; then
+        _bo_remote || _BO_KIND=android
+        return 0
+    fi
+    case "${OSTYPE:-}" in
+        darwin*) _bo_remote || _BO_KIND=macos; return 0 ;;
+    esac
+    if [ -n "${WSL_DISTRO_NAME:-}${WSL_INTEROP:-}" ] || grep -qi microsoft /proc/version 2>/dev/null; then
+        if ! _bo_remote; then _BO_KIND=wsl; return 0; fi
+    fi
+    [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && _BO_KIND=x11
+    return 0
+}
+
+_bo_mime() { command -v file >/dev/null 2>&1 && file --mime-type -b -- "$1" 2>/dev/null; }
+
+# ── Android: the shared Download folder (every other app can read it); when it cannot be written the file is handed over where it is
+_bo_shared_dir() {
+    if [ -d "$HOME/storage/shared" ]; then echo "$HOME/storage/shared/Download"; else echo "/sdcard/Download"; fi
+}
+# _bo_shared_copy FILE -> _BO_COPY = <timestamp>_<name> in the shared Download folder; rc 1 when it cannot be made
+_bo_shared_copy() {
+    local d base ts dest
+    d="$(_bo_shared_dir)"
+    mkdir -p -- "$d" 2>/dev/null && [ -w "$d" ] || return 1
+    base="${1##*/}"; ts=$(date +%s)
+    dest="$d/${ts}_$base"
+    [ -e "$dest" ] && dest="$d/${ts}_${RANDOM}_$base"          # two copies in the same second must not overwrite each other
+    cp -f -- "$1" "$dest" 2>/dev/null || return 1
+    _BO_COPY="$dest"
+}
+_bo_android_open() {
+    local dest="$1" mime rc=3
+    _bo_shared_copy "$1" && dest="$_BO_COPY"
+    if command -v termux-open >/dev/null 2>&1; then termux-open "$dest" >/dev/null 2>&1 && return 0; rc=4; fi
+    if command -v am >/dev/null 2>&1; then
+        mime=$(_bo_mime "$dest")
+        am start -a android.intent.action.VIEW -d "file://$dest" -t "${mime:-application/octet-stream}" >/dev/null 2>&1 && return 0
+        rc=4
+    fi
+    return $rc
+}
+_bo_android_share() {
+    local dest="$1" mime rc=3
+    _bo_shared_copy "$1" && dest="$_BO_COPY"
+    if command -v termux-share >/dev/null 2>&1; then          # ONE attempt: a second call would pop a second share sheet
+        termux-share -a send "$dest" >/dev/null 2>&1 && return 0
+        rc=4
+    fi
+    if command -v am >/dev/null 2>&1; then
+        mime=$(_bo_mime "$dest")
+        am start -a android.intent.action.SEND -t "${mime:-application/octet-stream}" \
+            --eu android.intent.extra.STREAM "file://$dest" \
+            --es android.intent.extra.SUBJECT "${dest##*/}" \
+            --grant-read-uri-permission >/dev/null 2>&1 && return 0
+        rc=4
+    fi
+    return $rc
+}
+
+# ── Linux with a screen (also WSLg, Docker with a display, a forwarded X11): the opener runs detached, so a slow app never blocks the terminal
+_bo_x11() {
+    local o
+    if command -v xdg-open >/dev/null 2>&1; then o=xdg-open
+    elif command -v gio >/dev/null 2>&1; then o="gio open"
+    else return 3; fi
+    ( $o "$1" >/dev/null 2>&1 </dev/null & )
+    return 0
+}
+
+# ── WSL: the Windows side opens it.  explorer.exe answers 1 even when it worked, so 0 and 1 both mean "handed over"
+_bo_wsl() {  # FILE [reveal]
+    local w
+    if [ -z "${2:-}" ] && command -v wslview >/dev/null 2>&1; then wslview "$1" >/dev/null 2>&1 && return 0; fi
+    command -v explorer.exe >/dev/null 2>&1 && command -v wslpath >/dev/null 2>&1 || return 3
+    w=$(wslpath -w "$1" 2>/dev/null); [ -n "$w" ] || return 4
+    if [ -n "${2:-}" ]; then explorer.exe /select,"$w" >/dev/null 2>&1; else explorer.exe "$w" >/dev/null 2>&1; fi
+    [ $? -le 1 ] && return 0
+    return 4
+}
+
+_bo_open() {  # FILE
+    local rc
+    case "$_BO_KIND" in
+        android) _bo_android_open "$1"; return $? ;;
+        macos)   command -v open >/dev/null 2>&1 || return 3; open "$1" >/dev/null 2>&1 && return 0; return 4 ;;
+        wsl)     _bo_wsl "$1"; rc=$?
+                 if [ $rc -eq 3 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then _bo_x11 "$1"; rc=$?; fi
+                 return $rc ;;
+        x11)     _bo_x11 "$1"; return $? ;;
+    esac
+    return 3
+}
+
+_bo_reveal() {  # FILE
+    local rc d="${1%/*}"
+    [ -n "$d" ] || d="/"
+    case "$_BO_KIND" in
+        macos) command -v open >/dev/null 2>&1 || return 3; open -R "$1" >/dev/null 2>&1 && return 0; return 4 ;;
+        wsl)   _bo_wsl "$1" reveal; rc=$?
+               if [ $rc -eq 3 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then _bo_x11 "$d"; rc=$?; fi
+               return $rc ;;
+        x11)   _bo_x11 "$d"; return $? ;;
+    esac
+    return 3                                    # a phone has its share sheet (--share), not a file manager to point at
+}
+
+mode=open
+case "${1:-}" in
+    --reveal) mode=reveal; shift ;;
+    --share)  mode=share;  shift ;;
+esac
+f="${1:-}"
+if [ -z "$f" ]; then
+    echo "Usage: bashbasicsbyvk_handoff [--reveal|--share] FILE" >&2
+    exit 1
+fi
+if [ ! -e "$f" ]; then
+    echo "File not found: $f" >&2
+    exit 1
+fi
+[[ "$f" == /* ]] || f="$PWD/$f"
+_bo_kind
+case "$mode" in
+    open)    _bo_open "$f" ;;
+    reveal)  _bo_reveal "$f" ;;
+    share)   if [ "$_BO_KIND" = android ]; then _bo_android_share "$f"; else exit 3; fi ;;
+esac
+exit $?
