@@ -9,6 +9,10 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#include <sys/resource.h>
+#if defined(__linux__)
+#include <sys/xattr.h>
+#endif
 #include <unistd.h>
 
 /* ======================================================================== */
@@ -16,28 +20,40 @@
 /* ======================================================================== */
 
 void ops_mark_excluded(const runopt_t *o, items_t *its) {
-    struct { const char *base; dev_t dev; ino_t ino; } ex[64];
+    typedef struct { const char *base; dev_t dev; ino_t ino; } ex_t;
+    ex_t *ex = o->nexclude ? fr_xmalloc(o->nexclude * sizeof *ex) : NULL;
     size_t nex = 0;
-    for (size_t i = 0; i < o->nexclude && nex < 64; i++) {
+    for (size_t i = 0; i < o->nexclude; i++) {
         struct stat st;
-        if (stat(o->exclude[i], &st) != 0) continue;
-        const char *b = strrchr(o->exclude[i], '/');
-        ex[nex].base = b ? b + 1 : o->exclude[i];
+        if (lstat(o->exclude[i], &st) != 0) continue;     /* lstat: excluding a symlink excludes the link itself */
+        size_t l = strlen(o->exclude[i]);
+        while (l > 1 && o->exclude[i][l - 1] == '/') l--;  /* "dir/" -> "dir" */
+        const char *e = o->exclude[i] + l, *b = e;
+        while (b > o->exclude[i] && b[-1] != '/') b--;
+        ex[nex].base = b;
         ex[nex].dev = st.st_dev;
         ex[nex].ino = st.st_ino;
         nex++;
     }
     for (size_t i = 0; i < its->n; i++) {
         item_t *it = &its->v[i];
+        if (it->excl) continue;
         if (o->only && strcmp(it->path, o->only) != 0) { it->excl = 1; continue; }
         if (!nex) continue;
         const char *nm = it->path + it->nameoff;
         for (size_t k = 0; k < nex; k++) {
-            if (strcmp(nm, ex[k].base) != 0) continue;
+            size_t bl = strcspn(ex[k].base, "/");
+            if (strncmp(nm, ex[k].base, bl) != 0 || nm[bl] != 0) continue;
             struct stat st;
-            if (lstat(it->path, &st) == 0 && st.st_dev == ex[k].dev && st.st_ino == ex[k].ino) { it->excl = 1; break; }
+            if (lstat(it->path, &st) == 0 && st.st_dev == ex[k].dev && st.st_ino == ex[k].ino) {
+                it->excl = 1;
+                if (it->typ == IT_DIR)      /* an excluded folder protects everything inside it */
+                    for (size_t j = i + 1; j < it->subend && j < its->n; j++) its->v[j].excl = 1;
+                break;
+            }
         }
     }
+    free(ex);
 }
 
 /* ======================================================================== */
@@ -52,6 +68,7 @@ typedef struct {
 } rbuf_t;
 
 typedef struct {
+    size_t stack;              /* bytes of stack this worker really got (0 = the main thread) */
     const runopt_t *o;
     items_t *its;
     int mode;
@@ -115,6 +132,27 @@ static int write_in_place(const char *path, const uchar *d, size_t n) {
     return r;
 }
 
+/* extended attributes (and with them POSIX ACLs, file capabilities, SELinux labels) follow the content to the new inode; best effort */
+static void copy_xattrs(const char *from, int tofd) {
+#if defined(__linux__)
+    ssize_t ln = llistxattr(from, NULL, 0);
+    if (ln <= 0) return;
+    char *names = fr_xmalloc((size_t)ln);
+    ln = llistxattr(from, names, (size_t)ln);
+    for (ssize_t i = 0; i < ln; i += (ssize_t)strlen(names + i) + 1) {
+        ssize_t vl = lgetxattr(from, names + i, NULL, 0);
+        if (vl < 0) continue;
+        char *v = fr_xmalloc((size_t)vl + 1);
+        vl = lgetxattr(from, names + i, v, (size_t)vl);
+        if (vl >= 0 && fsetxattr(tofd, names + i, v, (size_t)vl, 0) != 0) { /* best effort */ }
+        free(v);
+    }
+    free(names);
+#else
+    (void)from; (void)tofd;
+#endif
+}
+
 /* temp file next to the original + rename: the file is never seen half written */
 static int write_file_atomic(const char *path, const struct stat *st, const uchar *d, size_t n) {
     if (st->st_nlink > 1) return write_in_place(path, d, n);   /* keep hard links together */
@@ -135,8 +173,9 @@ static int write_file_atomic(const char *path, const struct stat *st, const ucha
     int rc = write_all(fd, d, n);
     int e = errno;
     if (rc == 0) {
+        if (fchown(fd, st->st_uid, st->st_gid) != 0) { /* best effort; must come first: chown clears setuid / setgid */ }
         if (fchmod(fd, st->st_mode & 07777) != 0) { /* best effort */ }
-        if (fchown(fd, st->st_uid, st->st_gid) != 0) { /* best effort */ }
+        copy_xattrs(path, fd);
     }
     if (close(fd) != 0 && rc == 0) { rc = -1; e = errno; }
     if (rc == 0 && rename(tmp, path) != 0) { rc = -1; e = errno; }
@@ -207,7 +246,7 @@ static void process_file(worker_t *w, item_t *it) {
         return;
     }
     w->st.files_scanned++;
-    if (!o->binary && n && memchr(data, 0, n < 8000 ? n : 8000)) {
+    if (!o->binary && n && memchr(data, 0, n)) {   /* whole file: a NUL after the first 8000 bytes still means binary */
         it->cstate = CS_BINARY;
         w->st.skipped_binary++;
         goto out;
@@ -254,7 +293,7 @@ static void process_file(worker_t *w, item_t *it) {
         it->cstate = CS_MATCH;
         w->st.files_matched++;
         w->st.occ_total += total;
-        if (w->mode == M_APPLY && changed && !(curn == n && memcmp(cur, data, n) == 0)) {
+        if (w->mode == M_APPLY && changed && !(curn == n && (n == 0 || memcmp(cur, data, n) == 0))) {
             if (write_file_atomic(it->path, &st, cur, curn) == 0) {
                 it->cstate = CS_DONE;
                 w->st.files_changed++;
@@ -271,8 +310,16 @@ out:
     if (map) munmap(map, n);
 }
 
+static size_t main_stack_budget(void) {
+    struct rlimit rl;
+    size_t b = 8u << 20;
+    if (getrlimit(RLIMIT_STACK, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY && rl.rlim_cur < b) b = (size_t)rl.rlim_cur;
+    return b > (1u << 20) ? b - (512u << 10) : b / 2;   /* what the process already used */
+}
+
 static void *worker_main(void *arg) {
     worker_t *w = arg;
+    fr_set_stack_budget(w->stack ? w->stack : main_stack_budget());   /* the matcher recurses: its depth follows the stack it really has */
     items_t *its = w->its;
     const size_t CH = 8;
     for (;;) {
@@ -298,9 +345,11 @@ static int spawn(pthread_t *t, worker_t *w) {
         pthread_attr_t at;
         pthread_attr_init(&at);
         pthread_attr_setstacksize(&at, sizes[k]);
+        w->stack = sizes[k];
         rc = pthread_create(t, &at, worker_main, w);
         pthread_attr_destroy(&at);
         if (rc == 0) break;
+        w->stack = 0;
     }
     return rc;
 }
@@ -338,7 +387,7 @@ void ops_contents(const runopt_t *o, items_t *its, int mode, stats_t *st) {
     bool started[MAX_THREADS] = {false};
     for (int t = 0; t < nt; t++) {
         if (spawn(&th[t], &ws[t]) == 0) started[t] = true;
-        else if (t == 0) { worker_main(&ws[0]); break; }   /* could not start a thread at all: work here */
+        else if (t == 0) { ws[0].stack = 0; worker_main(&ws[0]); break; }   /* could not start a thread at all: work here */
         else break;
     }
     for (int t = 0; t < nt; t++) if (started[t]) pthread_join(th[t], NULL);
@@ -437,6 +486,7 @@ static bool valid_newname(const uchar *s, size_t n) {
 }
 
 void ops_names_plan(const runopt_t *o, items_t *its, int mode, stats_t *st) {
+    fr_set_stack_budget(main_stack_budget());
     mctx_t **cx = calloc(o->nrules, sizeof *cx);
     for (size_t r = 0; r < o->nrules; r++) cx[r] = mctx_new(o->rules[r]);
     buf_t A = {0}, B = {0};
@@ -523,27 +573,35 @@ void ops_names_plan(const runopt_t *o, items_t *its, int mode, stats_t *st) {
     for (size_t k = 0; k < nc; k++) if (its->v[cand[k]].nstate == NS_PLAN) cand[w++] = cand[k];
     nc = w;
     qsort(cand, nc, sizeof *cand, cmp_parent_old);
-    for (size_t k = 0; k < nc; k++) {
-        item_t *it = &its->v[cand[k]];
-        char *dest = dest_path(it, it->newname);
-        struct stat sb;
-        if (lstat(dest, &sb) == 0) {
-            long s = find_cand(its, cand, nc, it->parent, it->newname);
-            bool vacates = s >= 0 && cand[s] != cand[k] && its->v[cand[s]].nstate == NS_PLAN;
-            if (!vacates && !same_file_case_only(it->path, dest, it->path + it->nameoff, it->newname)) {
-                it->nstate = NS_CONFLICT;
-                it->nerr = EEXIST;
-                st->names_conflict++;
+    /* An item may take a name that another item is about to leave. That other item can itself turn out to be a
+     * conflict, which frees nobody: repeat until nothing changes, so the preview says what apply will do. */
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (size_t k = 0; k < nc; k++) {
+            item_t *it = &its->v[cand[k]];
+            if (it->nstate != NS_PLAN) continue;
+            char *dest = dest_path(it, it->newname);
+            struct stat sb;
+            if (lstat(dest, &sb) == 0) {
+                long s = find_cand(its, cand, nc, it->parent, it->newname);
+                bool vacates = s >= 0 && cand[s] != cand[k] && its->v[cand[s]].nstate == NS_PLAN;
+                if (!vacates && !same_file_case_only(it->path, dest, it->path + it->nameoff, it->newname)) {
+                    it->nstate = NS_CONFLICT;
+                    it->nerr = EEXIST;
+                    st->names_conflict++;
+                    changed = true;
+                }
             }
+            free(dest);
         }
-        free(dest);
     }
     free(cand);
     for (size_t i = 0; i < its->n; i++) {
         item_t *it = &its->v[i];
         if (it->nstate != NS_PLAN) continue;
         st->names_planned++;
-        for (uint32_t k = 0; k < it->nrules; k++) st->rule_names[it->rules[k]]++;
+        if (mode != M_APPLY)      /* apply counts the renames it really did (counting here as well doubled them) */
+            for (uint32_t k = 0; k < it->nrules; k++) st->rule_names[it->rules[k]]++;
     }
 }
 
@@ -563,7 +621,46 @@ static int rename_noreplace(const char *a, const char *b) {
     return rename(a, b);
 }
 
-static bool log_ok(const char *s) { return !strpbrk(s, "\t\n"); }
+/* "old<TAB>new" per line, names as they are. When a name holds a TAB or a newline that cannot be written raw: the line
+ * is "#esc<TAB>old<TAB>new" with \t \n \\ escapes in both names (a path always starts with / or a folder name, never
+ * with "#esc<TAB>", so a reader can tell). Nothing is left out of the log. */
+static bool log_put_esc(FILE *f, const char *s) {
+    for (; *s; s++) {
+        int r;
+        if (*s == '\t') r = fputs("\\t", f);
+        else if (*s == '\n') r = fputs("\\n", f);
+        else if (*s == '\\') r = fputs("\\\\", f);
+        else r = fputc((unsigned char)*s, f);
+        if (r == EOF) return false;
+    }
+    return true;
+}
+
+static bool log_rename(FILE *f, const char *from, const char *to) {
+    if (!f) return true;
+    if (!strpbrk(from, "\t\n") && !strpbrk(to, "\t\n"))
+        return fprintf(f, "%s\t%s\n", from, to) >= 0;
+    return fputs("#esc\t", f) != EOF && log_put_esc(f, from) && fputc('\t', f) != EOF && log_put_esc(f, to) && fputc('\n', f) != EOF;
+}
+
+typedef struct { uint32_t idx; char *tmp; } park_t;
+
+/* Several items that only trade names (ab <-> ba, a 3-cycle) wait for each other forever. One of them is moved to a
+ * temporary name inside its own folder, which frees its name for the next one; it takes its final name at the end. */
+static bool pick_to_park(const items_t *its, const uint32_t *cand, size_t nc, size_t *pick) {
+    for (size_t k = 0; k < nc; k++) {
+        const item_t *it = &its->v[cand[k]];
+        if (it->nstate != NS_PLAN) continue;
+        bool wait = false;
+        if (it->typ == IT_DIR)
+            for (uint32_t j = cand[k] + 1; j < it->subend && j < its->n; j++)
+                if (its->v[j].nstate == NS_PLAN) { wait = true; break; }
+        if (wait) continue;
+        *pick = k;
+        return true;
+    }
+    return false;
+}
 
 void ops_names_apply(const runopt_t *o, items_t *its, stats_t *st) {
     size_t nc = 0;
@@ -575,57 +672,104 @@ void ops_names_apply(const runopt_t *o, items_t *its, stats_t *st) {
     memcpy(byold, cand, nc * sizeof *cand);
     qsort(byold, nc, sizeof *byold, cmp_parent_old);
     FILE *lf = o->logfile ? fopen(o->logfile, "a") : NULL;
-    bool deferred_any = false, progress;
-    do {
-        progress = false;
-        bool deferred = false;
-        for (size_t k = nc; k-- > 0;) {                     /* children before their folder */
-            item_t *it = &its->v[cand[k]];
-            if (it->nstate != NS_PLAN) continue;
-            if (it->typ == IT_DIR && (deferred || deferred_any)) {         /* keep paths below valid: wait for pending children */
-                bool wait = false;
-                for (uint32_t j = cand[k] + 1; j < it->subend && j < its->n; j++)
-                    if (its->v[j].nstate == NS_PLAN) { wait = true; break; }
-                if (wait) { deferred = true; continue; }
-            }
-            char *dest = dest_path(it, it->newname);
-            const char *oldname = it->path + it->nameoff;
-            int rc = rename_noreplace(it->path, dest);
-            int e = errno;
-            if (rc != 0 && (e == EEXIST || e == ENOTEMPTY)) {
-                if (same_file_case_only(it->path, dest, oldname, it->newname)) {
-                    rc = rename(it->path, dest);
-                    e = errno;
-                } else {
-                    long s = find_cand(its, byold, nc, it->parent, it->newname);
-                    if (s >= 0 && byold[s] != cand[k] && its->v[byold[s]].nstate == NS_PLAN) {
-                        deferred = true;                     /* its owner moves away first */
-                        free(dest);
-                        continue;
+    park_t *park = fr_xmalloc((nc + 1) * sizeof *park);
+    size_t npark = 0;
+    unsigned long tmpseq = 0;
+    for (;;) {
+        bool deferred_any = false, progress;
+        do {
+            progress = false;
+            bool deferred = false;
+            for (size_t k = nc; k-- > 0;) {                     /* children before their folder */
+                item_t *it = &its->v[cand[k]];
+                if (it->nstate != NS_PLAN) continue;
+                if (it->typ == IT_DIR && (deferred || deferred_any)) {         /* keep paths below valid: wait for pending children */
+                    bool wait = false;
+                    for (uint32_t j = cand[k] + 1; j < it->subend && j < its->n; j++)
+                        if (its->v[j].nstate == NS_PLAN) { wait = true; break; }
+                    if (wait) { deferred = true; continue; }
+                }
+                char *dest = dest_path(it, it->newname);
+                const char *oldname = it->path + it->nameoff;
+                int rc = rename_noreplace(it->path, dest);
+                int e = errno;
+                if (rc != 0 && (e == EEXIST || e == ENOTEMPTY)) {
+                    if (same_file_case_only(it->path, dest, oldname, it->newname)) {
+                        rc = rename(it->path, dest);
+                        e = errno;
+                    } else {
+                        long s = find_cand(its, byold, nc, it->parent, it->newname);
+                        if (s >= 0 && byold[s] != cand[k] && its->v[byold[s]].nstate == NS_PLAN) {
+                            deferred = true;                     /* its owner moves away first */
+                            free(dest);
+                            continue;
+                        }
                     }
                 }
+                if (rc == 0) {
+                    it->nstate = NS_DONE;
+                    st->names_renamed++;
+                    for (uint32_t q = 0; q < it->nrules; q++) st->rule_names[it->rules[q]]++;
+                    if (lf && !log_rename(lf, it->path, dest)) st->log_errors++;
+                    progress = true;
+                } else if (e == EEXIST || e == ENOTEMPTY) {
+                    it->nstate = NS_CONFLICT;
+                    it->nerr = EEXIST;
+                    st->names_conflict++;
+                } else {
+                    it->nstate = NS_ERROR;
+                    it->nerr = e;
+                    st->names_error++;
+                }
+                free(dest);
             }
-            if (rc == 0) {
-                it->nstate = NS_DONE;
-                st->names_renamed++;
-                for (uint32_t q = 0; q < it->nrules; q++) st->rule_names[it->rules[q]]++;
-                if (lf && log_ok(it->path) && log_ok(dest)) fprintf(lf, "%s\t%s\n", it->path, dest);
-                progress = true;
-            } else if (e == EEXIST || e == ENOTEMPTY) {
-                it->nstate = NS_CONFLICT;
-                it->nerr = EEXIST;
-                st->names_conflict++;
-            } else {
+            deferred_any = deferred;
+            if (!deferred) break;
+        } while (progress);
+        size_t pk;
+        if (!pick_to_park(its, cand, nc, &pk)) break;            /* nothing is waiting any more */
+        item_t *it = &its->v[cand[pk]];
+        char tname[64];
+        snprintf(tname, sizeof tname, ".bvkfr.mv.%ld.%lu", (long)getpid(), tmpseq++);
+        char *tmp = dest_path(it, tname);
+        if (rename_noreplace(it->path, tmp) == 0) {
+            it->nstate = NS_SKIP;                                /* parked: its old name is free now */
+            park[npark].idx = cand[pk];
+            park[npark].tmp = tmp;
+            npark++;
+        } else {
+            it->nstate = NS_ERROR;
+            it->nerr = errno;
+            st->names_error++;
+            free(tmp);
+        }
+    }
+    for (size_t k = 0; k < npark; k++) {                         /* parked items take their final names */
+        item_t *it = &its->v[park[k].idx];
+        char *dest = dest_path(it, it->newname);
+        if (rename_noreplace(park[k].tmp, dest) == 0) {
+            it->nstate = NS_DONE;
+            st->names_renamed++;
+            for (uint32_t q = 0; q < it->nrules; q++) st->rule_names[it->rules[q]]++;
+            if (lf && !log_rename(lf, it->path, dest)) st->log_errors++;
+        } else {
+            int e = errno;
+            if (rename_noreplace(park[k].tmp, it->path) != 0) { /* cannot put it back either: leave it under the temp name and say so */
                 it->nstate = NS_ERROR;
                 it->nerr = e;
                 st->names_error++;
+                fprintf(stderr, "bvk-fr: could not rename %s; it is left as %s\n", it->path, park[k].tmp);
+            } else {
+                it->nstate = NS_CONFLICT;
+                it->nerr = EEXIST;
+                st->names_conflict++;
             }
-            free(dest);
         }
-        deferred_any = deferred;
-        if (!deferred) break;
-    } while (progress);
-    for (size_t k = 0; k < nc; k++) {                       /* still waiting = a cycle: left alone */
+        free(dest);
+        free(park[k].tmp);
+    }
+    free(park);
+    for (size_t k = 0; k < nc; k++) {                       /* still waiting = could not be resolved: left alone */
         item_t *it = &its->v[cand[k]];
         if (it->nstate == NS_PLAN) {
             it->nstate = NS_CONFLICT;
@@ -633,7 +777,8 @@ void ops_names_apply(const runopt_t *o, items_t *its, stats_t *st) {
             st->names_conflict++;
         }
     }
-    if (lf) fclose(lf);
+    if (lf && (fflush(lf) != 0 || ferror(lf))) st->log_errors++;
+    if (lf && fclose(lf) != 0) st->log_errors++;
     free(byold);
     free(cand);
 }

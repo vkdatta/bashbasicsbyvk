@@ -19,6 +19,11 @@
 
 #define STEP_LIMIT 4000000UL    /* backtracking steps per start position */
 #define DEPTH_LIMIT 300000      /* nested match frames */
+#define TOTAL_STEPS_BASE 100000000UL   /* backtracking steps for one whole call (one file / one name) ... */
+#define TOTAL_STEPS_PER_BYTE 20UL      /* ... plus this much per input byte: a failing pattern can no longer cost steps x start positions */
+
+static __thread size_t g_stack_budget = 4u << 20;
+void fr_set_stack_budget(size_t bytes) { g_stack_budget = bytes; }
 #define MAX_GROUPS 200
 #define MAX_PARSE_DEPTH 100
 
@@ -88,6 +93,9 @@ struct mctx {
     uint32_t *cnt;
     const uchar **lastp;
     unsigned long steps;
+    unsigned long tsteps, tlimit;   /* steps used by earlier start positions / matches of this call, and the cap for the call */
+    const char *stack_hi;           /* stack address where this call started */
+    size_t stack_max;               /* deepest the recursion may go (bytes below stack_hi) */
     int depth;
     int err;
     const uchar *look_target;
@@ -186,8 +194,9 @@ static bool set_hit1(const set_t *s, uint32_t cp) {
 static bool set_variants(const set_t *s, uint32_t cp, bool icase) {
     bool h = set_hit1(s, cp);
     if (!h && icase) {
-        uint32_t l = fr_lower(cp);
+        uint32_t l = fr_lower(cp), f = fr_fold(cp);
         if (l != cp) h = set_hit1(s, l);
+        if (!h && f != cp && f != l) h = set_hit1(s, f);
         if (!h) {
             uint32_t u = fr_upper(cp);
             if (u != cp) h = set_hit1(s, u);
@@ -390,7 +399,7 @@ static node_t *set_for_class(parser_t *P, unsigned cf) {
 
 static node_t *char_node(parser_t *P, uint32_t cp) {
     node_t *n = nnew(P, N_CHAR);
-    n->cp = P->icase ? fr_lower(cp) : cp;
+    n->cp = P->icase ? fr_fold(cp) : cp;
     return n;
 }
 
@@ -846,8 +855,8 @@ matcher_t *matcher_new(const char *pat, size_t plen, const char *rep, size_t rle
             while (p < e) {
                 uint32_t cp;
                 int l = fr_decode(p, e, &cp);
-                if (cp >= 0x80 || cp == 'k' || cp == 'K') ascii = false;
-                m->litcp[m->litcpn++] = fr_lower(cp);
+                if (cp >= 0x80 || cp == 'k' || cp == 'K' || cp == 's' || cp == 'S' || cp == 'i' || cp == 'I') ascii = false;   /* these fold with non-ASCII letters (Kelvin, long s, dotless i) */
+                m->litcp[m->litcpn++] = fr_fold(cp);
                 p += l;
             }
             m->lit_ascii_fast = ascii;
@@ -974,7 +983,7 @@ static inline int single(const mctx_t *c, const node_t *n, const uchar *p) {
     int l = fr_decode(p, c->end, &cp);
     switch (n->type) {
     case N_CHAR:
-        if (c->m->fl.icase) cp = fr_lower(cp);
+        if (c->m->fl.icase) cp = fr_fold(cp);
         return cp == n->cp ? l : 0;
     case N_ANY:
         return (cp == '\n' && !n->neg) ? 0 : l;
@@ -987,12 +996,10 @@ static int rep_step(mctx_t *c, const node_t *r, const uchar *p) {
     uint32_t cnt = c->cnt[r->slot];
     const uchar *lp = c->lastp[r->slot];
     int res;
-    if (cnt < r->min) {
-        c->lastp[r->slot] = p;
+    if (cnt < r->min) {      /* like Python: the empty-iteration guard (lastp) is not armed during the mandatory iterations */
         c->cnt[r->slot] = cnt + 1;
         res = mt(c, r->body, p);
         c->cnt[r->slot] = cnt;
-        c->lastp[r->slot] = lp;
         return res;
     }
     bool more = cnt < r->max && p != lp;
@@ -1058,7 +1065,7 @@ static int rep_simple(mctx_t *c, const node_t *r, const uchar *p) {
 
 static int mt_(mctx_t *c, const node_t *n, const uchar *p) {
     for (;;) {
-        if (++c->steps > STEP_LIMIT) { c->err = FR_E_REGEX; return 0; }
+        if (++c->steps > STEP_LIMIT || c->steps + c->tsteps > c->tlimit) { c->err = FR_E_REGEX; return 0; }
         switch (n->type) {
         case N_NOP:
             n = n->next;
@@ -1130,7 +1137,7 @@ static int mt_(mctx_t *c, const node_t *n, const uchar *p) {
                     if (q >= c->end) return 0;
                     uint32_t a, b;
                     int la = fr_decode(s, e, &a), lb = fr_decode(q, c->end, &b);
-                    if (fr_lower(a) != fr_lower(b)) return 0;
+                    if (fr_fold(a) != fr_fold(b)) return 0;
                     s += la;
                     q += lb;
                 }
@@ -1213,7 +1220,8 @@ static int mt_(mctx_t *c, const node_t *n, const uchar *p) {
 }
 
 static int mt(mctx_t *c, const node_t *n, const uchar *p) {
-    if (++c->depth > DEPTH_LIMIT) {
+    char probe;
+    if (++c->depth > DEPTH_LIMIT || (c->stack_hi - &probe) > (ptrdiff_t)c->stack_max) {   /* stack check: the limit above alone overflowed a 256 MiB stack */
         c->depth--;
         c->err = FR_E_REGEX;
         return 0;
@@ -1225,6 +1233,9 @@ static int mt(mctx_t *c, const node_t *n, const uchar *p) {
 
 static int rx_find(const matcher_t *m, mctx_t *c, const uchar *s, size_t n, size_t from, bool adv, size_t *ms, size_t *me) {
     const uchar *end = s + n, *p = s + from;
+    char here;
+    c->stack_hi = &here;
+    c->stack_max = g_stack_budget - g_stack_budget / 4 - (64u << 10);   /* keep a quarter + 64 KiB for the frames that are not counted */
     c->beg = s;
     c->end = end;
     c->search_start = p;
@@ -1242,7 +1253,9 @@ static int rx_find(const matcher_t *m, mctx_t *c, const uchar *s, size_t n, size
         for (size_t i = 0; i < ng; i++) c->gs[i] = c->cs[i] = c->ce[i] = NULL;
         c->steps = 0;
         c->depth = 0;
-        if (mt(c, m->start, p)) {
+        bool hit = mt(c, m->start, p);
+        c->tsteps += c->steps;
+        if (hit) {
             *ms = (size_t)(p - s);
             *me = (size_t)(c->match_end - s);
             c->cs[0] = p;
@@ -1282,7 +1295,7 @@ static size_t lit_icase_at(const matcher_t *m, const uchar *s, size_t n, size_t 
         if (p >= e) return 0;
         uint32_t cp;
         int l = fr_decode(p, e, &cp);
-        if (fr_lower(cp) != m->litcp[i]) return 0;
+        if (fr_fold(cp) != m->litcp[i]) return 0;
         p += l;
     }
     return (size_t)(p - s);
@@ -1348,7 +1361,7 @@ size_t matcher_replace(const matcher_t *m, mctx_t *c, const uchar *s, size_t n, 
     size_t cnt = 0, pos = 0, last = 0;
     bool adv = false;
     if (first) *first = (size_t)-1;
-    if (c) c->err = 0;
+    if (c) { c->err = 0; c->tsteps = 0; c->tlimit = TOTAL_STEPS_BASE + TOTAL_STEPS_PER_BYTE * n; }
     for (;;) {
         size_t ms, me;
         int r = find_next(m, c, s, n, pos, adv, &ms, &me);
@@ -1369,6 +1382,6 @@ size_t matcher_replace(const matcher_t *m, mctx_t *c, const uchar *s, size_t n, 
 
 bool matcher_test(const matcher_t *m, mctx_t *c, const uchar *s, size_t n) {
     size_t ms, me;
-    if (c) c->err = 0;
+    if (c) { c->err = 0; c->tsteps = 0; c->tlimit = TOTAL_STEPS_BASE + TOTAL_STEPS_PER_BYTE * n; }
     return find_next(m, c, s, n, 0, false, &ms, &me) > 0;
 }

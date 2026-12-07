@@ -54,6 +54,8 @@ int fr_encode(uint32_t cp, uchar *out); /* cp -> UTF-8 (invalid-byte chars 0xDC8
 
 uint32_t fr_lower(uint32_t cp); /* simple lower case (== str.lower() when that is one char) */
 uint32_t fr_upper(uint32_t cp);
+/* case-insensitive key: lower(upper(lower(cp))) so that sigma / final sigma, micro / mu, long s / s, dotless i / i meet */
+uint32_t fr_fold(uint32_t cp);
 bool fr_is_word(uint32_t cp);
 bool fr_is_digit(uint32_t cp);
 bool fr_is_space(uint32_t cp);
@@ -81,6 +83,8 @@ void matcher_free(matcher_t *m);
 mctx_t *mctx_new(const matcher_t *m);
 void mctx_free(mctx_t *c);
 int mctx_error(const mctx_t *c); /* non-zero: the last call gave up (pattern too complex) */
+/* bytes of stack the CALLING thread may use for matching (the matcher recurses); default 4 MiB */
+void fr_set_stack_budget(size_t bytes);
 
 /* Replaces every match in s[0..n) following Python's re.sub rules (empty matches included). Appends the result to out
  * (when out != NULL) and returns the number of replacements. *first (optional) = byte offset of the first match, or
@@ -162,6 +166,7 @@ typedef struct {
     uint64_t files_scanned, files_matched, files_changed, skipped_binary, skipped_large, content_errors;
     uint64_t names_matched, names_planned, names_renamed, names_conflict, names_invalid, names_error;
     uint64_t occ_total;
+    uint64_t log_errors;       /* writes to the rename log that failed (renames done but not fully logged) */
 } stats_t;
 
 /* mode: 0 find (what matches), 1 preview (what would change), 2 apply */

@@ -199,10 +199,18 @@ def write_atomic(path, data, st):
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
-        os.chmod(tmp, st.st_mode & 0o7777)
         try:
-            os.chown(tmp, st.st_uid, st.st_gid)
+            os.chown(tmp, st.st_uid, st.st_gid)      # before chmod: chown clears setuid / setgid
         except OSError:
+            pass
+        os.chmod(tmp, st.st_mode & 0o7777)
+        try:                                          # xattrs (ACLs, capabilities, labels) follow the content; best effort
+            for xn in os.listxattr(path, follow_symlinks=False):
+                try:
+                    os.setxattr(tmp, xn, os.getxattr(path, xn, follow_symlinks=False), follow_symlinks=False)
+                except OSError:
+                    pass
+        except (OSError, AttributeError):
             pass
         os.rename(tmp, path)
     except BaseException:
@@ -213,14 +221,34 @@ def write_atomic(path, data, st):
         raise
 
 
+def _spoofy(cp):
+    return (0x80 <= cp <= 0x9F or cp in (0x061C, 0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0xFEFF) or 0x202A <= cp <= 0x202E
+            or 0x2060 <= cp <= 0x2064 or 0x2066 <= cp <= 0x2069)
+
+
 def _esc2(b):
-    out = bytearray()
-    for c in b:
-        if c == 10: out += b"\\n"
-        elif c == 9: out += b"\\t"
-        elif c == 13: out += b"\\r"
-        elif c < 32 or c == 127: out += b"\\x%02x" % c
-        else: out.append(c)
+    """Text for a terminal: control characters (C0, DEL, C1), bytes that are not UTF-8 and characters that reorder or hide
+    text (bidi, zero width) are shown as escapes."""
+    out = bytearray(); i = 0; n = len(b)
+    while i < n:
+        c = b[i]
+        if c == 10: out += b"\\n"; i += 1
+        elif c == 9: out += b"\\t"; i += 1
+        elif c == 13: out += b"\\r"; i += 1
+        elif c < 32 or c == 127: out += b"\\x%02x" % c; i += 1
+        elif c < 128: out.append(c); i += 1
+        else:
+            l = 2 if 0xC2 <= c <= 0xDF else 3 if 0xE0 <= c <= 0xEF else 4 if 0xF0 <= c <= 0xF4 else 0
+            ch = None
+            if l and i + l <= n:
+                try: ch = b[i:i + l].decode("utf-8")
+                except UnicodeDecodeError: ch = None
+            if ch is None: out += b"\\x%02x" % c; i += 1
+            else:
+                cp = ord(ch)
+                if _spoofy(cp): out += (b"\\U%08x" % cp if cp > 0xFFFF else b"\\u%04x" % cp)
+                else: out += b[i:i + l]
+                i += l
     return bytes(out)
 
 
@@ -251,9 +279,12 @@ def main(argv):
             fatal("option %s needs a value" % a)
         v = argv[i + 1]; i += 2
         if k in ("regex", "word", "hidden", "vcs", "binary"):
-            o[k] = v[:1] == "1" or v in ("on", "yes", "true")
-        elif k in ("maxsize", "limit"):
-            o[k] = int(v)
+            if v in ("1", "on", "yes", "true"): o[k] = True
+            elif v in ("0", "off", "no", "false"): o[k] = False
+            else: fatal('bad value "%s" for %s (use 0 or 1)' % (v, a))
+        elif k in ("maxsize", "limit", "threads"):
+            if not v.isascii() or not v.isdigit(): fatal('bad number "%s" for %s' % (v, a))
+            if k != "threads": o[k] = int(v)
         elif k == "exclude":
             o["exclude"].append(v)
         elif k != "threads":
@@ -287,12 +318,19 @@ def main(argv):
         fatal("%s is not a folder" % o["root"])
     do_names = o["scope"] != "contents"
     do_contents = o["scope"] != "names"
+    if mode == 2 and o["log"] and o["scope"] != "contents":
+        try: open(o["log"], "ab").close()           # renames without an undo log are refused, not done silently
+        except OSError as ex: fatal("cannot write the rename log %s: %s (nothing was changed)" % (o["log"], ex.strerror))
     items = walk(root, o["depth"] == "rec", o["hidden"], o["vcs"])
-    only = os.fsencode(o["only"]) if o["only"] else None
+    only = None
+    if o["only"]:                       # "dir//a", "dir/./a", "dir/a/" name the same entry
+        only = os.fsencode(o["only"]); lead = b"/" if only.startswith(b"/") else b""
+        only = lead + b"/".join(x for x in only.split(b"/") if x not in (b"", b".")) or b"/"
     exs = []
     for e in o["exclude"]:
         try:
-            s = os.stat(e); exs.append((os.path.basename(os.fsencode(e)), s.st_dev, s.st_ino))
+            s = os.lstat(e)             # lstat: excluding a symlink excludes the link itself
+            exs.append((os.path.basename(os.fsencode(e).rstrip(b"/") or b"/"), s.st_dev, s.st_ino))
         except OSError:
             pass
     for it in items:
@@ -305,7 +343,10 @@ def main(argv):
                     try:
                         s = os.lstat(it.path)
                         if s.st_dev == d and s.st_ino == ino:
-                            it.excl = True; break
+                            it.excl = True
+                            if it.typ == "d":     # an excluded folder protects everything inside it
+                                for j in range(items.index(it) + 1, min(it.subend, len(items))): items[j].excl = True
+                            break
                     except OSError:
                         pass
     S = dict(files_scanned=0, files_matched=0, files_changed=0, skipped_binary=0, skipped_large=0, content_errors=0,
@@ -334,7 +375,7 @@ def main(argv):
             finally:
                 os.close(fd)
             S["files_scanned"] += 1
-            if not o["binary"] and b"\0" in data[:8000]:
+            if not o["binary"] and b"\0" in data:
                 it.cstate = C_BINARY; S["skipped_binary"] += 1; continue
             cur = data
             text = dec(data)
@@ -416,19 +457,25 @@ def main(argv):
                     seen[key] = k
             cand = [k for k in cand if items[k].nstate == PLAN]
             byold = {(items[k].parent, items[k].path[items[k].nameoff:]): k for k in cand}
-            for k in cand:
-                it = items[k]
-                dest = it.path[:it.nameoff] + it.newname
-                if os.path.lexists(dest):
-                    s = byold.get((it.parent, it.newname))
-                    vac = s is not None and s != k and items[s].nstate == PLAN
-                    if not vac and not same_case_only(it.path, dest, it.path[it.nameoff:], it.newname):
-                        it.nstate, it.nerr = CONFLICT, errno.EEXIST; S["names_conflict"] += 1
+            changed = True
+            while changed:                   # a name an item is about to leave may stay taken: repeat until stable
+                changed = False
+                for k in cand:
+                    it = items[k]
+                    if it.nstate != PLAN:
+                        continue
+                    dest = it.path[:it.nameoff] + it.newname
+                    if os.path.lexists(dest):
+                        s = byold.get((it.parent, it.newname))
+                        vac = s is not None and s != k and items[s].nstate == PLAN
+                        if not vac and not same_case_only(it.path, dest, it.path[it.nameoff:], it.newname):
+                            it.nstate, it.nerr = CONFLICT, errno.EEXIST; S["names_conflict"] += 1; changed = True
             for it in items:
                 if it.nstate == PLAN:
                     S["names_planned"] += 1
-                    for r in it.rules:
-                        r_names[r] += 1
+                    if mode != 2:            # apply counts the renames it really did
+                        for r in it.rules:
+                            r_names[r] += 1
             if mode == 2:
                 apply_names(items, o, S, r_names)
 
@@ -472,6 +519,8 @@ def main(argv):
             if it.snippet is not None and mode != 2:
                 line += ("        L%d: " % it.line).encode() + _esc2(it.snippet) + b"\n"
             w.write(bytes(line))
+    if mode == 2 and S.get("log_errors"):
+        w.write("  ❗ the rename log could not be written completely: some renames are not in it\n".encode())
     if o["limit"] > 0 and listed > o["limit"]:
         w.write(("  … and %d more (not shown)\n" % (listed - o["limit"])).encode())
     if outf:
@@ -508,57 +557,102 @@ def rename_noreplace(a, b):
     os.rename(a, b)
 
 
+def _log_line(old, new):
+    """"old<TAB>new"; a name holding TAB / newline is written as "#esc<TAB>old<TAB>new" with \\t \\n \\\\ escapes in both."""
+    if b"\t" not in old + new and b"\n" not in old + new:
+        return old + b"\t" + new + b"\n"
+    e = lambda x: x.replace(b"\\", b"\\\\").replace(b"\t", b"\\t").replace(b"\n", b"\\n")
+    return b"#esc\t" + e(old) + b"\t" + e(new) + b"\n"
+
+
 def apply_names(items, o, S, r_names):
     cand = [k for k, it in enumerate(items) if it.nstate == PLAN]
     byold = {(items[k].parent, items[k].path[items[k].nameoff:]): k for k in cand}
     lf = open(o["log"], "ab") if o["log"] else None
-    deferred_any = False
+    parked, seq = [], 0
+
+    def done(it, dest):
+        it.nstate = DONE; S["names_renamed"] += 1
+        for r in it.rules:
+            r_names[r] += 1
+        if lf:
+            try: lf.write(_log_line(it.path, dest))
+            except OSError: S["log_errors"] = S.get("log_errors", 0) + 1
+
     while True:
-        progress = deferred = False
-        for k in reversed(cand):
-            it = items[k]
-            if it.nstate != PLAN:
-                continue
-            if it.typ == "d" and (deferred or deferred_any):
-                if any(items[j].nstate == PLAN for j in range(k + 1, min(it.subend, len(items)))):
-                    deferred = True; continue
-            dest = it.path[:it.nameoff] + it.newname
-            oldname = it.path[it.nameoff:]
-            try:
-                rename_noreplace(it.path, dest)
-                rc, e = 0, 0
-            except OSError as ex:
-                rc, e = -1, ex.errno
-            if rc != 0 and e in (errno.EEXIST, errno.ENOTEMPTY):
-                if same_case_only(it.path, dest, oldname, it.newname):
-                    try:
-                        os.rename(it.path, dest); rc, e = 0, 0
-                    except OSError as ex:
-                        rc, e = -1, ex.errno
-                else:
-                    s = byold.get((it.parent, it.newname))
-                    if s is not None and s != k and items[s].nstate == PLAN:
+        deferred_any = False
+        while True:
+            progress = deferred = False
+            for k in reversed(cand):
+                it = items[k]
+                if it.nstate != PLAN:
+                    continue
+                if it.typ == "d" and (deferred or deferred_any):
+                    if any(items[j].nstate == PLAN for j in range(k + 1, min(it.subend, len(items)))):
                         deferred = True; continue
-            if rc == 0:
-                it.nstate = DONE; S["names_renamed"] += 1
-                for r in it.rules:
-                    r_names[r] += 1
-                if lf and b"\t" not in it.path + dest and b"\n" not in it.path + dest:
-                    lf.write(it.path + b"\t" + dest + b"\n")
-                progress = True
-            elif e in (errno.EEXIST, errno.ENOTEMPTY):
-                it.nstate, it.nerr = CONFLICT, errno.EEXIST; S["names_conflict"] += 1
-            else:
-                it.nstate, it.nerr = ERROR, e; S["names_error"] += 1
-        deferred_any = deferred
-        if not deferred or not progress:
+                dest = it.path[:it.nameoff] + it.newname
+                oldname = it.path[it.nameoff:]
+                try:
+                    rename_noreplace(it.path, dest)
+                    rc, e = 0, 0
+                except OSError as ex:
+                    rc, e = -1, ex.errno
+                if rc != 0 and e in (errno.EEXIST, errno.ENOTEMPTY):
+                    if same_case_only(it.path, dest, oldname, it.newname):
+                        try:
+                            os.rename(it.path, dest); rc, e = 0, 0
+                        except OSError as ex:
+                            rc, e = -1, ex.errno
+                    else:
+                        s_ = byold.get((it.parent, it.newname))
+                        if s_ is not None and s_ != k and items[s_].nstate == PLAN:
+                            deferred = True; continue
+                if rc == 0:
+                    done(it, dest)
+                    progress = True
+                elif e in (errno.EEXIST, errno.ENOTEMPTY):
+                    it.nstate, it.nerr = CONFLICT, errno.EEXIST; S["names_conflict"] += 1
+                else:
+                    it.nstate, it.nerr = ERROR, e; S["names_error"] += 1
+            deferred_any = deferred
+            if not deferred or not progress:
+                break
+        # items that only trade names wait for each other: park one under a temporary name, it frees its name
+        pick = None
+        for k in cand:
+            it = items[k]
+            if it.nstate == PLAN and not (it.typ == "d" and any(items[j].nstate == PLAN for j in range(k + 1, min(it.subend, len(items))))):
+                pick = k; break
+        if pick is None:
             break
+        it = items[pick]
+        tmp = it.path[:it.nameoff] + (".bvkfr.mv.%d.%d" % (os.getpid(), seq)).encode(); seq += 1
+        try:
+            rename_noreplace(it.path, tmp)
+            it.nstate = -1                      # parked
+            parked.append((pick, tmp))
+        except OSError as ex:
+            it.nstate, it.nerr = ERROR, ex.errno; S["names_error"] += 1
+    for k, tmp in parked:                       # parked items take their final names
+        it = items[k]
+        dest = it.path[:it.nameoff] + it.newname
+        try:
+            rename_noreplace(tmp, dest)
+            done(it, dest)
+        except OSError as ex:
+            try:
+                rename_noreplace(tmp, it.path)
+                it.nstate, it.nerr = CONFLICT, errno.EEXIST; S["names_conflict"] += 1
+            except OSError:
+                it.nstate, it.nerr = ERROR, ex.errno; S["names_error"] += 1
+                sys.stderr.write("bvk-fr: could not rename %s; it is left as %s\n" % (it.path.decode(errors="replace"), tmp.decode(errors="replace")))
     for k in cand:
         it = items[k]
         if it.nstate == PLAN:
             it.nstate, it.nerr = CONFLICT, errno.EEXIST; S["names_conflict"] += 1
     if lf:
-        lf.close()
+        try: lf.flush(); lf.close()
+        except OSError: S["log_errors"] = S.get("log_errors", 0) + 1
 
 
 if __name__ == "__main__":

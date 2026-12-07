@@ -59,7 +59,13 @@ _carry_apply_mv_log() {            # <file>
   local a b
   [ -s "$1" ] || { rm -f -- "$1"; return 0; }
   _carry_begin
-  while IFS=$'\t' read -r a b; do
+  # A name holding TAB / newline is written by the engine as "#esc<TAB>old<TAB>new" with \t \n \\ escapes.
+  while IFS=$'\t' read -r a b c; do
+    if [ "$a" = "#esc" ]; then
+      printf -v a '%b' "$b"; printf -v b '%b' "$c"
+    elif [ -n "$c" ]; then
+      b="$b"$'\t'"$c"                      # plain line, new name with a TAB in it (cannot happen for engine logs; stay safe)
+    fi
     [ -n "$a" ] && [ -n "$b" ] && _carry_move "$a" "$b"
   done < "$1"
   _carry_end

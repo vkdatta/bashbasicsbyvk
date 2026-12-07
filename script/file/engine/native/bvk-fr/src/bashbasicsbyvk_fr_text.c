@@ -176,6 +176,12 @@ uint32_t fr_upper(uint32_t cp) {
     return map_pair(fr_upper_tab, fr_upper_tab_n, cp);
 }
 
+uint32_t fr_fold(uint32_t cp) {
+    if (cp < 0x80) return (cp >= 'A' && cp <= 'Z') ? cp + 32 : cp;
+    if (cp == 0x130) return 'i';   /* capital I with dot: its simple lower case is 'i' (the generated table omits it: str.lower() gives two chars) */
+    return fr_lower(fr_upper(fr_lower(cp)));
+}
+
 bool fr_is_word(uint32_t cp) {
     if (cp < 0x80) return (cp >= '0' && cp <= '9') || (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') || cp == '_';
     return in_ranges(fr_word_rng, fr_word_rng_n, cp);

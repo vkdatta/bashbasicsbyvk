@@ -23,6 +23,7 @@
  */
 #include "bashbasicsbyvk_fr.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,7 +47,22 @@ static const char *need(int argc, char **argv, int *i) {
     return argv[++*i];
 }
 
-static bool truthy(const char *s) { return s[0] == '1' || !strcmp(s, "on") || !strcmp(s, "yes") || !strcmp(s, "true"); }
+/* 1/on/yes/true = yes, 0/off/no/false = no; anything else is a typo and is refused instead of meaning "no" */
+static bool truthy(const char *opt, const char *s) {
+    if (!strcmp(s, "1") || !strcmp(s, "on") || !strcmp(s, "yes") || !strcmp(s, "true")) return true;
+    if (!strcmp(s, "0") || !strcmp(s, "off") || !strcmp(s, "no") || !strcmp(s, "false")) return false;
+    fr_fatal("bad value \"%s\" for %s (use 0 or 1)", s, opt);
+}
+
+/* a whole non-negative decimal number, or a refusal (strtoull / atoi took "-5", "12abc" and "abc" silently) */
+static unsigned long long number(const char *opt, const char *s, unsigned long long max) {
+    char *end = NULL;
+    errno = 0;
+    if (!*s || *s == '-' || *s == '+' || isspace((unsigned char)*s)) fr_fatal("bad number \"%s\" for %s", s, opt);
+    unsigned long long v = strtoull(s, &end, 10);
+    if (errno || *end || v > max) fr_fatal("bad number \"%s\" for %s", s, opt);
+    return v;
+}
 
 static void parse_cli(int argc, char **argv, cli_t *c) {
     memset(c, 0, sizeof *c);
@@ -63,19 +79,19 @@ static void parse_cli(int argc, char **argv, cli_t *c) {
         else if (!strcmp(a, "--depth")) c->depth = need(argc, argv, &i);
         else if (!strcmp(a, "--case")) c->casem = need(argc, argv, &i);
         else if (!strcmp(a, "--target")) c->target = need(argc, argv, &i);
-        else if (!strcmp(a, "--regex")) c->regex = truthy(need(argc, argv, &i));
-        else if (!strcmp(a, "--word")) c->word = truthy(need(argc, argv, &i));
-        else if (!strcmp(a, "--hidden")) c->hidden = truthy(need(argc, argv, &i));
-        else if (!strcmp(a, "--vcs")) c->vcs = truthy(need(argc, argv, &i));
-        else if (!strcmp(a, "--binary")) c->binary = truthy(need(argc, argv, &i));
-        else if (!strcmp(a, "--maxsize")) c->maxsize = strtoull(need(argc, argv, &i), NULL, 10);
-        else if (!strcmp(a, "--threads")) c->threads = atoi(need(argc, argv, &i));
+        else if (!strcmp(a, "--regex")) c->regex = truthy(a, need(argc, argv, &i));
+        else if (!strcmp(a, "--word")) c->word = truthy(a, need(argc, argv, &i));
+        else if (!strcmp(a, "--hidden")) c->hidden = truthy(a, need(argc, argv, &i));
+        else if (!strcmp(a, "--vcs")) c->vcs = truthy(a, need(argc, argv, &i));
+        else if (!strcmp(a, "--binary")) c->binary = truthy(a, need(argc, argv, &i));
+        else if (!strcmp(a, "--maxsize")) c->maxsize = number(a, need(argc, argv, &i), UINT64_MAX);
+        else if (!strcmp(a, "--threads")) c->threads = (int)number(a, need(argc, argv, &i), 100000);
         else if (!strcmp(a, "--rules")) c->rules_file = need(argc, argv, &i);
         else if (!strcmp(a, "--only")) c->only = need(argc, argv, &i);
         else if (!strcmp(a, "--out")) c->out = need(argc, argv, &i);
         else if (!strcmp(a, "--stats")) c->stats = need(argc, argv, &i);
         else if (!strcmp(a, "--log")) c->log = need(argc, argv, &i);
-        else if (!strcmp(a, "--limit")) c->limit = atol(need(argc, argv, &i));
+        else if (!strcmp(a, "--limit")) c->limit = (long)number(a, need(argc, argv, &i), 1000000000ULL);
         else if (!strcmp(a, "--exclude")) {
             c->exclude = fr_xrealloc(c->exclude, (c->nexclude + 1) * sizeof *c->exclude);
             c->exclude[c->nexclude++] = (char *)need(argc, argv, &i);
@@ -87,6 +103,25 @@ static void parse_cli(int argc, char **argv, cli_t *c) {
     if (strcmp(c->depth, "flat") && strcmp(c->depth, "rec")) fr_fatal("bad --depth");
     if (strcmp(c->casem, "exact") && strcmp(c->casem, "any")) fr_fatal("bad --case");
     if (strcmp(c->target, "files") && strcmp(c->target, "dirs") && strcmp(c->target, "both")) fr_fatal("bad --target");
+}
+
+/* "dir//a.txt", "dir/./a.txt", "dir/a.txt/" all name the same entry: collapse // and /./ and a trailing / */
+static char *norm_path(const char *p) {
+    size_t n = strlen(p);
+    char *r = fr_xmalloc(n + 1);
+    size_t w = 0;
+    for (size_t i = 0; i < n;) {
+        if (p[i] == '/') {
+            while (i < n && p[i] == '/') i++;
+            while (i + 1 < n + 0 && p[i] == '.' && (i + 1 == n || p[i + 1] == '/')) { i++; while (i < n && p[i] == '/') i++; }
+            if (i + 0 < n || w == 0) r[w++] = '/';
+            continue;
+        }
+        r[w++] = p[i++];
+    }
+    while (w > 1 && r[w - 1] == '/') w--;
+    r[w] = 0;
+    return r;
 }
 
 /* ---- rules ---------------------------------------------------------------- */
@@ -142,14 +177,31 @@ static const matcher_t **load_rules(const cli_t *c, size_t *nrules) {
 
 /* ---- output ------------------------------------------------------------- */
 
+/* Text from file names / file lines goes to a terminal: control characters (C0, DEL, C1 such as U+009B = CSI), raw
+ * bytes that are not UTF-8, and characters that reorder or hide text (bidi marks / overrides, zero width) are shown as
+ * escapes, never sent as they are. */
+static bool spoofy(uint32_t cp) {
+    return (cp >= 0x80 && cp <= 0x9F) || cp == 0x061C || cp == 0x200B || cp == 0x200C || cp == 0x200D || cp == 0x200E || cp == 0x200F ||
+           (cp >= 0x202A && cp <= 0x202E) || (cp >= 0x2060 && cp <= 0x2064) || (cp >= 0x2066 && cp <= 0x2069) || cp == 0xFEFF;
+}
+
 static void put_esc(FILE *o, const char *s) {
-    for (; *s; s++) {
-        unsigned char ch = (unsigned char)*s;
-        if (ch == '\n') fputs("\\n", o);
-        else if (ch == '\t') fputs("\\t", o);
-        else if (ch == '\r') fputs("\\r", o);
-        else if (ch < 0x20 || ch == 0x7f) fprintf(o, "\\x%02x", ch);
-        else fputc(ch, o);
+    const uchar *p = (const uchar *)s, *end = p + strlen(s);
+    while (p < end) {
+        unsigned char ch = *p;
+        if (ch == '\n') { fputs("\\n", o); p++; }
+        else if (ch == '\t') { fputs("\\t", o); p++; }
+        else if (ch == '\r') { fputs("\\r", o); p++; }
+        else if (ch < 0x20 || ch == 0x7f) { fprintf(o, "\\x%02x", ch); p++; }
+        else if (ch < 0x80) { fputc(ch, o); p++; }
+        else {
+            uint32_t cp;
+            int l = fr_decode(p, end, &cp);
+            if (cp >= 0xDC80 && cp <= 0xDCFF) fprintf(o, "\\x%02x", ch);   /* not valid UTF-8 */
+            else if (spoofy(cp)) fprintf(o, cp > 0xFFFF ? "\\U%08x" : "\\u%04x", cp);
+            else fwrite(p, 1, (size_t)l, o);
+            p += l;
+        }
     }
 }
 
@@ -294,10 +346,16 @@ int main(int argc, char **argv) {
     o.binary = c.binary;
     o.maxsize = c.maxsize;
     o.want_snippet = (mode != M_APPLY);
-    o.only = c.only;
+    o.only = c.only ? norm_path(c.only) : NULL;
     o.exclude = c.exclude;
     o.nexclude = c.nexclude;
     o.logfile = c.log;
+
+    if (mode == M_APPLY && c.log && strcmp(c.scope, "contents") != 0) {
+        FILE *lt = fopen(c.log, "a");      /* renames without an undo log are refused, not done silently */
+        if (!lt) fr_fatal("cannot write the rename log %s: %s (nothing was changed)", c.log, strerror(errno));
+        fclose(lt);
+    }
 
     stats_t st;
     memset(&st, 0, sizeof st);
@@ -334,6 +392,8 @@ int main(int argc, char **argv) {
     }
     if (c.limit > 0 && (long)listed > c.limit) printf("  … and %zu more (not shown)\n", listed - (size_t)c.limit);
     if (outf) fclose(outf);
+    if (mode == M_APPLY && st.log_errors) fputs("  ❗ the rename log could not be written completely: some renames are not in it\n", stdout);
+    if (its.unreadable) fprintf(stderr, "bvk-fr: warning: %zu folder(s) could not be read or are nested too deeply and were skipped\n", its.unreadable);
     write_stats(&c, &its, &st, nrules, listed, now_ms() - t0);
     if (fflush(stdout) != 0) return 1;
     return 0;
