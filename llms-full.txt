@@ -221,10 +221,31 @@ Every main command, typed at any prompt (`cc` lists the ones the current prompt 
 | `-u` | act | Upgrade loop |  |
 | `.ai` | act | Ask the AI for a command | `.ai delete all pyc` |
 | `.d` | act | Display only what matches | `.d.ext py` |
+| `.d.clr` | act | Display filter: off — show everything again |  |
+| `.d.help` | act | Display filter: every expression .d understands |  |
+| `.d.refresh` | act | Display filter: re-scan this folder |  |
+| `.d.run` | act | Display filter: apply a saved preset | `.d.run small` |
+| `.d.save` | act | Display filter: keep it as a preset | `.d.save small .d.size <1mb` |
 | `.dm` | act | Background daemon |  |
+| `.dm.alien` | act | Daemon: status of the snapshot (alien) daemon |  |
+| `.dm.alien.restart` | act | Daemon: restart the snapshot (alien) daemon |  |
+| `.dm.restart` | act | Daemon: restart the local daemon |  |
+| `.dm.roots` | act | Daemon: edit the folders it indexes |  |
+| `.dm.sync` | act | Daemon: re-attach favourites, bookmarks, recents, locks and shortcuts now |  |
+| `.dm.warm` | act | Daemon: warm folder sizes and duplicate hashes now |  |
 | `.r` | act | Rule book |  |
 | `.s` | act | Select by expression | `.s.ext png` |
+| `.s.add` | act | Same as .s (add to the selection) | `.s.add .s.ext png` |
+| `.s.clr` | act | Selection: empty the whole selection |  |
+| `.s.help` | act | Selection: every expression .s understands |  |
+| `.s.rec` | act | Selection: the current selection, recursively (skips folders with more than N files) | `.s.rec 20` |
+| `.s.set` | act | Selection: replace the whole selection | `.s.set .s.ext png` |
+| `.s.show` | act | Selection: show what is selected |  |
+| `.s.shown` | act | Selection: select everything displayed here |  |
+| `.s.sub` | act | Same as .us (remove from the selection) | `.s.sub .s.ext png` |
 | `.us` | act | Un-select by expression | `.us.ext png` |
+| `.us.clr` | act | Same as .s.clr |  |
+| `.us.help` | act | Un-select: how .us is used |  |
 | `=` | filter | Filter the list live (== searches sub-folders) | `=png` |
 | `api` | act | Links manager (FileAPI) |  |
 | `b-` | act | Stage BOOKMARK | `b-1,3` |
@@ -246,7 +267,23 @@ Every main command, typed at any prompt (`cc` lists the ones the current prompt 
 | `fa` | act | Favourite — add an alias | `fa 3` |
 | `fs` | act | Force-show every item (big folder) |  |
 | `fx` | act | Functions (fx) — CSV-driven actions |  |
-| `gd` | act | Google Drive |  |
+| `gd` | act | Google Drive — the Drive menu: status, quota, commands |  |
+| `gd.clean` | act | Drive: free disk — downloaded, unchanged files become placeholders again |  |
+| `gd.ex` | act | Same as gd.export | `gd.ex Report pdf` |
+| `gd.exit` | act | Same as gdx (leave Google Drive) |  |
+| `gd.export` | act | Drive: Google converts a Doc / Sheet / Slides to docx xlsx pptx pdf (Drive copy untouched) | `gd.export Report pdf` |
+| `gd.i` | act | Same as gd.info |  |
+| `gd.info` | act | Same as gd (the Drive menu) |  |
+| `gd.push` | act | Drive: push pending changes now |  |
+| `gd.q` | act | Drive: storage quota |  |
+| `gd.quota` | act | Same as gd.q |  |
+| `gd.recover` | act | Drive: read-only scan for damaged .docx / .xlsx / .pptx and where the good copy is |  |
+| `gd.refresh` | act | Same as gd.rf |  |
+| `gd.rf` | act | Drive: list this folder again from Google |  |
+| `gd.scan` | act | Drive: list the whole Drive below this folder (folder counts become real) |  |
+| `gd.sw` | act | Drive: switch to another profile |  |
+| `gd.switch` | act | Same as gd.sw |  |
+| `gd.x` | act | Same as gd.exit |  |
 | `gdx` | act | Leave Google Drive |  |
 | `goto` | act | Go to a path — asks where; the list moves there | `goto /sdcard/Download` |
 | `h` | nav | Home — recents, bookmarks, favourites |  |

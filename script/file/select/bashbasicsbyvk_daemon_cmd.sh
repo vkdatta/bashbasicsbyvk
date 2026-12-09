@@ -109,6 +109,6 @@ handle_daemon_cmd() {
       _snap_daemon_start
       echo "🔄 Alien daemon restarted (it starts only while a path is on the snapshot list and snapshots are not paused)"
       _snap_daemon_status ;;
-    *) echo "🔴  Daemon commands: .dm  .dm.warm  .dm.sync  .dm.roots  .dm.restart  .dm.alien  .dm.alien.restart" ;;
+    *) echo "🔴  Daemon commands:   .dm                status of the local daemon"; _cm_family_help .dm "                     " ;;      # the list comes from cmd_def
   esac
 }

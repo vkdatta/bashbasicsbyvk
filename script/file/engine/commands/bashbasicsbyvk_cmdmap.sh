@@ -841,6 +841,24 @@ _cm_doc() {
   done < <(for k in "${!_CM_DEF[@]}"; do [[ "$k" == bashbasicsbyvk_maincommands.sh:* ]] && echo "${k#bashbasicsbyvk_maincommands.sh:}"; done | LC_ALL=C sort)
 }
 
+# _cm_family_help STEM [INDENT]   the sub-commands of a word command (gd.* .dm.* .d.* ...) as help lines, straight from cmd_def.
+#   A command's own help screen PRINTS THIS instead of a hand-typed list, so a new sub-command shows up in its help, in cc and in the hint row
+#   from its one cmd_def line (AGENTS.md rule 9 + rule 22; BB-091220260701-1).  "Same as X" aliases are folded into X's line.
+_cm_family_help() {
+  local stem="$1" ind="${2:-   }" k id d desc ex
+  local -a ids=()
+  local -A also=()
+  while IFS= read -r id; do
+    d="${_CM_DEF[bashbasicsbyvk_maincommands.sh:$id]}"; desc="${d#*|*|*|}"; desc="${desc%%|*}"
+    k="${desc#Same as }"; k="${k%% *}"
+    if [[ "$desc" == "Same as "* && "$k" == "$stem."* ]]; then also[$k]+=" · $id"; else ids+=("$id"); fi      # an alias of a family member folds into it
+  done < <(for k in "${!_CM_DEF[@]}"; do [[ "$k" == "bashbasicsbyvk_maincommands.sh:$stem."* ]] && echo "${k#bashbasicsbyvk_maincommands.sh:}"; done | LC_ALL=C sort)
+  for id in "${ids[@]}"; do
+    d="${_CM_DEF[bashbasicsbyvk_maincommands.sh:$id]}"; desc="${d#*|*|*|}"; ex="${desc#*|}"; desc="${desc%%|*}"; desc="${desc#*: }"; [[ "$ex" == "$desc"* ]] && ex=""
+    printf '%s%-18s %s%s%s\n' "$ind" "$id" "$desc" "${also[$id]:+   (also${also[$id]# ·})}" "${ex:+   e.g. $ex}"
+  done
+}
+
 # o --map-lint   every gap in the wiring
 _cm_lint() {
   _cm_boot; _cm_ensure_all

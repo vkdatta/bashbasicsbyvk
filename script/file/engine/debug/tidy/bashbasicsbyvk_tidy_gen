@@ -4,18 +4,24 @@
 A template ID names a LAYOUT TEMPLATE, not a screen: every screen built on the same template has the same ID (Delete and Rename are both
 "item picker").  The ID is also the FILE: templates/bashbasicsbyvk_<ID>.sh.tpl.  The chain is   global definer (bashbasicsbyvk_tpl_defs.sh: every
 $section and {placeholder} defined once) -> .sh.tpl (the layout, reusing them) -> processor (bashbasicsbyvk_tpl.sh) -> the menu files, which call a template by ID.
-The list says which template each screen (fn:NAME) and each command map (map:NAME) is built on.
+The list says which template each screen (fn:NAME) and each command map (map:NAME) is built on.  The template FILES are the second memory of the IDs: their first
+line is "# <ID> — <NAME>: ...", so a lost or emptied list never loses an ID (--write / --set / --templates read the names and IDs back from the files).
 
-  bashbasicsbyvk_tidy_gen --templates            the templates: ID, name, how many screens, wired or declared
+  bashbasicsbyvk_tidy_gen --templates            the templates: ID, name, how many screens, wired (calls in files) or declared
   bashbasicsbyvk_tidy_gen --show ID              the template file and the placeholders it uses (with what each one is)
   bashbasicsbyvk_tidy_gen --placeholders         every section / placeholder of the global definer and the templates that use it
   bashbasicsbyvk_tidy_gen --list                 every screen with its template ID
-  bashbasicsbyvk_tidy_gen --set KEY TEMPLATE     move a screen to another template (TEMPLATE = its name or its ID); KEY = fn:NAME or map:NAME
-  bashbasicsbyvk_tidy_gen --newtemplate NAME     draw an ID for a new template (--write then creates its .sh.tpl skeleton once a screen uses it)
+  bashbasicsbyvk_tidy_gen --set KEY TEMPLATE [--force]   move a screen to another template (TEMPLATE = its name or its ID); KEY = fn:NAME or map:NAME.
+                                                 Refuses to move the LAST screen off a template (the template would be left without a screen and the check red) unless --force
+  bashbasicsbyvk_tidy_gen --newtemplate NAME     create a new template: draws its ID, writes its .sh.tpl skeleton and registers it in loadmap.list (then --set KEY NAME)
   bashbasicsbyvk_tidy_gen --write                add every command map and menus.list function that is not listed yet (its template is guessed from the code); refresh the file column
   bashbasicsbyvk_tidy_gen --add KEY...           list a screen (guessed the same way; --set corrects a wrong guess)
-  bashbasicsbyvk_tidy_gen --check                the list is well formed and complete, every template has its file, uses only defined placeholders (the static suite t_tidy.py runs the same rules)
+  bashbasicsbyvk_tidy_gen --prune                remove the rows whose function or command map no longer exists
+  bashbasicsbyvk_tidy_gen --check                the list is well formed and complete, every template has its file and its loadmap.list line, uses only defined placeholders (the static suite t_tidy.py runs the same rules)
+  bashbasicsbyvk_tidy_gen -h | --help            this text (exit 0)
 
+The list file is written atomically (temp file + rename), keeps its header and the comment lines above each row (a comment travels with the row below it), and is only
+rewritten when something changed.
 An ID is 6 characters, capital letters and digits (no 0/O/1/I), at least one of each, one per template, assigned ONCE and never changed."""
 import glob, os, re, secrets, sys
 
@@ -24,56 +30,150 @@ FILE = os.path.abspath(os.path.join(HERE, '..', '..', '..'))                    
 LIST = os.path.join(HERE, 'bashbasicsbyvk_tidy.list')
 TPLDIR = os.path.join(FILE, 'templates')                                          # script/file/templates
 DEFS = os.path.join(TPLDIR, 'bashbasicsbyvk_tpl_defs.sh')
+MENUS_LIST = os.path.join(FILE, 'cmdmap', 'bashbasicsbyvk_menus.list')
+LOADMAP_LIST = os.path.join(FILE, 'loadmap', 'bashbasicsbyvk_loadmap.list')
 ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-ID_RE = re.compile(r'^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{6}$')
+ID_RE = re.compile(r'^(?=.*[A-Z])(?=.*[2-9])[A-HJ-NP-Z2-9]{6}$')                  # 6 chars, no 0 O 1 I, a letter and a digit
 KEY_RE = re.compile(r'^(fn|map):[A-Za-z_][A-Za-z0-9_.:-]*$')
+NAME = r'[A-Za-z_][A-Za-z0-9_.:-]*'
+FDEF_KW = re.compile(r'^function\s+(' + NAME + r')\s*(?:\(\s*\))?\s*(?:\{|#|$)')     # function x {   function x
+FDEF = re.compile(r'^(' + NAME + r')\s*\(\s*\)\s*(?:\{|#|\(|$)')                      # x() {   x () {   x()⏎{
+PH = r'[a-z_][a-z0-9_]*'                                                              # section / placeholder names: ONE rule for the definer and the templates
+PH_RE = re.compile(r'\{(' + PH + r')\}')
+SEC_RE = re.compile(r'^\$(' + PH + r')\s*$')
 HEAD = ('# bashbasicsbyvk_tidy.list — which TEMPLATE every menu is built on (🧶 tidy prints it).   template ID | template | key | file\n'
         '# The ID is the file: templates/bashbasicsbyvk_<ID>.sh.tpl lays the screen out; bashbasicsbyvk_tpl_defs.sh defines every {placeholder} once;\n'
         '# bashbasicsbyvk_tpl.sh is the processor.  Screens on the same template share the ID.  key: fn:<function that draws the screen> or map:<command map>.\n'
         '# The innermost listed function on the call stack wins, then the map.  Change a screen with  bashbasicsbyvk_tidy_gen --set KEY TEMPLATE.\n')
 
+_HEADER = None          # the comment block above the first row, as the file has it
+_NOTES = {}             # key -> comment lines directly above that row
+_TRAILER = []           # comment lines after the last row
+
+
+class Fail(Exception):
+    pass
+
+
+def _read(path):
+    """text of a file: BOM dropped, a stray non-UTF-8 byte never crashes a reader"""
+    with open(path, encoding='utf-8-sig', errors='replace') as f: return f.read()
+
 
 def rows():
+    """[[id, template, key, file], ...] of the list.  Comment lines are kept for save() (header, the lines above a row, trailer)."""
+    global _HEADER, _NOTES, _TRAILER
+    _HEADER, _NOTES, _TRAILER = None, {}, []
     out = []
-    if os.path.exists(LIST):
-        for l in open(LIST, encoding='utf-8'):
-            if not l.strip() or l.lstrip().startswith('#'): continue
-            p = [x.strip() for x in l.rstrip('\n').split('|')]
-            p += [''] * (4 - len(p)); out.append(p[:4])
+    if not os.path.exists(LIST): return out
+    try:
+        with open(LIST, encoding='utf-8-sig') as f: text = f.read()
+    except UnicodeDecodeError as e:
+        raise Fail('%s is not valid UTF-8 (%s): fix the byte by hand, nothing was changed' % (os.path.relpath(LIST, FILE), e.reason))
+    pend = []
+    for l in text.split('\n'):
+        l = l.rstrip('\r')
+        if not l.strip(): continue
+        if l.lstrip().startswith('#'): pend.append(l); continue
+        p = [x.strip() for x in l.split('|', 3)]                              # the file column keeps any extra '|' (check reports it)
+        p += [''] * (4 - len(p)); out.append(p[:4])
+        if _HEADER is None: _HEADER = pend
+        elif pend: _NOTES.setdefault(p[2], []).extend(pend)
+        pend = []
+    if _HEADER is None: _HEADER = pend; pend = []
+    _TRAILER = pend
     return out
 
 
-def functions():
-    """{name: relative path of its file} — the first definition under script/file"""
-    d = {}; fre = re.compile(r'^([A-Za-z_][A-Za-z0-9_.:-]*)\(\)\s*\{')
+# ───────────────────────────── the shell files (read once) ─────────────────────────────
+_SH = None
+
+
+def _is_shell(path, name):
+    if name == 'bashbasicsbyvk_loadmap_stubs.sh': return False
+    if name.endswith('.sh') or name.endswith('.bash'): return True
+    if '.' in name: return False
+    try:
+        with open(path, 'rb') as f: head = f.read(120)
+    except OSError: return False
+    return bool(re.match(rb'#!.*\b(bash|sh|dash|zsh)\b', head))
+
+
+def shell_files():
+    """[(abs path, rel path, [lines])] of every shell file under script/file (*.sh, *.bash, extensionless with a shell shebang), in sorted order"""
+    global _SH
+    if _SH is not None: return _SH
+    _SH = []; bad = []
     for dp, dn, fn in os.walk(FILE):
+        dn.sort()
         for f in sorted(fn):
-            if not f.endswith('.sh') or f == 'bashbasicsbyvk_loadmap_stubs.sh': continue
             p = os.path.join(dp, f)
-            for l in open(p, encoding='utf-8', errors='ignore'):
-                m = fre.match(l)
-                if m: d.setdefault(m.group(1), os.path.relpath(p, FILE))
+            if not _is_shell(p, f): continue
+            rel = os.path.relpath(p, FILE)
+            try: rel.encode('utf-8')
+            except UnicodeEncodeError: bad.append(rel.encode('utf-8', 'backslashreplace').decode()); continue
+            try:
+                with open(p, encoding='utf-8', errors='ignore') as fh: _SH.append((p, rel, fh.read().split('\n')))
+            except OSError: pass
+    _SH.append(('', '', bad))                                                  # the last entry carries the unusable names (see bad_names)
+    return _SH
+
+
+def bad_names():
+    return shell_files()[-1][2]
+
+
+def fn_defs():
+    """{function: [relative paths that define it, in sorted order]}"""
+    d = {}
+    for p, rel, lines in shell_files()[:-1]:
+        for l in lines:
+            m = FDEF_KW.match(l) or FDEF.match(l)
+            if m and rel not in d.setdefault(m.group(1), []): d[m.group(1)].append(rel)
+    return d
+
+
+def functions():
+    """{name: relative path of its file} — the first definition (sorted order) under script/file"""
+    return {n: v[0] for n, v in fn_defs().items()}
+
+
+def map_defs():
+    """{menu name: [relative paths of the .map files that declare it]}"""
+    d = {}
+    for dp, dn, fn in os.walk(os.path.join(FILE, 'cmdmap')):
+        dn.sort()
+        for f in sorted(fn):
+            if not f.endswith('.map'): continue
+            p = os.path.join(dp, f)
+            for l in _read(p).split('\n'):
+                m = re.match(r'@menu\s+(\S+)', l)
+                if m: d.setdefault(m.group(1), []).append(os.path.relpath(p, FILE)); break
     return d
 
 
 def maps():
-    d = {}
-    for dp, dn, fn in os.walk(os.path.join(FILE, 'cmdmap')):
-        for f in fn:
-            if f.endswith('.map'):
-                for l in open(os.path.join(dp, f), encoding='utf-8'):
-                    m = re.match(r'@menu\s+(\S+)', l)
-                    if m: d[m.group(1)] = os.path.relpath(os.path.join(dp, f), FILE); break
-    return d
+    return {n: v[0] for n, v in map_defs().items()}
 
 
 def menus_list_funcs():
     out = []
-    for l in open(os.path.join(FILE, 'cmdmap', 'bashbasicsbyvk_menus.list'), encoding='utf-8'):
+    if not os.path.exists(MENUS_LIST): return out
+    for l in _read(MENUS_LIST).split('\n'):
         if l.startswith('#') or '|' not in l: continue
         p = [x.strip() for x in l.split('|')]
         if len(p) > 1 and p[1] not in ('-', ''): out.append(p[1])
     return out
+
+
+def tm_prefixes():
+    """the prefixes of every `_tm_define PFX ...` (a tabbed screen): xui_PFX is a tabbed menu"""
+    s = set()
+    for p, rel, lines in shell_files()[:-1]:
+        for l in lines:
+            m = re.match(r'^_tm_define\s+(\w+)\s', l)
+            if m: s.add(m.group(1))
+    return s
 
 
 RULES = [('item picker', r'select_items_common|select_imaginary_items_common|_pk_header|_pick_header|_pick_rows|_pick_suggest'), ('tabbed menu', r'\b_tm_[a-z]+'), ('list menu', r'_xui_loop|_xui_screen'),
@@ -82,10 +182,11 @@ RULES = [('item picker', r'select_items_common|select_imaginary_items_common|_pk
 
 def body_of(name, path):
     s = open(os.path.join(FILE, path), encoding='utf-8', errors='ignore').read()
-    m = re.search(r'^' + re.escape(name) + r'\(\)\s*\{', s, re.M)
+    m = re.search(r'^(?:function\s+)?' + re.escape(name) + r'\s*(?:\(\s*\))?\s*\{?', s, re.M)
     if not m: return ''
-    n = re.search(r'^[A-Za-z_][A-Za-z0-9_.:-]*\(\)\s*\{', s[m.end():], re.M)
-    return s[m.end():m.end() + (n.start() if n else len(s))]
+    n = re.search(r'^(?:function\s+)?[A-Za-z_][A-Za-z0-9_.:-]*\s*(?:\(\s*\))\s*\{?', s[m.end():], re.M)
+    body = s[m.end():m.end() + (n.start() if n else len(s))]
+    return '\n'.join(l for l in body.split('\n') if not l.lstrip().startswith('#'))   # comments never decide a template
 
 
 def guess(key, fns, mps, by_key):
@@ -94,10 +195,11 @@ def guess(key, fns, mps, by_key):
     if kind == 'map':
         if name == 'main': return 'main list'
         if name == 'prompt': return 'step menu'
-        if name.startswith('xui_'): return 'tabbed menu' if name in ('xui_rb', 'xui_cs', 'xui_ghr') else 'list menu'
-        for l in open(os.path.join(FILE, 'cmdmap', 'bashbasicsbyvk_menus.list'), encoding='utf-8'):
-            p = [x.strip() for x in l.split('|')]
-            if len(p) > 1 and p[0] == name and 'fn:' + p[1] in by_key: return by_key['fn:' + p[1]]
+        if name.startswith('xui_'): return 'tabbed menu' if name[4:] in tm_prefixes() else 'list menu'
+        if os.path.exists(MENUS_LIST):
+            for l in _read(MENUS_LIST).split('\n'):
+                p = [x.strip() for x in l.split('|')]
+                if len(p) > 1 and p[0] == name and 'fn:' + p[1] in by_key: return by_key['fn:' + p[1]]
         return 'list menu'
     if name.startswith('_xui_'): return 'list menu'
     b = body_of(name, fns[name]) if name in fns else ''
@@ -106,19 +208,43 @@ def guess(key, fns, mps, by_key):
     return 'list menu'
 
 
+# ───────────────────────────── the templates ─────────────────────────────
 def tpl_file(i): return os.path.join(TPLDIR, 'bashbasicsbyvk_%s.sh.tpl' % i)
+
+
+def known_templates():
+    """{template name: ID} read back from templates/bashbasicsbyvk_<ID>.sh.tpl (first line: "# <ID> — <NAME>: ...")"""
+    out = {}
+    for f in sorted(glob.glob(os.path.join(TPLDIR, 'bashbasicsbyvk_*.sh.tpl'))):
+        i = os.path.basename(f)[len('bashbasicsbyvk_'):-len('.sh.tpl')]
+        try: first = _read(f).split('\n', 1)[0]
+        except OSError: continue
+        m = re.match(r'^#\s*' + re.escape(i) + r'\s+[—-]+\s+([^:.]+)', first)
+        if m: out.setdefault(m.group(1).strip().lower(), i)
+    return out
 
 
 def defs():
     """the global definer, read as data: ({section: desc}, {placeholder: (kind, spec, desc)})"""
     secs, phs = {}, {}
     if not os.path.exists(DEFS): return secs, phs
-    for l in open(DEFS, encoding='utf-8'):
-        m = re.match(r'_tpl_defsection\s+(\w+)\s+"([^"]*)"', l)
+    for l in _read(DEFS).split('\n'):
+        m = re.match(r'_tpl_defsection\s+(' + PH + r')\s+"([^"]*)"', l)
         if m: secs[m.group(1)] = m.group(2); continue
-        m = re.match(r'_tpl_def\s+(\w+)\s+(var|text|fn|slot|prompt)\s+("[^"]*"|\S+)\s+"([^"]*)"', l)
+        m = re.match(r'_tpl_def\s+(' + PH + r')\s+(var|text|fn|slot|prompt)\s+("[^"]*"|\S+)\s+"([^"]*)"', l)
         if m: phs[m.group(1)] = (m.group(2), m.group(3).strip('"'), m.group(4))
     return secs, phs
+
+
+def defs_problems():
+    """a definer line that starts like a definition but that no reader can use (bad name, unknown kind)"""
+    bad = []
+    if not os.path.exists(DEFS): return bad
+    for n, l in enumerate(_read(DEFS).split('\n'), 1):
+        if l.startswith('_tpl_defsection ') and not re.match(r'_tpl_defsection\s+' + PH + r'\s+"[^"]*"', l): bad.append('bashbasicsbyvk_tpl_defs.sh line %d: a section definition tidy_gen cannot read: %r' % (n, l[:50]))
+        elif l.startswith('_tpl_def ') and not re.match(r'_tpl_def\s+' + PH + r'\s+(var|text|fn|slot|prompt)\s+("[^"]*"|\S+)\s+"[^"]*"', l):
+            bad.append('bashbasicsbyvk_tpl_defs.sh line %d: a placeholder definition tidy_gen cannot read (name [a-z_][a-z0-9_]*, kind var|text|fn|slot|prompt, quoted description): %r' % (n, l[:50]))
+    return bad
 
 
 def parse_tpl(i):
@@ -126,27 +252,49 @@ def parse_tpl(i):
     f = tpl_file(i)
     if not os.path.exists(f): return None
     order, rowsd, used, conds = [], {}, [], []; sec = None
-    for l in open(f, encoding='utf-8').read().split('\n'):
+    for l in _read(f).replace('\r', '').split('\n'):
         if l.startswith('#'): continue
-        m = re.match(r'^\$([a-z_]+)\s*$', l)
-        if m: sec = m.group(1); order.append(sec); rowsd[sec] = []; continue
+        m = SEC_RE.match(l)
+        if m: sec = m.group(1); order.append(sec); rowsd.setdefault(sec, []); continue
         if sec is None: continue
         rowsd[sec].append(l)
         if l.startswith('?'):
-            c = re.match(r'^\?([a-z_]+)', l)
+            c = re.match(r'^\?(' + PH + ')', l)
             if c: conds.append(c.group(1))
-        used += re.findall(r'\{([a-z_]+)\}', l)
+        used += PH_RE.findall(l)
     return order, rowsd, used, conds
+
+
+def tpl_lint(i):
+    """the shape of one template file: nothing before the first $section, no $section twice, no malformed $line, no stray brace"""
+    bad = []; f = tpl_file(i)
+    if not os.path.exists(f): return bad
+    sec = None; seen = set()
+    for n, l in enumerate(_read(f).replace('\r', '').split('\n'), 1):
+        if l.startswith('#'): continue
+        if l.startswith('$'):
+            m = SEC_RE.match(l)
+            if not m: bad.append('template %s line %d: %r is not a valid $section line (name [a-z_][a-z0-9_]*)' % (i, n, l.strip()[:40])); continue
+            if m.group(1) in seen: bad.append('template %s: section $%s appears twice' % (i, m.group(1)))
+            seen.add(m.group(1)); sec = m.group(1); continue
+        if sec is None:
+            if l.strip(): bad.append('template %s line %d: text before the first $section is never used: %r' % (i, n, l.strip()[:40]))
+            continue
+        rest = PH_RE.sub('', l)
+        if '{' in rest or '}' in rest: bad.append('template %s line %d: a brace that is no placeholder: %r' % (i, n, l.strip()[:40]))
+    return bad
 
 
 def tpl_problems(rs):
     """the template files: one per ID, only defined sections and placeholders, nothing defined inside a template, every defined name used"""
     bad = []; secs, phs = defs(); ids = sorted({i for i, _, _, _ in rs}); seen = set()
+    bad += defs_problems()
     if not phs: bad.append('%s: no placeholder is defined' % os.path.relpath(DEFS, FILE))
     for i in ids:
         t = parse_tpl(i)
         if t is None: bad.append('template %s: no file templates/bashbasicsbyvk_%s.sh.tpl (run --write)' % (i, i)); continue
         order, rowsd, used, conds = t
+        bad += tpl_lint(i)
         for s_ in order:
             if s_ not in secs: bad.append('template %s: section $%s is not defined in bashbasicsbyvk_tpl_defs.sh' % (i, s_))
         if not order: bad.append('template %s: no $section in it' % i)
@@ -155,31 +303,59 @@ def tpl_problems(rs):
         seen |= set(used) | set(conds)
         for s_, rr in rowsd.items():
             for r in rr:
-                if re.match(r'^\s*(_tpl_def|declare|local)\b|^\s*\{[a-z_]+\}\s*=', r): bad.append('template %s: defines something (%r): templates only USE the definer' % (i, r.strip()[:40]))
-                if '{' in r and not re.search(r'\{[a-z_]+\}', r): bad.append('template %s: a "{" that is no placeholder: %r' % (i, r.strip()[:40]))
+                if re.match(r'^\s*(_tpl_def|declare|local)\b|^\s*\{' + PH + r'\}\s*=', r): bad.append('template %s: defines something (%r): templates only USE the definer' % (i, r.strip()[:40]))
         for r in rowsd.get('menu_header', []) + rowsd.get('menu_footer', []):          # a row that is only {fn/slot} is fine; fn / slot inside text is not printable inline
-            for n in re.findall(r'\{([a-z_]+)\}', r):
-                if n in phs and phs[n][0] in ('fn', 'slot') and not re.match(r'^(\?[a-z_]+ )?\{[a-z_]+\}$', r.strip()):
+            for n in PH_RE.findall(r):
+                if n in phs and phs[n][0] in ('fn', 'slot') and not re.match(r'^(\?' + PH + r' )?\{' + PH + r'\}$', r.strip()):
                     bad.append('template %s: {%s} is a %s placeholder: it needs a row of its own' % (i, n, phs[n][0]))
     for n in phs:
         if n not in seen: bad.append('placeholder {%s} is defined but no template uses it' % n)
-    for f in glob.glob(os.path.join(TPLDIR, 'bashbasicsbyvk_*.sh.tpl')):
+    for f in sorted(glob.glob(os.path.join(TPLDIR, 'bashbasicsbyvk_*.sh.tpl'))):
         i = os.path.basename(f)[len('bashbasicsbyvk_'):-len('.sh.tpl')]
-        if i not in ids: bad.append('templates/%s: no screen in the list uses this template (delete the file or list a screen)' % os.path.basename(f))
+        if i not in ids: bad.append('templates/%s: no screen in the list uses this template (--set a screen to it, or delete the file)' % os.path.basename(f))
     return bad
 
 
-# wired = a menu file really calls the template by ID (grep): the rest are declared (layout fixed, the screen still draws itself)
-def wired(i):
-    n = 0
-    for dp, dn, fn in os.walk(FILE):
-        if os.path.abspath(dp).startswith(TPLDIR): continue
-        for f in fn:
-            if f.endswith('.sh'):
-                try:
-                    if re.search(r'_tpl_(section|render|build|footer)\s+(-p\s+\S+\s+)?' + i + r'\b', open(os.path.join(dp, f), encoding='utf-8', errors='ignore').read()): n += 1
-                except OSError: pass
-    return n
+def loadmap_ids():
+    """{ID} of the layout templates the loader's mapper (loadmap.list) names, or None when there is no mapper"""
+    if not os.path.exists(LOADMAP_LIST): return None
+    return set(re.findall(r'^bashbasicsbyvk_([A-Z0-9]{6})\.sh\.tpl\|\|\|', _read(LOADMAP_LIST), re.M))
+
+
+def loadmap_problems(rs):
+    lm = loadmap_ids()
+    if lm is None: return []
+    ids = {i for i, _, _, _ in rs}; bad = []
+    for i in sorted(ids - lm): bad.append('template %s: templates/bashbasicsbyvk_%s.sh.tpl has no line in loadmap/bashbasicsbyvk_loadmap.list (run --write)' % (i, i))
+    for i in sorted(lm - ids): bad.append('loadmap/bashbasicsbyvk_loadmap.list names template %s but the tidy list has no screen on it (the ID was changed or removed?)' % i)
+    return bad
+
+
+def register_loadmap(ids):
+    """one loadmap.list line per new template file, after the last template line; -> the IDs it could not register"""
+    ids = [i for i in ids if i not in (loadmap_ids() or set())]
+    if not ids or not os.path.exists(LOADMAP_LIST): return ids if os.path.exists(LOADMAP_LIST) else []
+    lines = _read(LOADMAP_LIST).split('\n')
+    at = max([n for n, l in enumerate(lines) if re.match(r'^bashbasicsbyvk_[A-Z0-9]{6}\.sh\.tpl\|\|\|', l)] or [-1])
+    if at < 0: return ids
+    for i in ids:
+        at += 1; lines.insert(at, 'bashbasicsbyvk_%s.sh.tpl|||data: layout template %s (templates/, read by the processor; tidy prints the ID)' % (i, i))
+    _atomic_write(LOADMAP_LIST, '\n'.join(lines))
+    return []
+
+
+# wired = a menu file really calls the template by ID (grep, comments skipped): the rest are declared (layout fixed, the screen still draws itself)
+def wired_stats(i):
+    rx = re.compile(r'_tpl_(section|render|build|footer)\s+(-p\s+\S+\s+)?' + re.escape(i) + r'\b'); calls = files = 0
+    for p, rel, lines in shell_files()[:-1]:
+        ap = os.path.abspath(p)
+        if ap == TPLDIR or ap.startswith(TPLDIR + os.sep): continue
+        n = sum(1 for l in lines if not l.lstrip().startswith('#') and rx.search(l))
+        if n: calls += n; files += 1
+    return calls, files
+
+
+def wired(i): return wired_stats(i)[0]
 
 
 SKELETON = """# %(id)s — %(name)s.  A template only USES what bashbasicsbyvk_tpl_defs.sh defines (sections $name, placeholders {name}); define a new one THERE, once.
@@ -208,8 +384,12 @@ def new_id(used):
 
 def problems(rs, fns, mps):
     bad = []; ids = {}; names = {}; keys = {}
+    if not os.path.exists(LIST): bad.append('%s is missing (run --write: the IDs are read back from templates/*.tpl)' % os.path.relpath(LIST, FILE))
+    for n in bad_names(): bad.append('file name is not valid UTF-8, its functions are not registered: %s' % n)
+    ml = menus_list_funcs()
+    if not os.path.exists(MENUS_LIST): bad.append('%s is missing' % os.path.relpath(MENUS_LIST, FILE))
     for i, t, k, f in rs:
-        if not ID_RE.match(i): bad.append('bad ID %r (6 capital letters/digits, at least one of each): %s' % (i, k))
+        if not ID_RE.match(i): bad.append('bad ID %r (6 capital letters/digits without 0 O 1 I, at least one of each): %s' % (i, k))
         if not t: bad.append('%s has no template name' % k)
         if ids.setdefault(i, t) != t: bad.append('ID %s is two templates: %r and %r' % (i, ids[i], t))
         if names.setdefault(t, i) != i: bad.append('template %r has two IDs: %s and %s' % (t, names[t], i))
@@ -217,40 +397,88 @@ def problems(rs, fns, mps):
         if k in keys: bad.append('key %s listed twice' % k)
         keys[k] = i
         kind, name = k.split(':', 1)
+        if '|' in f: bad.append('%s: more than 4 columns (extra text after the file column: %r)' % (k, f[:40])); continue
         if kind == 'fn' and name not in fns: bad.append('%s: no such function' % k)
         if kind == 'map' and name not in mps: bad.append('%s: no such command map' % k)
         if kind == 'fn' and name in fns and f != fns[name]: bad.append('%s: file column says %r, the function is in %r (run --write)' % (k, f, fns[name]))
         if kind == 'map' and name in mps and f != mps[name]: bad.append('%s: file column says %r, the map is %r (run --write)' % (k, f, mps[name]))
+    fd = fn_defs()
+    for k in keys:
+        if k.startswith('fn:') and len(fd.get(k[3:], [])) > 1: bad.append('%s: defined in %d files (the shell uses the last one it loads): %s' % (k, len(fd[k[3:]]), ', '.join(fd[k[3:]])))
+    for m, v in sorted(map_defs().items()):
+        if len(v) > 1: bad.append('map:%s: declared by %d .map files: %s' % (m, len(v), ', '.join(v)))
     for m in mps:
         if 'map:' + m not in keys: bad.append('map:%s has no template ID (run --write)' % m)
-    for fn in menus_list_funcs():
-        if 'fn:' + fn not in keys: bad.append('fn:%s (menus.list) has no template ID (run --write)' % fn)
+    for fn in ml:
+        if fn not in fns: bad.append('fn:%s (menus.list): no such function (fix menus.list)' % fn)
+        elif 'fn:' + fn not in keys: bad.append('fn:%s (menus.list) has no template ID (run --write)' % fn)
     bad += tpl_problems(rs)
-    return bad
+    bad += loadmap_problems(rs)
+    return list(dict.fromkeys(bad))
+
+
+def _atomic_write(path, text):
+    data = text.encode('utf-8')                                                    # an encoding error happens HERE, before the file is touched
+    tmp = '%s.tmp%d' % (path, os.getpid())
+    try:
+        with open(tmp, 'wb') as f: f.write(data); f.flush(); os.fsync(f.fileno())
+        try: os.chmod(tmp, os.stat(path).st_mode & 0o7777)
+        except OSError: pass
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp): os.remove(tmp)
 
 
 def save(rs):
+    """write the list atomically; keeps the header and the comment lines above each row; -> True when the file changed"""
     w = max([len(k) for _, _, k, _ in rs] + [4]); tw = max([len(t) for _, t, _, _ in rs] + [4])
-    with open(LIST, 'w', encoding='utf-8') as f:
-        f.write(HEAD)
-        for i, t, k, p in rs: f.write('%s | %s | %s | %s\n' % (i, t.ljust(tw), k.ljust(w), p))
+    head = ('\n'.join(_HEADER) + '\n') if _HEADER else HEAD
+    out = [head]
+    for i, t, k, p in rs:
+        for c in _NOTES.get(k, []): out.append(c + '\n')
+        out.append('%s | %s | %s | %s\n' % (i, t.ljust(tw), k.ljust(w), p))
+    for c in _TRAILER: out.append(c + '\n')
+    text = ''.join(out)
+    try:
+        with open(LIST, encoding='utf-8') as f:
+            if f.read() == text: return False
+    except OSError: pass
+    _atomic_write(LIST, text)
+    return True
+
+
+def _template_arg(tid, arg):
+    """TEMPLATE given by name (any case) or by ID -> (name, id) or None"""
+    for n, i in tid.items():
+        if arg == i or arg.lower() == n.lower(): return n, i
+    return None
+
+
+def _make_skeleton(i, name):
+    os.makedirs(TPLDIR, exist_ok=True)
+    with open(tpl_file(i), 'x', encoding='utf-8') as f: f.write(SKELETON % {'id': i, 'name': name.upper()})
 
 
 def main(a):
+    if a and a[0] in ('-h', '--help'): print(__doc__); return 0
     fns = functions(); mps = maps(); rs = rows()
     if not a or a[0] == '--check':
         bad = problems(rs, fns, mps)
         for b in bad: print('  ' + b)
         print('tidy: %d screens, %d templates, %s' % (len(rs), len({t for _, t, _, _ in rs}), 'OK' if not bad else '%d problems' % len(bad))); return 1 if bad else 0
-    tid = {t: i for i, t, _, _ in rs}
+    tid = dict(known_templates())                                                  # the files remember every ID, even when the list lost its rows
+    for i, t, _, _ in rs: tid[t] = i
     if a[0] == '--templates':
         for t, i in sorted(tid.items(), key=lambda x: x[1]):
-            w = wired(i); print('%s  %-14s %2d screens  %s  %s' % (i, t, sum(1 for r in rs if r[1] == t), 'wired (%d callers)' % w if w else 'declared       ', 'templates/bashbasicsbyvk_%s.sh.tpl' % i if os.path.exists(tpl_file(i)) else 'NO FILE'))
+            c, fl = wired_stats(i)
+            print('%s  %-14s %2d screens  %s  %s' % (i, t, sum(1 for r in rs if r[1] == t), 'wired (%d calls in %d files)' % (c, fl) if c else 'declared       ', 'templates/bashbasicsbyvk_%s.sh.tpl' % i if os.path.exists(tpl_file(i)) else 'NO FILE'))
         return 0
     if a[0] == '--show' and len(a) == 2:
-        i = next((x for t, x in tid.items() if a[1] in (t, x)), None); p = parse_tpl(i) if i else None
-        if not p: print('no template', a[1]); return 2
-        _, phs = defs(); print(open(tpl_file(i), encoding='utf-8').read().rstrip('\n')); print()
+        hit = _template_arg(tid, a[1]); i = hit[1] if hit else None
+        if not i: print('no template', a[1]); return 2
+        p = parse_tpl(i)
+        if not p: print('template %s (%s) is known but templates/bashbasicsbyvk_%s.sh.tpl is missing (run --write)' % (i, hit[0], i)); return 2
+        _, phs = defs(); print(_read(tpl_file(i)).rstrip('\n')); print()
         for n in dict.fromkeys(p[2] + p[3]): print('  {%s}  %s  %s' % (n, phs.get(n, ('?',))[0], phs.get(n, ('', '', 'NOT DEFINED'))[2]))
         return 0
     if a[0] == '--placeholders':
@@ -266,36 +494,69 @@ def main(a):
         for i, t, k, p in sorted(rs, key=lambda r: (r[1], r[2])): print('%s  %-14s %-34s %s' % (i, t, k, p))
         return 0
     if a[0] == '--newtemplate' and len(a) == 2:
-        if a[1] in tid: print('exists:', tid[a[1]]); return 0
-        print('%s  %s  (it is listed once a screen uses it: --set KEY %s)' % (new_id(set(tid.values())), a[1], a[1])); return 0
-    if a[0] == '--set' and len(a) == 3:
-        t = next((n for n, i in tid.items() if a[2] in (n, i)), None)
-        if t is None: print('unknown template %r (--templates lists them; a new one: --newtemplate NAME, then put its ID in the list by hand)' % a[2]); return 2
+        name = ' '.join(a[1].split()).lower()
+        if _template_arg(tid, name): print('exists:', _template_arg(tid, name)[1]); return 0
+        i = new_id(set(tid.values())); _make_skeleton(i, name); left = register_loadmap([i])
+        print('%s  %s  (reserved: templates/bashbasicsbyvk_%s.sh.tpl%s; use it with: --set KEY "%s")' % (i, name, i, '' if not left else ', add its line to loadmap.list yourself', name)); return 0
+    if a[0] == '--set' and len(a) in (3, 4) and (len(a) == 3 or a[3] == '--force'):
+        t = _template_arg(tid, a[2])
+        if t is None: print('unknown template %r (--templates lists them; a new one: --newtemplate NAME)' % a[2]); return 2
         hit = [r for r in rs if r[2] == a[1]]
         if not hit: print('not listed:', a[1]); return 2
-        hit[0][0] = tid[t]; hit[0][1] = t; save(rs); print('%s is now template %s (%s)' % (a[1], t, tid[t])); return 0
+        old = {r[1] for r in hit}
+        for o in sorted(old - {t[0]}):
+            if len(a) == 3 and not any(r[1] == o and r[2] != a[1] for r in rs):
+                print('refused: %s is the last screen on template %s (%s); the template would have none (its file stays, the check goes red).  Use --force to do it anyway.' % (a[1], o, tid[o])); return 2
+        for r in hit: r[0] = t[1]; r[1] = t[0]
+        save(rs); print('%s is now template %s (%s)' % (a[1], t[0], t[1]))
+        for o in sorted(old - {t[0]}):
+            if not any(r[1] == o for r in rs): print('warning: template %s (%s) now has no screen; its file stays (--set a screen back to it, or delete the file and its loadmap.list line)' % (o, tid[o]))
+        return 0
+    if a[0] == '--prune':
+        keep = [r for r in rs if not (KEY_RE.match(r[2]) and ((r[2].startswith('fn:') and r[2][3:] not in fns) or (r[2].startswith('map:') and r[2][4:] not in mps)))]
+        for r in rs:
+            if r not in keep: print('removed', r[2])
+        rs[:] = keep; print('tidy: %d screens kept, %s' % (len(rs), 'list rewritten' if save(rs) else 'nothing to prune')); return 0
     if a[0] in ('--write', '--add'):
-        used = set(tid.values()); have = {k for _, _, k, _ in rs}
+        if a[0] == '--add' and len(a) == 1: print('usage: bashbasicsbyvk_tidy_gen --add KEY...   (KEY = fn:NAME or map:NAME)', file=sys.stderr); return 2
+        had_list = bool(rs); used = set(tid.values()); have = {k for _, _, k, _ in rs}
         by_key = {k: t for _, t, k, _ in rs}
         want = a[1:] if a[0] == '--add' else ['map:' + m for m in sorted(mps)] + ['fn:' + f for f in menus_list_funcs()]
+        added = 0; skipped = []
         for k in want:
             if k in have: continue
             if not KEY_RE.match(k): print('bad key', k); return 2
             kind, name = k.split(':', 1)
-            if (kind == 'fn' and name not in fns) or (kind == 'map' and name not in mps): print('unknown', k); return 2
+            if (kind == 'fn' and name not in fns) or (kind == 'map' and name not in mps):
+                if a[0] == '--add': print('unknown', k); return 2                  # a key you typed: stop, nothing is saved
+                skipped.append(k); continue                                         # a menus.list entry: the rest is still registered, check names the bad one
             t = guess(k, fns, mps, by_key)
             if t not in tid: tid[t] = new_id(used); used.add(tid[t])
-            have.add(k); by_key[k] = t; rs.append([tid[t], t, k, ''])
+            have.add(k); by_key[k] = t; rs.append([tid[t], t, k, '']); added += 1
+        refreshed = 0
         for r in rs:
-            kind, name = r[2].split(':', 1)
-            r[3] = fns.get(name, r[3]) if kind == 'fn' else mps.get(name, r[3])
+            kind, name = r[2].split(':', 1) if ':' in r[2] else ('', r[2])
+            if '|' in r[3]: continue                                                  # extra columns: left as they are (the check names the row), never overwritten
+            new = fns.get(name, r[3]) if kind == 'fn' else mps.get(name, r[3]) if kind == 'map' else r[3]
+            if new != r[3] and r[3]: refreshed += 1
+            r[3] = new
+        stale = [r[2] for r in rs if (r[2].startswith('fn:') and r[2][3:] not in fns) or (r[2].startswith('map:') and r[2][4:] not in mps)]
         rs.sort(key=lambda r: (r[1], r[2]))
-        save(rs); made = []
+        try: changed = save(rs)
+        except UnicodeEncodeError as e: raise Fail('a path in the list is not valid UTF-8 (%s): the list was NOT touched' % e.reason)
+        made = []
         for t, i in tid.items():                                                       # every template has its file: a skeleton when it has none
-            if not os.path.exists(tpl_file(i)):
-                os.makedirs(TPLDIR, exist_ok=True); open(tpl_file(i), 'w', encoding='utf-8').write(SKELETON % {'id': i, 'name': t.upper()}); made.append(i)
-        print('tidy: %d screens written%s' % (len(rs), ('; template files created: ' + ' '.join(made)) if made else '')); return 0
-    print(__doc__); return 2
+            if not os.path.exists(tpl_file(i)): _make_skeleton(i, t); made.append(i)
+        left = register_loadmap([r[0] for r in rs]) if made or loadmap_ids() is not None else []
+        print('tidy: %d screens, %d added, %d refreshed, %s%s' % (len(rs), added, refreshed, 'list rewritten' if changed else 'list unchanged', ('; template files created: ' + ' '.join(made)) if made else ''))
+        if not had_list and added: print('warning: the list was missing: the templates of the %d screens were GUESSED from the code (IDs come from templates/*.tpl); review with --list and fix with --set' % added)
+        if stale: print('warning: %d stale row(s) (function / map gone): %s  — run --prune' % (len(stale), ' '.join(stale[:6]) + (' …' if len(stale) > 6 else '')))
+        if left: print('warning: not in loadmap.list: %s (add one line per template)' % ' '.join(left))
+        for k in skipped: print('skipped (no such function): %s — fix cmdmap/bashbasicsbyvk_menus.list' % k)
+        return 1 if skipped else 0
+    print(__doc__, file=sys.stderr); return 2
 
 
-if __name__ == '__main__': sys.exit(main(sys.argv[1:]))
+if __name__ == '__main__':
+    try: sys.exit(main(sys.argv[1:]))
+    except Fail as e: print('tidy_gen: %s' % e, file=sys.stderr); sys.exit(1)

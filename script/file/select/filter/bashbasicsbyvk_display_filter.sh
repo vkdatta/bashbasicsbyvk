@@ -253,7 +253,7 @@ handle_display_cmd() {
       _rule_save_as display "$name" "$expr" ;;
     .d.*)        # a clause like .d.ext csv  → treat the whole thing as an expression
                  _disp_set "$raw" ;;
-    *)           echo "🔴  Display commands: .d  .d.clr  .d.save  .d.run  .d.refresh" ;;
+    *)           echo "🔴  Display commands:   .d EXPR            show only what matches"; _cm_family_help .d "                      " ;;      # the list comes from cmd_def
   esac
 }
 

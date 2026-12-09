@@ -551,10 +551,8 @@ _gd_info() {
   echo "   Own state      $_GD_HOME   — settings, buffers (c- m- d-), selection, favourites, locks, rules, bookmarks"
   echo "   Quota          $(_gd_py about 2>/dev/null | tr '\n' ' ' | sed 's/  */ /g')"
   echo
-  echo "   gd.rf  list this folder again    gd.scan  list the whole Drive below here    gd.clean  free disk"
-  echo "   gd.push  push pending changes    gd.sw  switch profile                        gdx  leave Google Drive"
-  echo "   gd.export NAME [docx|xlsx|pptx|pdf] [DIR]  Google converts a Doc/Sheet/Slides to Office/PDF (Drive copy untouched)"
-  echo "   gd.recover  read-only scan of this folder (and below) for damaged .docx/.xlsx/.pptx and where the good copy is"
+  _cm_family_help gd                         # the gd.* list comes from cmd_def (maincommands.sh), never typed here: cc and this help cannot drift
+  echo "   gdx                leave Google Drive        (gd.export NAME... [docx|xlsx|pptx|pdf ...] [DIR]; DIR = where you opened the Drive from)"
   echo "   Docs/Sheets/Slides/Forms show as .gdoc .gsheet .gslides .gform — they are Google files, never converted by Drive operations."
   echo "   Everything else (c d r m- c- z uz- t f up- ux- ...) works as in any folder; changes go to Drive right after."
 }

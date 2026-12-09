@@ -179,7 +179,8 @@ _sel_help() {
  .s 1-5   .s 1,2,3-7,11   .s a-5      by displayed number (a-5 = all except 5)
  .s ADDS to the selection and keeps it across folders (go anywhere, select more)
  .us <same expressions>     UNSELECT   e.g. .us 3   .us.a   .us.ext png   (.us.clr = empty all)
- .s.set EXPR                replace the whole selection  (.s.clr empties it)
+ .s.set EXPR                replace the whole selection  (.s.clr empties it)   .s.add / .s.sub EXPR = .s / .us
+ .s.show                    show the selection        .s.shown  select everything displayed here
  .s 5-8 -r count<20        select items 5-8 recursively, skipping folders with 20+ files
                             (count<=20 = skip only folders with MORE than 20; works with .us too)
  .s.rec [N]                 same on the current selection (skips folders with more than N)
