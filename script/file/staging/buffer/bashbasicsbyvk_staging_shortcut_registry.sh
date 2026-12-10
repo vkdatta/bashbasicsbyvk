@@ -262,7 +262,7 @@ handle_scr_sync() {
         done
         _RES_ROOT="/.."                                   # no folder prefix matches: every row shows its full path
         _RES_HDR="📂 ${#entries[@]} registered shortcut(s)"
-        while _results_view; do :; done                   # a row number has nothing to open here: the list simply stays
+        _results_view -k                                  # a row number has nothing to open here: the list simply stays (-k)
       fi
       ;;
     2) _scr_validate ;;

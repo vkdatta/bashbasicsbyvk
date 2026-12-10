@@ -8,12 +8,12 @@ AGENTS.md
 ├─ W1-W5      workflow: do all → DELIVER → test once → fix on base → DELIVER
 ├─ M          decision matrix: which test (static first)
 ├─ P1-P3      principle: search · reuse · share · dedupe
-├─ R1-R23     rules   (a/b suffix = same rule, continued)
+├─ R1-R24     rules   (a/b suffix = same rule, continued)
 │   files     R1 R2 R4 · source R3 · corpus R5 R5a · dead files R10
 │   prompts   R6 R6a R15 R16 R16a R17 R17a R17b R18
 │   load/time R7 R7a R13 R13a · deps R12 · GitHub R11
 │   commands  R14 R14a R22 R22a · F1 F1a footer · A1 A2 advert
-│   misc      R8 settings text · R9 generated lists · R19 picker guide · R20 icons · R21 notices · R23 how rules are written
+│   misc      R8 settings text · R9 generated lists · R19 picker guide · R20 icons · R21 notices · R23 how rules are written · R24 results survive
 ├─ T1-T3      tests: run · write static · write pty
 ├─ I1-I3      install · add/rename/delete a file · checks
 └─ F1 F1a · A1 A2   footer and cc · advert (declare once)
@@ -35,7 +35,7 @@ AGENTS.md
 - Check: none. This is the owner's order of work.
 
 **W2 · A delivery is the finished work, complete and usable as it stands.**
-- Chat or no shell on the owner's machine: send every changed file (or one archive) with the file tool; else paste each changed file in full (a diff only if huge). A summary alone is not a delivery.
+- Chat or no shell on the owner's machine: send ONE archive of the WHOLE repo with the file tool: same name and layout as the one the owner sent, every fix applied, corpus included. Never only the changed files. No archive was sent: paste each changed file in full (a diff only if huge). A summary alone is not a delivery.
 - Terminal agent: the files are already in the working tree; no commit or push unless asked; PRINT the summary.
 - First line: `<task name> (tests: x/y/n)`, then 3-6 lines: what changed, which files, which test runs next and why.
 - `<task name>` = the owner's task or PR name (else a 3-6 word name you pick); the SAME on every later delivery.
@@ -44,7 +44,7 @@ AGENTS.md
 **W3 · Run the test M picks ONCE; red means fix on the BASE.**
 - There is ONE working copy, the base. Read the failing finding first, fix the code THERE, rerun the same command once.
 - Never patch the copy you delivered, stack a patch on a patch, or hand over a diff against an earlier delivery.
-- DELIVER AGAIN: the whole current base (every changed file), the same task name, the new `x/y/n`, one line on the fix.
+- DELIVER AGAIN: the whole current base (the full archive, →W2), the same task name, the new `x/y/n`, one line on the fix.
 - Stop and deliver as it stands (honest status line + names of the red findings) when: your budget or context runs low · one finding survives 3 fix rounds · the cause is outside your change.
 - A delivered copy with a true label beats a perfect copy that never arrives.
 
@@ -330,6 +330,13 @@ Question: can I find the cause or confirm the fix by READING the scripts and sta
 - Every rule names its check, or says `Check: none`.
 - Numbers are stable (code and notes cite them): never renumber; add at the end; extend an existing rule before adding one (grep this file first).
 - Check: I2 check 9 (rule lengths).
+
+**R24 · A screen that shows results survives everything done from it.** (Owner's rule, 2026-12-10: Find hits vanished after Edit and back; `.s.show` emptied on a row number. BB-101220261340-1/-2.)
+- Do: a list of hits, a preview or a selection stays on screen, with its header, count, filter and highlighted row, after a row's file menu, editor, run, info or any other action returns. Only `u` / `q` on THAT screen, a folder hit, or an unwind (home, go to parent) release it.
+- Do: show a list through `_results_view` (→P3): `-p HANDLER` opens a row and the list comes back; `-k` for a read-only list. A deleted or renamed hit drops out and the count follows.
+- Never: call a screen again in a loop to "keep" it (it clears its data on return); wipe a list after a handler; draw a lookalike that skips this.
+- Why: people expect a result list to wait until they close it.
+- Check: `tests/pty/fast/menus/results/pty_test.py` sections 9-11. A new results screen adds its case there.
 
 ## T — Tests: seconds, not half an hour
 

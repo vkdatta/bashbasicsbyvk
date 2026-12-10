@@ -104,4 +104,40 @@ a.send('ZZ\r', until=lambda: 'Apply to ALL' in a.text()); a.settle()
 a.send('cc\r', until=lambda: 'Go back' in a.text()); a.settle(); a.settle()
 check('Apply the change to ALL' in a.text(), 'cc on a preview lists a')
 a.close()
+# 9. a FILE hit opens its menu; u / an action and back = the SAME results (find survives), until u / q on the results screen
+a = start(['one2026.txt', 'two2026.txt', 'three.txt'])
+a.send('2026\r', until=lambda: 'result(s)' in a.text()); a.settle()
+a.send('2\r', until=lambda: 'What would you like to do with the file' in a.text()); a.settle()
+a.send('u\r'); a.settle(); a.settle()
+tb = a.text().split('Select: u')[-1]
+check('🔍 find: 2026  (2 result(s))' in tb and '  1) 📄 one2026.txt' in tb and '  2) 📄 two2026.txt' in tb, 'a file hit then u: the same results are back (header, count, rows)')
+check('Text to find' not in tb and 'cd path:' in tb, 'the screen did not fall back to the folder view or the question')
+a.send('1\r', until=lambda: 'What would you like to do with the file' in a.text().split('Select: 1')[-1]); a.settle()
+a.send('13\r'); a.settle(); a.settle()                      # Info, then back out of the file menu again
+a.send('u\r'); a.settle(); a.settle()
+tb2 = a.text().split('Select: u')[-1]
+check('🔍 find: 2026  (2 result(s))' in tb2 and '  2) 📄 two2026.txt' in tb2, 'an action (Info) and back: the results are still there, and can be opened again')
+a.send('u\r', until=lambda: 'Text to find' in a.text().split('Select: u')[-1]); a.settle()
+check('Text to find' in a.text().split('Select: u')[-1], 'u on the results screen releases it (back to the question)')
+a.close()
+# 10. a "=" filter typed on the results screen is still on after a file hit's menu and back
+a = start(['one2026.txt', 'two2026.txt', 'three.txt', 'four2026.log'])
+a.send('2026\r', until=lambda: 'result(s)' in a.text()); a.settle()
+a.send('=txt\r'); a.settle(); a.settle()
+a.send('1\r', until=lambda: 'What would you like to do with the file' in a.text().split('Select: 1')[-1]); a.settle()
+a.send('u\r'); a.settle(); a.settle()
+tf2 = a.text().split('Select: u')[-1]
+check('  1) 📄 one2026.txt' in tf2 and '  2) 📄 two2026.txt' in tf2 and 'four2026.log' not in tf2, 'a filter typed on the results screen survives the file menu')
+a.close()
+
+# 11. a read-only list (.s.show, _results_view -k): a row number does NOT empty it
+a = PtyApp(ROOT, 200, 60, pop(['one2026.txt', 'two2026.txt', 'three.txt']))
+a.send('.s.ext txt\r'); a.settle(); a.settle()
+a.send('.s.show\r', until=lambda: 'Selection' in a.text().split('Select: .s.show')[-1]); a.settle()
+a.send('1\r'); a.settle(); a.settle()
+t11 = a.text().split('Select: 1')[-1]
+check('(no items)' not in t11 and 'Selection' in t11 and 'one2026.txt' in t11, 'a row number on a read-only list keeps the list (it used to become "(no items)")')
+a.send('u\r'); a.settle(); a.settle()
+check('Selection ·' not in a.text().split('Select: u')[-1], 'u releases the read-only list')
+a.close()
 sys.exit(fail)

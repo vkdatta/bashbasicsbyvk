@@ -400,7 +400,7 @@ _sel_cmd_show() {                # .s.show — the selection, on the ONE results
   if [ ${#sel[@]} -eq 0 ]; then echo "📜  Selection is empty (use .s)"; return; fi
   _RES_LIST=("${sel[@]}"); _RES_NOTE=(); _RES_ROOT="/.."       # no folder prefix matches: every row shows its full path
   _RES_HDR="🎯 Selection · ${#sel[@]} item(s)$( [ "${_SEL_VANISHED:-0}" -gt 0 ] && echo "  🔴 ${_SEL_VANISHED} no longer exist (hidden)" )"
-  while _results_view; do :; done                              # a row number has nothing to open here: the list simply stays
+  _results_view -k                                             # a row number has nothing to open here: the list simply stays (-k)
 }
 
 _sel_cmd_shown() {
