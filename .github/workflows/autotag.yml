@@ -108,24 +108,36 @@ jobs:
 
           if [[ -n "$BUMP" ]]; then
             echo "Explicit version bump: $BUMP"
-            echo "bump=$BUMP" >> "$GITHUB_OUTPUT"
-            echo "rules=*:${BUMP}:Release" >> "$GITHUB_OUTPUT"
           else
-            echo "No explicit version marker found."
-            echo "bump=" >> "$GITHUB_OUTPUT"
-            echo "rules=" >> "$GITHUB_OUTPUT"
+            echo "No explicit version marker found; defaulting to patch."
           fi
+          echo "bump=${BUMP}" >> "$GITHUB_OUTPUT"
 
       - name: Calculate next semantic version
         id: version
-        uses: mathieudutour/github-tag-action@v6.2
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          default_bump: patch
-          initial_version: 0.0.1
-          release_branches: main
-          dry_run: true
-          custom_release_rules: ${{ steps.bump.outputs.rules }}
+        shell: bash
+        env:
+          BUMP: ${{ steps.bump.outputs.bump }}
+        run: |
+          PREV_TAG="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | sort -V | tail -n1)"
+          PREV_TAG="${PREV_TAG:-v0.0.0}"
+
+          IFS='.' read -r MAJOR MINOR PATCH <<< "${PREV_TAG#v}"
+
+          case "${BUMP:-patch}" in
+            major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
+            minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
+            *)     PATCH=$((PATCH + 1)) ;;
+          esac
+
+          NEW_VERSION="${MAJOR}.${MINOR}.${PATCH}"
+
+          echo "Previous tag: $PREV_TAG"
+          echo "New tag: v${NEW_VERSION}"
+
+          echo "previous_tag=${PREV_TAG}" >> "$GITHUB_OUTPUT"
+          echo "new_version=${NEW_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "new_tag=v${NEW_VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Display calculated version
         if: ${{ steps.version.outputs.new_tag != '' }}
