@@ -1,0 +1,130 @@
+# bashbasicsbyvk_switch.map — wiring for the 'switch' menu
+@menu   switch
+@func   switch_menu
+@kind   menu
+@back   u
+@parent main
+
+sw         .mapto()  sw         from bashbasicsbyvk_switchmenucommands.sh
+fx         .mapto()  fx         from bashbasicsbyvk_switchmenucommands.sh
+xl         .mapto()  xl         from bashbasicsbyvk_switchmenucommands.sh
+clr        .mapto()  clr        from bashbasicsbyvk_switchmenucommands.sh
+q          .mapto()  q          from bashbasicsbyvk_switchmenucommands.sh
+-h         .mapto()  -h         from bashbasicsbyvk_switchmenucommands.sh
+u          .mapto()  u          from bashbasicsbyvk_switchmenucommands.sh
+fs          .mapto()  fs          from bashbasicsbyvk_switchmenucommands.sh
+a          .mapto()  a          from bashbasicsbyvk_switchmenucommands.sh
+x          .mapto()  x          from bashbasicsbyvk_switchmenucommands.sh
+e          .mapto()  e          from bashbasicsbyvk_switchmenucommands.sh
+e-         .mapto()  e-         from bashbasicsbyvk_switchmenucommands.sh
+c          .mapto()  c          from bashbasicsbyvk_switchmenucommands.sh
+d          .mapto()  d          from bashbasicsbyvk_switchmenucommands.sh
+l-         .mapto()  l-         from bashbasicsbyvk_switchmenucommands.sh
+ul-        .mapto()  ul-        from bashbasicsbyvk_switchmenucommands.sh
+t          .mapto()  t          from bashbasicsbyvk_switchmenucommands.sh
+z          .mapto()  z          from bashbasicsbyvk_switchmenucommands.sh
+r          .mapto()  r          from bashbasicsbyvk_switchmenucommands.sh
+f          .mapto()  f          from bashbasicsbyvk_switchmenucommands.sh
+s          .mapto()  s          from bashbasicsbyvk_switchmenucommands.sh
+cd         .mapto()  cd         from bashbasicsbyvk_switchmenucommands.sh
+disk       .mapto()  disk       from bashbasicsbyvk_switchmenucommands.sh
+ram        .mapto()  ram        from bashbasicsbyvk_switchmenucommands.sh
+rf         .mapto()  rf         from bashbasicsbyvk_switchmenucommands.sh
+d-         .mapto()  d-         from bashbasicsbyvk_switchmenucommands.sh
+v-         .mapto()  v-         from bashbasicsbyvk_switchmenucommands.sh
+c-         .mapto()  c-         from bashbasicsbyvk_switchmenucommands.sh
+m-         .mapto()  m-         from bashbasicsbyvk_switchmenucommands.sh
+s-         .mapto()  s-         from bashbasicsbyvk_switchmenucommands.sh
+k-         .mapto()  k-         from bashbasicsbyvk_switchmenucommands.sh
+b          .mapto()  b          from bashbasicsbyvk_switchmenucommands.sh
+b-         .mapto()  b-         from bashbasicsbyvk_switchmenucommands.sh
+p-         .mapto()  p-         from bashbasicsbyvk_switchmenucommands.sh
+h          .mapto()  h          from bashbasicsbyvk_maincommands.sh
+i          .mapto()  i          from bashbasicsbyvk_maincommands.sh
+-u         .mapto()  -u         from bashbasicsbyvk_maincommands.sh   # loop mentions it — kept as before
+-auth      .mapto()  -auth      from bashbasicsbyvk_maincommands.sh
+api        .mapto()  block()
+bk         .mapto()  block()
+sv         .mapto()  block()
+sn         .mapto()  block()
+rbam       .mapto()  block()
+nf         .mapto()  block()
+cs         .mapto()  block()
+gd         .mapto()  block()
+gdx        .mapto()  block()
+ns         .mapto()  block()
+fa         .mapto()  fa         from bashbasicsbyvk_maincommands.sh   # loop mentions it — kept as before
+z-         .mapto()  z-         from bashbasicsbyvk_maincommands.sh   # loop mentions it — kept as before
+uz-        .mapto()  block()
+do-        .mapto()  do-        from bashbasicsbyvk_maincommands.sh   # loop mentions it — kept as before
+c2c-       .mapto()  block()
+up-        .mapto()  up-        from bashbasicsbyvk_maincommands.sh   # loop mentions it — kept as before
+ux-        .mapto()  block()
+save-      .mapto()  save-      from bashbasicsbyvk_maincommands.sh   # loop mentions it — kept as before
+snap-      .mapto()  block()
+scr-sync   .mapto()  block()
+=          .mapto()  =          from bashbasicsbyvk_maincommands.sh
+.s         .mapto()  .s         from bashbasicsbyvk_maincommands.sh   # loop mentions it — kept as before
+.us        .mapto()  block()
+.r         .mapto()  block()
+.d         .mapto()  block()
+.dm        .mapto()  block()
+.ai        .mapto()  block()
+health     .mapto()  health     from bashbasicsbyvk_maincommands.sh
+clear      .mapto()  clear      from bashbasicsbyvk_maincommands.sh
+sast       .mapto()  block()
+kl         .mapto()  kl         from bashbasicsbyvk_maincommands.sh
+p          .mapto()  p          from bashbasicsbyvk_maincommands.sh
+tidy       .mapto()  tidy       from bashbasicsbyvk_maincommands.sh
+loadtime   .mapto()  loadtime   from bashbasicsbyvk_maincommands.sh
+wf         .mapto()  block()
+start_record .mapto()  start_record  from bashbasicsbyvk_maincommands.sh
+stop_record .mapto()  stop_record  from bashbasicsbyvk_maincommands.sh
+cc         .mapto()  cc         from bashbasicsbyvk_maincommands.sh
+pn         .mapto()  block()
+lang       .mapto()  lang       from bashbasicsbyvk_maincommands.sh
+goto       .mapto()  block()
+eb-        .mapto()  block()
+chmod-     .mapto()  block()
+xtr-       .mapto()  block()
+i-         .mapto()  block()
+sys        .mapto()  sys        from bashbasicsbyvk_maincommands.sh
+gd.info    .mapto()  block()
+gd.i       .mapto()  block()
+gd.rf      .mapto()  block()
+gd.refresh .mapto()  block()
+gd.scan    .mapto()  block()
+gd.clean   .mapto()  block()
+gd.push    .mapto()  block()
+gd.export  .mapto()  block()
+gd.ex      .mapto()  block()
+gd.recover .mapto()  block()
+gd.sw      .mapto()  block()
+gd.switch  .mapto()  block()
+gd.q       .mapto()  block()
+gd.quota   .mapto()  block()
+gd.x       .mapto()  block()
+gd.exit    .mapto()  block()
+.s.show    .mapto()  block()
+.s.shown   .mapto()  block()
+.s.clr     .mapto()  block()
+.s.set     .mapto()  block()
+.s.add     .mapto()  block()
+.s.sub     .mapto()  block()
+.s.rec     .mapto()  block()
+.s.help    .mapto()  block()
+.us.clr    .mapto()  block()
+.us.help   .mapto()  block()
+.d.clr     .mapto()  block()
+.d.save    .mapto()  block()
+.d.run     .mapto()  block()
+.d.refresh .mapto()  block()
+.d.help    .mapto()  block()
+.dm.warm   .mapto()  block()
+.dm.sync   .mapto()  block()
+.dm.roots  .mapto()  block()
+.dm.restart .mapto()  block()
+.dm.alien  .mapto()  block()
+.dm.alien.restart .mapto()  block()
+hold       .mapto()  block()
+free       .mapto()  block()

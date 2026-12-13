@@ -1,0 +1,13 @@
+1. ISSUE IN BRIEF
+When a workflow finished, the line "Workflow '3bvk' finished: all 24 steps." was printed under the drawn menu. It shifted the rows by one, so tapping 2 selected 1. The same break existed wherever a handler printed a message and its loop then skipped the redraw.
+
+1. HOW DID YOU DEBUG
+Followed the line to _wf_done (echo), called from the _wf_list hook at the top of _read_choice_raw, which runs after the frame and the Select row are drawn; the loop then reads on the old block. Read every loop that re-prompts (script/o, _cm_read_choice, auth, xui, switch, functions, api, upgrade, rules, results) for arms that print and then skip the redraw. A name-based call graph was tried first and was useless (it reached 1,700 of 2,166 functions), so the loops were read one by one.
+
+1. CAUSE
+Messages were printed into a live block. Redraw was decided by a per-loop flag (fresh=false) that did not know a handler had printed.
+
+1. FIX
+notify.sh: _bvk_notify stores the message in a local Notifications file (counted by the header button, listed and dismissable in nf, works without an account) and queues it; _vp_render_fresh prints it once above the next fresh screen. wf.sh: _wf_done and _wf_fail use it; _wf_line gives every step line the same row wipe. browse.sh: when a run ends inside _read_choice_raw the screen is redrawn in place. viewport.sh: _bvk_screen_dirty (visible text printed since the last frame; cursor moves and colours ignored); xui, switch, functions, api, upgrade and rules redraw fresh when it is true. tests/static/t_notice.py guards it. AGENTS.md rule 21.
+
+VERIFIED: bash -n on every changed file; loadmap --check; the notification store (count, list, dismiss, cap of 100, immediate print without a terminal); _bvk_screen_dirty on sample strings. Not verified: the screen in a real terminal.

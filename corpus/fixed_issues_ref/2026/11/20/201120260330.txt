@@ -1,0 +1,11 @@
+1. ISSUE IN BRIEF
+On the pick screens (Select dates to delete, and the other pickers made by _pick_groups) typing s-N did not highlight the row, unlike the main list.
+
+1. HOW DID YOU DEBUG
+Ran the real app in a pty (fx > file > delete > delete.by.date > Day) and typed s, -, 1: the redraw after "1" had no reverse-video row. Read the smart-menu mode logic: _sm_classify_mode only picks the "command" grammar (the one that highlights c-1,3 / s-N live) when the FOOTER shows a dashed example; this picker prints s-N only in the header suggestion (_pick_suggest), so the menu stayed in "single" mode and no selection set was built. Checked Enter on s-1 still marks the row, and the static suite (12/12).
+
+1. CAUSE
+The picker's footer does not mention s-N, so the smart menu never learned that s is a command letter here.
+
+1. FIX
+smartmenu.sh: a picker that takes s-N (_MC_PICK_SEL, set by _pick_suggest) keeps its single-pick look and keys; _sm_sync_from_buf now first calls _sm_pick_sync, which builds _msel_set from an s- text (s-3, s-2-4, s-a, s-a-1,2 through _sm_compute_msel, which learned a and a-N) and repaints the rows that changed; _vp_hl_fn is _sm_is_hl_pick (the single row or a selected row). Erasing the text drops the highlight. An earlier attempt switched the whole menu to the "command" mode: that also added a help line under the footer, a marker column on every row and different keys, so it was dropped.

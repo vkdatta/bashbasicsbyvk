@@ -1,0 +1,10 @@
+# bashbasicsbyvk_xui_xl.map — wiring for the Exclude List screen (xl: Specific / General tabs)
+# Chosen by _cm_ctx_find when _XUI_PFX=xl (see the xui hook there); everything not listed is inherited from xui.
+@menu   xui_xl
+@kind   menu
+@back   u
+@parent xui
+
+a          .mapto()  a          from bashbasicsbyvk_xui_xlmenucommands.sh
+r          .mapto()  r          from bashbasicsbyvk_xui_xlmenucommands.sh
+e          .mapto()  e          from bashbasicsbyvk_xui_xlmenucommands.sh

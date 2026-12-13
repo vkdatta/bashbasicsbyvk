@@ -1,0 +1,487 @@
+#!/usr/bin/env bash
+# bashbasicsbyvk_staging_snapshot.sh — Service 4: Snapshots
+#
+#   snap-<items>        put files/folders on the snapshot list of THIS computer          e.g.  snap-1-3
+#   sn                  Home → Snapshots: every device's list, view / restore / nuke snapshots, stop watching a path
+#
+# How it behaves
+#   • Where the copies go is Settings → File API → Snapshots → Snapshot type:  Offline · Both Offline and FileAPI (default) · FileAPI.
+#     A free user always gets Offline.  Offline snapshots live in ~/.bashbasicsbyvk/snapshots (Home → Offline Snapshots; bashbasicsbyvk_recovery.sh);
+#     a snapshot of a snapshot file is allowed.  Deleting a snapshot (offline or FileAPI) needs the 6-digit action confirmation key.
+#   • While  o  is running, a background process (the alien daemon, bashbasicsbyvk_alien_daemon.sh) takes a snapshot of every watched path whose contents changed,
+#     every <interval> (Settings → File API → Snapshots; 1 minute … 30 days, default 1 hour).
+#   • It only runs while  o  is running. Close  o  (or the device) and nothing is taken. Reopen after 10 days with a
+#     10-minute interval → exactly ONE snapshot of the state at that moment, not 1440.
+#   • Consistency: each path is first COPIED to a temporary folder (cheap on copy-on-write disks), and the archive
+#     is packed from that copy — so deleting or editing a 5 GB file mid-sync cannot corrupt the snapshot. A path
+#     that changes while being copied is copied again.
+#   • A path that has not changed since its last snapshot is skipped (no credits spent).
+#   • The background work never prompts and never touches the screen. The one exception: when your credits are not
+#     enough, a one-line notice appears in  o  and snapshots pause until they are.
+#   • A snapshot is named   AS ON DDMMYYYY HHMM   and cannot be renamed.
+#   • Devices are told apart by the existing telemetry uuid (never deleted: snapshots depend on it). The list of watched
+#     paths of every device lives on the server (paths encrypted), so from any device you can see them, open that
+#     device's snapshots, and remove a path from another device's list (that device stops on its next sync).
+#   • Encryption/keys: client-side encryption like ux- (dinons → FEK → K). Data, paths and device names are encrypted here;
+#     the server holds only keys wrapped with your FEK, which it cannot open. Needs the dinons on every device that takes or opens snapshots.
+
+
+_SNAP_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/bashbasicsbyvk/snapshots"
+_SNAP_TARGETS="$_SNAP_DIR/targets"          # tgt TAB kind(f|d) TAB abs path TAB pushed(0|1) TAB last_sig TAB last_epoch
+_SNAP_LOCK="$_SNAP_DIR/alien.lock"          # the alien daemon's claim: a directory; holds  pid  (+ start time)
+_SNAP_LOG="$_SNAP_DIR/alien.log"
+_SNAP_NOTICE="$_SNAP_DIR/notice"
+_SNAP_LASTRUN="$_SNAP_DIR/last_cycle"
+_SNAP_TMPROOT="${XDG_CACHE_HOME:-$HOME/.cache}/bashbasicsbyvk/snap-tmp"      # on disk on purpose: /tmp is often RAM
+_SNAP_MIN_INTERVAL=60
+_SNAP_MAX_INTERVAL=$((30*86400))
+_SNAP_MAX_TARGETS=200
+
+_snap_log() { _pr_log "$_SNAP_LOG" "$@"; }                  # planetary resources: one log writer for both daemons
+_snap_log_trim() { _pr_log_trim "$_SNAP_LOG" 500 300; }
+
+# "AS ON 15102026 1030" from epoch-ms, in the app time zone
+_snap_name() {
+  local ms="$1" sec
+  [[ "$ms" =~ ^[0-9]{10,}$ ]] || { printf 'AS ON ?'; return; }
+  sec=$((ms / 1000))
+  printf 'AS ON %s' "$(date -d "@$sec" '+%d%m%Y %H%M' 2>/dev/null || date -r "$sec" '+%d%m%Y %H%M' 2>/dev/null || echo "$sec")"
+}
+
+_snap_sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then printf '%s' "$1" | sha256sum | cut -d' ' -f1
+  else printf '%s' "$1" | shasum -a 256 | cut -d' ' -f1; fi
+}
+
+_snap_hostlabel() {
+  local h; h=$(hostname 2>/dev/null || uname -n 2>/dev/null || echo computer)
+  h=$(printf '%s' "$h" | LC_ALL=C tr -c 'A-Za-z0-9._ -' '_' | cut -c1-40)
+  printf '%s' "${h:-computer}"
+}
+
+# "<signature> <bytes> <files>" of a file or folder: names, sizes and modification times (symlinks inside are not part of an archive, so not of this)
+_snap_sig() {
+  command -v node >/dev/null 2>&1 || { _rb_sig_triple "$1"; return; }      # no node (a free user): the same three numbers from find
+  node -e '
+    const fs = require("fs"), path = require("path"), crypto = require("crypto");
+    const h = crypto.createHash("sha256"); let bytes = 0, count = 0;
+    function walk(p, rel) {
+      let st; try { st = fs.lstatSync(p); } catch (e) { return; }
+      if (st.isDirectory()) {
+        h.update("d\0" + rel + "\0");
+        let ents; try { ents = fs.readdirSync(p).sort(); } catch (e) { return; }
+        for (const e of ents) walk(path.join(p, e), rel + "/" + e);
+      } else if (st.isFile()) {
+        h.update("f\0" + rel + "\0" + st.size + "\0" + Math.floor(st.mtimeMs) + "\0"); bytes += st.size; count++;
+      }
+    }
+    walk(process.argv[1], "");
+    process.stdout.write(h.digest("hex").slice(0, 40) + " " + bytes + " " + count);
+  ' "$1" 2>/dev/null
+}
+
+# ── local list of watched paths
+_snap_targets_write() {   # stdin → targets (atomic)
+  mkdir -p "$_SNAP_DIR" 2>/dev/null; chmod 700 "$_SNAP_DIR" 2>/dev/null
+  local tmp; tmp=$(umask 077; mktemp "$_SNAP_TARGETS.XXXXXX") || return 1
+  cat > "$tmp" && mv -f "$tmp" "$_SNAP_TARGETS"
+}
+_snap_target_set() {      # _snap_target_set <tgt> <kind> <path> <pushed> <sig> <epoch>   (replace or add)
+  local tgt="$1"
+  { [ -f "$_SNAP_TARGETS" ] && awk -F'\t' -v t="$tgt" '$1 != t' "$_SNAP_TARGETS"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "${5:-}" "${6:-0}"; } | _snap_targets_write
+}
+_snap_target_drop() {     # _snap_target_drop <tgt>
+  [ -f "$_SNAP_TARGETS" ] || return 0
+  awk -F'\t' -v t="$1" '$1 != t' "$_SNAP_TARGETS" | _snap_targets_write
+}
+_snap_target_count() { [ -s "$_SNAP_TARGETS" ] && wc -l < "$_SNAP_TARGETS" | tr -d ' ' || echo 0; }
+_snap_target_line() {     # _snap_target_line <tgt> → the stored line
+  [ -f "$_SNAP_TARGETS" ] && awk -F'\t' -v t="$1" '$1 == t' "$_SNAP_TARGETS"
+}
+
+# ── server calls
+_snap_dev_hdrs() {         # sets _BB_CALL_HDRS from the device id files; returns 1 when this computer has no signed id yet
+  local d="${_BVK_TELEMETRY_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/bashbasicsbyvk/telemetry}" id sg
+  id=$(cat "$d/uuid" 2>/dev/null); sg=$(cat "$d/sig" 2>/dev/null)
+  [ -n "$id" ] && [ -n "$sg" ] || return 1
+  _BB_CALL_HDRS=("X-Telemetry-Id: $id" "X-Telemetry-Sig: $sg")
+}
+_snap_labelkey() {         # → the per-user label key on stdout (shared with link names / stored links: _bb_labelkey_load)
+  _bb_labelkey_load || return 1
+  printf '%s' "$_BB_LK"
+}
+_snap_json_tsv() {         # stdin JSON → TSV by mode (targets | devices | snaps)
+  node -e '
+    let d = ""; process.stdin.on("data", c => d += c); process.stdin.on("end", () => {
+      let o; try { o = JSON.parse(d); } catch (e) { process.exit(2); }
+      const T = "\t", c = (v) => { const t = String(v ?? "").replace(/[\t\r\n]/g, " "); return t === "" ? "-" : t; };   // "-" = empty (a tab IFS would drop empty fields)
+      const mode = process.argv[1];
+      if (mode === "targets") for (const t of o.targets || []) console.log([t.tgt, c(t.labelEnc), t.kind, c(t.lastSig), t.lastTaken || 0, t.lastAttempt || 0].join(T));
+      if (mode === "devices") { console.log(["SELF", c(o.self)].join(T)); for (const x of o.devices || []) console.log([x.device, c(x.labelEnc), x.targets, x.snapshots, x.lastSeen, x.firstSeen].join(T)); }
+      if (mode === "snaps")   for (const s of o.snapshots || []) console.log([s.id, s.tgt, s.takenAt, s.bytes, s.expiresAt, s.createdAt].join(T));
+    });' "$1" 2>/dev/null
+}
+
+# Make the server's list for THIS device and the local list agree.  Needs  LK  (label key) in $1.
+#   removed on the server (from another device)  → dropped here
+#   added here, not yet pushed                    → pushed
+#   on the server but unknown here                → restored locally (e.g. after a reinstall)
+_snap_reconcile() {
+  local lk="$1" line tgt lab kind lsig ltaken lattempt p pushed
+  _snap_dev_hdrs || return 1
+  _bb_call PUT /snapshots/device "{\"labelEnc\":\"$(_bb_label_enc "$lk" "$(_snap_hostlabel)")\"}" || return 1
+  [ "$_BB_STATUS" = 200 ] || return 1
+  _bb_call GET "/snapshots/targets?device=self" || return 1
+  [ "$_BB_STATUS" = 200 ] || return 1
+  local srv; srv=$(_snap_json_tsv targets <<<"$_BB_BODY") || return 1
+  local -A on_srv=() s_lab=() s_kind=() s_sig=() s_taken=()
+  while IFS=$'\t' read -r tgt lab kind lsig ltaken lattempt; do
+    [ -n "$tgt" ] || continue
+    [ "$lsig" = "-" ] && lsig=""
+    on_srv[$tgt]=1; s_lab[$tgt]="$lab"; s_kind[$tgt]="$kind"; s_sig[$tgt]="$lsig"; s_taken[$tgt]="$ltaken"
+  done <<<"$srv"
+  local -A on_loc=()
+  if [ -f "$_SNAP_TARGETS" ]; then
+    while IFS=$'\t' read -r tgt kind p pushed lsig ltaken; do
+      [ -n "$tgt" ] || continue
+      on_loc[$tgt]=1
+      if [ "$pushed" = 1 ] && [ -z "${on_srv[$tgt]:-}" ]; then
+        _snap_log "removed from the list on another device: $p"; _snap_target_drop "$tgt"; continue
+      fi
+      if [ "$pushed" != 1 ]; then
+        _snap_dev_hdrs
+        _bb_call PUT /snapshots/targets "{\"tgt\":\"$tgt\",\"labelEnc\":\"$(_bb_label_enc "$lk" "$p")\",\"kind\":\"$kind\"}" || continue
+        if [ "$_BB_STATUS" = 200 ]; then _snap_target_set "$tgt" "$kind" "$p" 1 "$lsig" "$ltaken"
+        else _snap_log "could not register $p: $(_bb_fail_reason "$_BB_BODY" "$_BB_STATUS")"; fi
+      fi
+    done < "$_SNAP_TARGETS"
+  fi
+  for tgt in "${!on_srv[@]}"; do
+    [ -n "${on_loc[$tgt]:-}" ] && continue
+    p=$(_bb_label_dec "$lk" "${s_lab[$tgt]}")
+    [ -n "$p" ] && [[ "$p" == /* ]] || continue
+    _snap_target_set "$tgt" "${s_kind[$tgt]}" "$p" 1 "${s_sig[$tgt]}" "$(( ${s_taken[$tgt]:-0} / 1000 ))"
+  done
+  return 0
+}
+
+# ── one snapshot of one path
+# returns 0 taken · 1 skipped / failed (logged) · 3 not enough credits
+_snap_take() {
+  local tgt="$1" kind="$2" src="$3" lastsig="$4" now sig bytes count
+  if [ ! -e "$src" ]; then _snap_log "missing, skipped: $src"; return 1; fi
+  read -r sig bytes count <<<"$(_snap_sig "$src")"
+  [ -n "$sig" ] || { _snap_log "could not read: $src"; return 1; }
+  if [ "$sig" = "$lastsig" ]; then return 1; fi          # unchanged since the last snapshot: nothing to keep, nothing to pay
+
+  mkdir -p "$_SNAP_TMPROOT" 2>/dev/null; chmod 700 "$_SNAP_TMPROOT" 2>/dev/null
+  local need_kb=$(( bytes / 1024 + bytes / 20480 + 65536 )) free_kb
+  free_kb=$(df -Pk "$_SNAP_TMPROOT" 2>/dev/null | awk 'NR==2{print $4}')
+  if [[ "$free_kb" =~ ^[0-9]+$ ]] && [ "$free_kb" -lt "$need_kb" ]; then
+    _snap_log "not enough free disk space for a consistent copy of $src (need ~$((need_kb/1024)) MB)"; return 1
+  fi
+
+  local work; work=$(mktemp -d "$_SNAP_TMPROOT/run.XXXXXX") || return 1
+  _SNAP_WORK="$work"
+  # consistent copy; if the source changes while it is being copied, copy again (once)
+  local pass csig cb cc
+  for pass in 1 2; do
+    rm -rf "$work"/* "$work"/.[!.]* 2>/dev/null
+    cp -a --reflink=auto "$src" "$work/" 2>/dev/null || cp -a "$src" "$work/" 2>/dev/null || { _snap_log "copy failed: $src"; rm -rf "$work"; _SNAP_WORK=""; return 1; }
+    read -r csig cb cc <<<"$(_snap_sig "$work/$(basename "$src")")"
+    [ "$csig" = "$sig" ] && break
+    read -r sig bytes count <<<"$(_snap_sig "$src")"       # it moved under us: look again, then retry the copy
+  done
+  # what was archived is what we remember (a path that kept changing is simply picked up again next time)
+  _SVC_SNAP_TGT="$tgt"; _SVC_SNAP_SIG="$csig"; _SVC_SNAP_KIND="$kind"; _SVC_SNAP_SRC="$src"; _SVC_QUIET=1
+  _svc_upload snapshot "" "$work/$(basename "$src")"
+  local rc=$?
+  _SVC_QUIET=0; _SVC_SNAP_TGT=""; _SVC_SNAP_SIG=""; _SVC_SNAP_KIND=""; _SVC_SNAP_SRC=""
+  rm -rf "$work"; _SNAP_WORK=""
+  case $rc in
+    0) now=$(date +%s); _snap_target_set "$tgt" "$kind" "$src" 1 "$csig" "$now"; _snap_log "snapshot taken: $src ($((bytes/1024/1024)) MB, ${_SVC_DEDUCTED:-?} credit(s))"; return 0 ;;
+    3) return 3 ;;
+    4) _snap_log "snapshot interrupted: $src — kept, it is finished automatically (or from Pending)"; return 1 ;;
+    *) _snap_log "snapshot failed: $src"; return 1 ;;
+  esac
+}
+
+# one pass over everything on the list.   Snapshot type (Settings): offline copies go to ~/.bashbasicsbyvk/snapshots, FileAPI copies to the cloud.
+_SNAP_CLOUD_PENDING=0      # 1 = the cloud half is wanted but this computer has no signed id yet: the daemon asks again soon instead of after a whole interval
+_snap_cycle() {
+  local svc off=0 cloud=0; svc=$(_rb_service snapshot); _SNAP_CLOUD_PENDING=0
+  case "$svc" in offline|both) off=1 ;; esac
+  case "$svc" in fileapi|both) cloud=1 ;; esac
+  if [ "$cloud" = 1 ]; then
+    if ! _bb_get_credentials >/dev/null 2>&1 || ! _crypto_check >/dev/null 2>&1; then cloud=0
+    elif ! _snap_dev_hdrs; then cloud=0; _SNAP_CLOUD_PENDING=1; _snap_log "device id not ready yet"
+    fi
+  fi
+  local lk=""
+  if [ "$cloud" = 1 ]; then
+    _pn_auto_snapshots 2>/dev/null      # first finish snapshots an earlier run left half-sent (auto-continue)
+    lk=$(_snap_labelkey 2>/dev/null) || { _snap_log "cannot open the key chain (server unreachable, or no dinons on this computer)"; cloud=0; }
+  fi
+  if [ "$cloud" = 1 ]; then
+    _snap_reconcile "$lk" || { _snap_log "could not sync the list with the server"; cloud=0; }
+  fi
+  [ "$off" = 1 ] || [ "$cloud" = 1 ] || return 0
+  [ -s "$_SNAP_TARGETS" ] || return 0
+
+  local tgt kind p pushed lsig lepoch rc paused=0 oid
+  local -a lines=()
+  mapfile -t lines < "$_SNAP_TARGETS"
+  local ln
+  for ln in "${lines[@]}"; do
+    IFS=$'\t' read -r tgt kind p pushed lsig lepoch <<<"$ln"
+    [ -n "$tgt" ] || continue
+    if [ "$off" = 1 ] && oid=$(_rb_snap_take "$tgt" "$p"); then _snap_log "offline snapshot taken: $p ($(_rb_title "$oid"))"; fi
+    [ "$cloud" = 1 ] && [ "$pushed" = 1 ] || continue
+    _snap_dev_hdrs
+    _snap_take "$tgt" "$kind" "$p" "$lsig"; rc=$?
+    if [ $rc -eq 3 ]; then
+      paused=1
+      printf '🔴  Snapshots paused: %s. Add credits, or lower the keep time / raise the interval (Settings → File API → Snapshots).\n' "${_BB_GATE_MSG:-not enough credits}" > "$_SNAP_NOTICE"
+      _snap_log "paused: ${_BB_GATE_MSG:-not enough credits}"
+      cloud=0      # the cloud half waits for credits; the offline copies carry on for the rest of this pass
+    fi
+  done
+  [ "$paused" = 0 ] && rm -f "$_SNAP_NOTICE"
+  return 0
+}
+
+# the background process (the alien daemon) lives in bashbasicsbyvk_alien_daemon.sh
+
+# ── snap-<items>
+handle_snap_add() {
+  local raw="$1"
+  _bb_split_alias "${raw#snap-}" || return 1
+  [ -n "$_BB_LINK_ALIAS" ] && { echo "📜  Snapshots cannot be renamed — they are named AS ON <date> <time>."; _BB_LINK_ALIAS=""; }
+  _sp_guard_and_resolve "$_BB_ITEMLIST" "snap-" || return 1
+  # the cloud half needs node and an account; a free user (or "Offline") needs neither: the snapshots stay on this device
+  local svc cloud=0; svc=$(_rb_service snapshot)
+  case "$svc" in fileapi|both) cloud=1 ;; esac
+  if [ "$cloud" = 1 ]; then
+    if [ "$svc" = fileapi ]; then _crypto_check || return 1; _bb_get_credentials || return 1
+    elif ! { _crypto_check >/dev/null 2>&1 && _bb_get_credentials >/dev/null 2>&1; }; then cloud=0; echo "📜  Cloud snapshots need node and a signed-in user — this one stays offline until then."; fi
+  fi
+  local it p tgt kind sig bytes count added=0 have
+  for it in "${sp_resolved[@]}"; do
+    p=$(readlink -f -- "$it" 2>/dev/null || realpath "$it" 2>/dev/null)
+    [ -n "$p" ] && [ -e "$p" ] || { echo "🔴  Skipping (not found): $it"; continue; }
+    if [ "$p" = "/" ]; then echo "🔴  Skipping '/' — pick folders or files."; continue; fi
+    case "$p" in "$_SNAP_DIR"|"$_SNAP_DIR"/*|"$_SNAP_TMPROOT"|"$_SNAP_TMPROOT"/*) echo "🔴  Skipping (snapshots' own folder): $p"; continue ;; esac
+    [ -d "$p" ] && kind=d || kind=f
+    tgt=$(_snap_sha256 "$p")
+    have=$(_snap_target_line "$tgt")
+    if [ -n "$have" ]; then echo "📜  Already on the list: $p"; continue; fi
+    if [ "$(_snap_target_count)" -ge "$_SNAP_MAX_TARGETS" ]; then echo "🔴  At most $_SNAP_MAX_TARGETS files/folders per device."; break; fi
+    read -r sig bytes count <<<"$(_snap_sig "$p")"
+    _snap_target_set "$tgt" "$kind" "$p" 0 "" 0
+    added=$((added + 1))
+    echo "📸 On the snapshot list: $p   ($count file(s), $((bytes/1024/1024)) MB before compression)"
+    if [ "$cloud" = 1 ] && [[ "$bytes" =~ ^[1-9][0-9]*$ ]] && _bb_estimate "$bytes" "$(_bb_svc_ttl snapshot)"; then
+      echo "   ≈ $_BB_E_CREDITS credit(s) per snapshot (kept $(_bb_fmt_duration "$(_bb_svc_ttl snapshot)")) — an upper bound; compression usually lowers it, and unchanged data is never re-uploaded."
+    fi
+  done
+  [ "$added" -gt 0 ] || return 0
+  echo "   Taken every $(_bb_fmt_duration "$(_snap_interval)") while  o  is running  ·  offline ones: Home → Offline Snapshots${cloud:+ · cloud ones: Home → Snapshots (sn)}."
+  # register now (best effort) so other devices see it right away, then make sure the background process runs
+  if [ "$cloud" = 1 ]; then
+    if _snap_dev_hdrs; then
+      local lk; lk=$(_snap_labelkey) && _snap_reconcile "$lk" >/dev/null 2>&1
+    else
+      echo "📜  This computer's id is not registered with the server yet (needs internet once) — it will be on the next start."
+    fi
+  fi
+  rm -f "$_SNAP_LASTRUN"          # first snapshot soon, not after a whole interval
+  _snap_daemon_start
+  return 0
+}
+
+# ── Home → Snapshots (sn)
+_snap_menu_devices() {
+  local lk="$1" out self
+  _snap_dev_hdrs >/dev/null 2>&1 || _BB_CALL_HDRS=()
+  _bb_call GET /snapshots/devices || return 1
+  [ "$_BB_STATUS" = 200 ] || { echo "❌ $(_bb_fail_reason "$_BB_BODY" "$_BB_STATUS")"; return 1; }
+  out=$(_snap_json_tsv devices <<<"$_BB_BODY") || { echo "❌ Unreadable answer from the server."; return 1; }
+  SNAP_D_ID=(); SNAP_D_LABEL=(); SNAP_D_TARGETS=(); SNAP_D_SNAPS=(); SNAP_D_SEEN=(); SNAP_D_SELF=""
+  local a b c d e f
+  while IFS=$'\t' read -r a b c d e f; do
+    [ -n "$a" ] || continue
+    if [ "$a" = SELF ]; then [ "$b" = "-" ] && b=""; SNAP_D_SELF="$b"; continue; fi
+    [ "$b" = "-" ] && b=""
+    SNAP_D_ID+=("$a"); SNAP_D_LABEL+=("$(_bb_label_dec "$lk" "$b")"); SNAP_D_TARGETS+=("$c"); SNAP_D_SNAPS+=("$d"); SNAP_D_SEEN+=("$e")
+  done <<<"$out"
+  # Settings (s) › Display › Sort order of this list: A-Z · Z-A · last seen · number of snapshots (default: last seen first, as the server sends it)
+  _ms_perm snap_devices "${#SNAP_D_ID[@]}" name=SNAP_D_LABEL seen=SNAP_D_SEEN snaps=SNAP_D_SNAPS
+  _ms_reorder SNAP_D_ID SNAP_D_LABEL SNAP_D_TARGETS SNAP_D_SNAPS SNAP_D_SEEN
+  return 0
+}
+
+_snap_menu_device_view() {   # one device: its watched paths, and its snapshots
+  local _MS_CTX=snap_targets
+  local lk="$1" dev="$2" dlabel="$3" is_self="$4" a n i
+  local out
+  while :; do
+    _BB_CALL_HDRS=()
+    _bb_call GET "/snapshots/targets?device=$dev" || return 1
+    [ "$_BB_STATUS" = 200 ] || { echo "❌ $(_bb_fail_reason "$_BB_BODY" "$_BB_STATUS")"; return 1; }
+    out=$(_snap_json_tsv targets <<<"$_BB_BODY")
+    local -a T_ID=() T_PATH=() T_KIND=() T_LAST=()
+    local tgt lab kind lsig ltaken latt
+    while IFS=$'\t' read -r tgt lab kind lsig ltaken latt; do
+      [ -n "$tgt" ] || continue
+      T_ID+=("$tgt"); T_PATH+=("$(_bb_label_dec "$lk" "$lab")"); T_KIND+=("$kind"); T_LAST+=("$ltaken")
+    done <<<"$out"
+    _ms_perm snap_targets "${#T_ID[@]}" name=T_PATH last=T_LAST       # Settings › Display › Sort order of this list
+    _ms_reorder T_ID T_PATH T_KIND T_LAST
+    local -a _rows=(); local _q
+    for i in "${!T_ID[@]}"; do
+      _rows+=("$((i+1)):$( [ "${T_KIND[$i]}" = d ] && echo 📁 || echo 📄 ) ${T_PATH[$i]:-(path hidden: key unavailable)}   — last snapshot: $( [ "${T_LAST[$i]:-0}" -gt 0 ] 2>/dev/null && _snap_name "${T_LAST[$i]}" || echo none yet )")
+    done
+    _q="$dlabel$( [ "$is_self" = 1 ] && echo '  (this computer)' ) — files/folders on its snapshot list: ${#T_ID[@]}"
+    # THE native choice menu (rule 18): the paths are the numbered rows; a = every snapshot of this device; u = back, q = quit
+    if [ ${#_rows[@]} -gt 0 ]; then
+      _bvk_menu a -t "Snapshot targets" -i "📸" -q "$_q" -k -n -p -a "a|all:All snapshots" "${_rows[@]}"
+    else
+      _bvk_menu a -t "Snapshot targets" -i "📸" -q "$_q" -k -n -e "(none — add some with snap-1-3)" "a|all:All snapshots"
+    fi || { _bvk_back && return 0; _bvk_quit; return 0; }
+    case "$a" in
+      a) _snap_menu_snaps "$lk" "$dev" "" "all paths" ;;
+      [0-9]*)
+        n="$a"; i=$((n-1))
+        _bvk_menu a -t "Snapshot target" -i "📸" -q "${T_PATH[$i]}" -n -p "o:Open its snapshots" "x:Stop snapshotting it" || continue
+        case "$a" in
+          o) _snap_menu_snaps "$lk" "$dev" "${T_ID[$i]}" "${T_PATH[$i]}" ;;
+          x) _bvk_yn a "Stop snapshotting '${T_PATH[$i]}'? Existing snapshots stay until they expire.$( [ "$is_self" = 1 ] || echo ' That device stops on its next sync.' )"
+             case "${a,,}" in y|yes)
+               _BB_CALL_HDRS=(); _bb_call DELETE "/snapshots/targets/$dev/${T_ID[$i]}" || true
+               if [ "$_BB_STATUS" = 200 ]; then echo "💫 Removed from the list."; [ "$is_self" = 1 ] && _snap_target_drop "${T_ID[$i]}"
+               else echo "❌ $(_bb_fail_reason "$_BB_BODY" "$_BB_STATUS")"; fi ;;
+             esac ;;
+        esac ;;
+    esac
+  done
+}
+
+_snap_menu_snaps() {         # snapshots of a device (optionally of one path)
+  local _MS_CTX=snapshots
+  local lk="$1" dev="$2" tgt="$3" label="$4" a n i out
+  while :; do
+    _BB_CALL_HDRS=()
+    _bb_call GET "/snapshots?device=$dev${tgt:+&tgt=$tgt}" || return 1
+    [ "$_BB_STATUS" = 200 ] || { echo "❌ $(_bb_fail_reason "$_BB_BODY" "$_BB_STATUS")"; return 1; }
+    out=$(_snap_json_tsv snaps <<<"$_BB_BODY")
+    local -a S_ID=() S_TGT=() S_AT=() S_BYTES=() S_EXP=()
+    local id t at by ex cr
+    while IFS=$'\t' read -r id t at by ex cr; do
+      [ -n "$id" ] || continue
+      S_ID+=("$id"); S_TGT+=("$t"); S_AT+=("$at"); S_BYTES+=("$by"); S_EXP+=("$ex")
+    done <<<"$out"
+    _ms_perm snapshots "${#S_ID[@]}" created=S_AT size=S_BYTES expiry=S_EXP      # Settings › Display › Sort order of this list
+    _ms_reorder S_ID S_TGT S_AT S_BYTES S_EXP
+    _ms_label snapshots
+    if [ ${#S_ID[@]} -eq 0 ]; then echo "📜  $label: no snapshots yet — they appear after the first sync while  o  is running."; return 0; fi
+    local nowms; nowms=$(( $(date +%s) * 1000 ))
+    local -a _rows=()
+    for i in "${!S_ID[@]}"; do
+      _rows+=("$((i+1)):🕘 $(_snap_name "${S_AT[$i]}")   $(_api_hsize "${S_BYTES[$i]}" 2>/dev/null || echo "${S_BYTES[$i]} B")   gone in $(_bb_fmt_duration $(( (${S_EXP[$i]} - nowms) / 1000 )))")
+    done
+    # THE native choice menu (rule 18): the snapshots are the numbered rows; a pick opens Restore / Extend / Nuke; u = back, q = quit
+    _bvk_menu a -t "Snapshot list" -i "🕘" -q "$label — ${#S_ID[@]} snapshot(s), sorted: $_ms_l · times in $(_tz_label 2>/dev/null || date +%Z)" -n -p "${_rows[@]}" \
+      || { _bvk_back && return 0; _bvk_quit; return 0; }
+    i=$((a-1)); local nm; nm=$(_snap_name "${S_AT[$i]}")
+    _bvk_menu a -t "Snapshot" -i "🕘" -q "$nm" -n -p "r:Restore here (into a new folder named after it)" "e:Extend / shorten how long it is kept" "x:Nuke it" || continue
+    case "$a" in
+      r) _svc_restore snapshot "${S_ID[$i]}" "$nm" "${path:-$PWD}/$nm" ;;
+      e) _snap_extend "${S_ID[$i]}" "${S_AT[$i]}" "${S_EXP[$i]}" "" ;;
+      x) # deleting a snapshot needs the 6-digit action confirmation key (u = back to the list, anything else = not nuked)
+         action_confirm_key "DELETE FROM SNAPSHOTS — confirmation required" "The snapshot is deleted immediately:" "  $nm" && a=yes || a=no
+         case "${a,,}" in y|yes)
+           _BB_CALL_HDRS=(); _bb_call DELETE "/links/${S_ID[$i]}" || true
+           [ "$_BB_STATUS" = 200 ] && echo "💫 Nuked." || echo "❌ $(_bb_fail_reason "$_BB_BODY" "$_BB_STATUS")" ;;
+         esac ;;
+    esac
+  done
+}
+
+# _snap_extend: two steps (_mc_steps: u = ONE QUESTION BACK): the new time → the cost question (only when it asks one).
+#   They share _snap_extend's locals (id taken exp spec cur total ans _given).
+_snap_s_time() {
+  [ -n "$_given" ] && return 5
+  echo "   Total life now $(_bb_fmt_duration "$cur"). Enter the NEW TOTAL (2d · 36h), or +12h to extend / -1d to shorten."
+  _bvk_read spec "   New time (u = back): " || return 1
+  case "${spec,,}" in u|q|"") return 1 ;; esac
+  return 0
+}
+_snap_s_cost() {
+  total=$(_bb_resolve_time "$cur" "$spec"); case $? in 1) echo "🔴  Use e.g. 2d · +12h · -1d."; return 3 ;; 2) echo "🔴  Between 1 minute and 30 days."; return 3 ;; esac
+  if [ "$(_bb_cfg_val credit_prompts show)" != skip ] && [ "$total" -gt "$cur" ]; then
+    _BB_CALL_HDRS=(); _bb_call POST "/links/$id/expiry" "{\"totalSeconds\":$total,\"dryRun\":true}"
+    if [ "$_BB_STATUS" = 200 ]; then
+      local ch bal mx rc; ch=$(_bb_json_get "$_BB_BODY" charge); bal=$(_bb_json_get "$_BB_BODY" balance); mx=$(_bb_json_get "$_BB_BODY" maxTotalSeconds)
+      if [[ "$ch" =~ ^[0-9]+$ && "$bal" =~ ^[0-9]+$ ]]; then
+        if [ "$ch" -gt "$bal" ]; then
+          echo "💳 Not enough credits: that costs $ch, you have $bal."
+          [[ "$mx" =~ ^[0-9]+$ ]] && [ "$mx" -gt "$cur" ] || { echo "❌ Nothing more can be afforded."; return 3; }
+          _bvk_ask ans "Longest you can afford: total $(_bb_fmt_duration "$mx"). Use that?"; rc=$?
+          (( rc == 1 )) && return 1
+          case "${ans,,}" in y|yes) total="$mx"; return 0 ;; esac
+          echo "🚫 Cancelled"; return 3
+        elif [ "$ch" -gt 0 ]; then
+          _bvk_ask ans "Costs $ch credit(s) (balance $bal → $((bal-ch))). Continue?"; rc=$?
+          (( rc == 1 )) && return 1
+          case "${ans,,}" in y|yes) return 0 ;; esac
+          echo "🚫 Cancelled"; return 3
+        fi
+      fi
+    fi
+  fi
+  return 5
+}
+_snap_extend() {             # _snap_extend <id> <taken-ms> <expires-ms> [spec]   (total life counted from when it was taken)
+  local id="$1" taken="$2" exp="$3" spec="$4" cur total="" ans="" _given="$4" rc
+  cur=$(( (exp - taken) / 1000 ))
+  _mc_steps _snap_s_time _snap_s_cost; rc=$?
+  case "$rc" in 0) ;; 1) return 0 ;; *) return 1 ;; esac
+  _BB_CALL_HDRS=(); _bb_call POST "/links/$id/expiry" "{\"totalSeconds\":$total}"
+  if [ "$_BB_STATUS" = 200 ]; then echo "💫 Now gone at $(_bb_fmt_when "$(_bb_json_get "$_BB_BODY" expiresAt)")   |   Balance: $(_bb_json_get "$_BB_BODY" balance)"
+  else echo "❌ $(_bb_fail_reason "$_BB_BODY" "$_BB_STATUS")"; fi
+}
+
+snapshot_menu() {
+  _dep_need -c "Snapshots" fileapi.snapshot || return
+  local _MS_CTX=snap_devices            # s → Display → Sort order is this list's own
+  _crypto_check || return 1
+  _bb_get_credentials || return 1
+  local lk a n i
+  if ! _snap_dev_hdrs; then
+    echo "📜  This computer's id is not registered yet (it is created and signed by the server on the first start with internet)."
+    echo "   Other devices are still listed below."
+  fi
+  while :; do
+    lk=$(_snap_labelkey) || { echo "❌ Could not reach the server."; return 1; }
+    _snap_menu_devices "$lk" || return 1
+    [ -s "$_SNAP_NOTICE" ] && cat "$_SNAP_NOTICE"
+    local -a _rows=(); local _q
+    for i in "${!SNAP_D_ID[@]}"; do
+      _rows+=("$((i+1)):$( [ "${SNAP_D_ID[$i]}" = "$SNAP_D_SELF" ] && echo '★' || echo ' ' ) ${SNAP_D_LABEL[$i]:-device} · ${SNAP_D_ID[$i]:0:8}  — ${SNAP_D_TARGETS[$i]} path(s), ${SNAP_D_SNAPS[$i]} snapshot(s), last seen $(_bb_fmt_when "${SNAP_D_SEEN[$i]}")")
+    done
+    _q="every $(_bb_fmt_duration "$(_snap_interval)") while o runs · kept $(_bb_fmt_duration "$(_bb_svc_ttl snapshot)") · $( [ "$(_bb_cfg_val snapshot_enabled on)" = off ] && echo 'PAUSED (Settings → File API → Snapshots)' || echo on ) · ★ = this computer"
+    # THE native choice menu (rule 18): the devices are the numbered rows; rf is a typed key; u = back, q = quit
+    if [ ${#_rows[@]} -gt 0 ]; then
+      _bvk_menu a -t "Snapshots" -i "📸" -q "$_q" -k -n -p -a "rf|refresh:Refresh" "${_rows[@]}"
+    else
+      _bvk_menu a -t "Snapshots" -i "📸" -q "$_q" -k -n -e "(no devices yet — add files with snap-1-3 and keep o open)" "rf|refresh:Refresh"
+    fi || { _bvk_back && return 0; _bvk_quit; return 0; }
+    case "$a" in
+      rf) ;;
+      [0-9]*)
+        i=$((a-1))
+        _snap_menu_device_view "$lk" "${SNAP_D_ID[$i]}" "${SNAP_D_LABEL[$i]:-device} · ${SNAP_D_ID[$i]:0:8}" "$( [ "${SNAP_D_ID[$i]}" = "$SNAP_D_SELF" ] && echo 1 || echo 0 )" ;;
+    esac
+  done
+}

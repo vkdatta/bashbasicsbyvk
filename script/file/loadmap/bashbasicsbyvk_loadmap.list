@@ -1,0 +1,329 @@
+[fg]
+bashbasicsbyvk_loadmap.sh|||BOOTSTRAP: the loader itself. o sources it before this list is read; the loader skips it
+bashbasicsbyvk_loadtime.sh|||the load-time recorder: first, so the loading of the scripts is on its timeline (o runs _lt_init right after it)
+bashbasicsbyvk_smartload.sh|||the loading bar; its shims are called by p / smartmenu, so it loads before them
+bashbasicsbyvk_print.sh|||the `p` (print) command shim; reads what the last frame drew
+bashbasicsbyvk_smartmenu.sh|||smart menus + the `read` shim every prompt goes through
+bashbasicsbyvk_advert.sh|||the advertiser: menus declare their commands once; cc and the footer only render that list (budget 50, cc 0, footer 10)
+bashbasicsbyvk_menuchrome.sh|||footer keys / menu chrome
+bashbasicsbyvk_tpl_defs.sh|||GLOBAL DEFINER of the template architecture: every $section and {placeholder} defined once (tiny, declarative); the prompt word {footer_acceptor} is read by every prompt, so it is loaded before the first paint
+bashbasicsbyvk_cmdmap.sh|||the command-map engine (typed words, hints); loads the menucommands files it is asked for
+bashbasicsbyvk_cheatcode.sh|||cc cheat codes: _CC_PREFILL is read by the input readers
+bashbasicsbyvk_viewport.sh|||draws the main list (first paint) and reads keys
+bashbasicsbyvk_mouse.sh|||mouse / touch on (a terminal setup step before the first paint)
+bashbasicsbyvk_engine_target.sh|||which CPU / OS binaries fit this machine
+bashbasicsbyvk_engine_heal.sh|||offers a reinstall when the install was carried to another machine (checked before the first paint)
+bashbasicsbyvk_displayer.sh|||builds the item rows of a folder
+bashbasicsbyvk_browse.sh|||the main-loop input reader and header / footer
+bashbasicsbyvk_maincommands.sh|||the MAIN commands of the command map: the hint row of the first paint reads them
+bashbasicsbyvk_lock.sh|||lock marks drawn in the list
+bashbasicsbyvk_fileapi_lib.sh|||FileAPI config reader used by the pending hint (split candidate: only _bb_cfg_val is needed before the first paint)
+bashbasicsbyvk_staging_pending.sh|||the pending-uploads count of the main screen button (split candidate: only the count is needed)
+bashbasicsbyvk_select.sh|||selection (.s) state: the header counts it
+bashbasicsbyvk_display_filter.sh|||the .d display filter: it narrows the first list
+bashbasicsbyvk_favourites.sh|||favourites mode: decides which list is drawn
+bashbasicsbyvk_settings.sh|||settings file reader, timezone, defaults: every screen reads these
+bashbasicsbyvk_colors.sh|||colour settings applied at start
+bashbasicsbyvk_filter.sh|||the filter (=) input reader the main prompt uses
+bashbasicsbyvk_notify.sh|||notification count in the header
+bashbasicsbyvk_insanity.sh|||insanity meter row of the main screen: part of the first paint (reads a cache file only; the network refresh runs in the background)
+bashbasicsbyvk_greeting.sh|||the 💫 greeting row, first row of the main screen: part of the first paint (builds its text once a minute, reads two tiny files, no fork)
+
+[bg]
+bashbasicsbyvk_loadmap_stubs.sh|||GENERATED lazy-load stubs and needs table (bashbasicsbyvk_loadmap_gen --write); sourced by the loader at the end of [fg], before the first paint (an [fg] function may call a [bg] / [no] one)
+bashbasicsbyvk_tpl.sh|bashbasicsbyvk_tpl_defs.sh||THE TEMPLATE PROCESSOR: reads a .sh.tpl and resolves its placeholders through the definer; stubs load it on the first header / footer / settings paint
+bashbasicsbyvk_run.sh|||opens / runs a file (Enter on a file); first background file because the first Enter may need it
+bashbasicsbyvk_textedit.sh|||the shared text-edit template (selection, word / line moves, cut / copy / paste, undo): every key loop calls it from its first key, the first background file after the run file
+bashbasicsbyvk_choose.sh|||the shared choice menu (_bvk_yn / _bvk_menu): most questions use it
+bashbasicsbyvk_help.sh|||tool, run as its own process
+bashbasicsbyvk_home.sh|||tool, run as its own process
+bashbasicsbyvk_refresh.sh|||stand-alone command, run as its own process
+bashbasicsbyvk_create.sh|||tool, run as its own process
+bashbasicsbyvk_delete.sh|||tool, run as its own process
+bashbasicsbyvk_fileact.sh|||the file menu's Delete File / Erase Content / Replace With Clipboard Content, native to the app
+bashbasicsbyvk_rename.sh|||tool, run as its own process
+bashbasicsbyvk_find.sh|||tool, run as its own process
+bashbasicsbyvk_findrun.sh|||tool, run as its own process
+bashbasicsbyvk_results.sh|||shared screen for any list of paths, shown the way the == filter shows its hits (Find hits, previews)
+bashbasicsbyvk_organise.sh|||tool, run as its own process
+bashbasicsbyvk_transfer.sh|||tool, run as its own process
+bashbasicsbyvk_carry.sh|||tool, run as its own process
+bashbasicsbyvk_track.sh|bashbasicsbyvk_lock.sh||bookmark pointers + Recents (rename / cd / edit call it; the displayer calls its stubs only for a .swlink row)
+bashbasicsbyvk_bundle_io.sh|||tool, run as its own process
+bashbasicsbyvk_action_confirm_key.sh|||tool, run as its own process
+bashbasicsbyvk_archive_formats.sh|||tool, run as its own process
+bashbasicsbyvk_ghlib.sh|||tool, run as its own process
+bashbasicsbyvk_cslib.sh|||Cloud Shell helpers (accounts, gcloud switch / login, connect bar, kill): loaded on the first call of fx > cloudshell
+bashbasicsbyvk_exactbytes.sh|||eb- command (exact bytes of items); only loaded when eb- is typed, its stub loads it
+bashbasicsbyvk_chmod.sh|||chmod-N command (interactive Change Mode screen); only loaded when chmod- is typed, its stub loads it
+bashbasicsbyvk_fileinfo.sh|||i- command (info of files); only loaded when i- is typed, its stub loads it
+bashbasicsbyvk_extract.sh|||xtr- command (extract lines / words / characters / bytes); only loaded when xtr- is typed, its stub loads it
+bashbasicsbyvk_staging_helpers.sh|||tool, run as its own process
+bashbasicsbyvk_staging_archive.sh|||tool, run as its own process
+bashbasicsbyvk_staging_map.sh|||tool, run as its own process
+bashbasicsbyvk_staging_move.sh|||tool, run as its own process
+bashbasicsbyvk_staging_copy.sh|||tool, run as its own process
+bashbasicsbyvk_staging_shortcut.sh|||tool, run as its own process
+bashbasicsbyvk_staging_shortcut_registry.sh|||tool, run as its own process
+bashbasicsbyvk_staging_bookmark.sh|||tool, run as its own process
+bashbasicsbyvk_staging_buffer.sh|||tool, run as its own process
+bashbasicsbyvk_settings_ui.sh|||tool, run as its own process
+bashbasicsbyvk_settings_groups.sh|||tool, run as its own process
+bashbasicsbyvk_settings_desc.sh|||tool, run as its own process
+bashbasicsbyvk_menu_sort.sh|||tool, run as its own process
+bashbasicsbyvk_hidefiles.sh|||tool, run as its own process
+bashbasicsbyvk_indexmode.sh|||tool, run as its own process
+bashbasicsbyvk_importnano.sh|||tool, run as its own process
+bashbasicsbyvk_compress.sh|||tool, run as its own process
+bashbasicsbyvk_xfersettings.sh|||tool, run as its own process (Settings > File API > Transfer speed)
+bashbasicsbyvk_deepsearch.sh|||tool, run as its own process (== deep search of every Settings / Home screen)
+bashbasicsbyvk_timezone.sh|||tool, run as its own process
+bashbasicsbyvk_findsettings.sh|||tool, run as its own process
+bashbasicsbyvk_renamesettings.sh|||tool, run as its own process (Settings > Rename)
+bashbasicsbyvk_chmodsettings.sh|||tool, run as its own process (Settings > Change mode)
+bashbasicsbyvk_deps.sh|||the central dependency installer (asked only when a program is missing)
+bashbasicsbyvk_health.sh|||the health check command
+bashbasicsbyvk_tidy.sh|||the `tidy` command: the template ID of the menu you are on (lazy: only when tidy is typed)
+bashbasicsbyvk_tabmenu.sh|||master template of every tabbed menu (rules, sw, upgrade, fx ...): they call _tm_define when their file loads, so it sits before the first of them
+bashbasicsbyvk_rules.sh|||.r rule book
+bashbasicsbyvk_planetary_resources.sh|||planetary resources, bash flavour: the lock track.sh / favourites.sh take, the daemons' lifecycle helpers; the local daemon is woken after the first paint (@call below)
+bashbasicsbyvk_daemon_cmd.sh|||.dm daemon commands (both daemons)
+bashbasicsbyvk_telemetry.sh|||the daily usage ping: started after the first paint (@call below)
+bashbasicsbyvk_switch.sh|||sw: recents and bookmarks
+@call _bvk_telemetry_start | usage ping: after the first paint (it was a start-up step before)
+@call _pr_wake_local_daemon | local daemon: after the first paint (it used to be a start-up step before it)
+@call _snap_daemon_start | alien daemon: after the first paint
+
+[no]
+bashbasicsbyvk_373QS6.sh.tpl|||data: layout template 373QS6 (templates/, read by the processor; tidy prints the ID)
+bashbasicsbyvk_7P68NA.sh.tpl|||data: layout template 7P68NA (templates/, read by the processor; tidy prints the ID)
+bashbasicsbyvk_7UH852.sh.tpl|||data: layout template 7UH852 (templates/, read by the processor; tidy prints the ID)
+bashbasicsbyvk_JR9TZ5.sh.tpl|||data: layout template JR9TZ5 (templates/, read by the processor; tidy prints the ID)
+bashbasicsbyvk_MG2374.sh.tpl|||data: layout template MG2374 (templates/, read by the processor; tidy prints the ID)
+bashbasicsbyvk_V3PX4Y.sh.tpl|||data: layout template V3PX4Y (templates/, read by the processor; tidy prints the ID)
+bashbasicsbyvk_YWW6WZ.sh.tpl|||data: layout template YWW6WZ (templates/, read by the processor; tidy prints the ID)
+bashbasicsbyvk_4QLVME.sh.tpl|||data: layout template 4QLVME, the run loop (templates/, read by the processor; tidy prints the ID)
+bashbasicsbyvk_apimenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_findmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_resultsmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_fxmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_homemenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_infinitymenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_organisemenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_promptmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_renamemenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_pendingmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_rulesmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_settingsmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_snapshotmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_switchmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_transfermenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_upgrademenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xuimenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_authmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_auth_submenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_auth_usermenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_rbmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_chmmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_xlmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_csmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_nfmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_ghpmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_ghrmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_ghomenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_ghqmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_ghumenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_cshmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_cfwmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_gdpmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_cs_ppmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_ctmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_xui_rumenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_staging_svc.sh|||upload service layer
+bashbasicsbyvk_staging_upload.sh|||up- / c2c- upload
+bashbasicsbyvk_staging_ux.sh|||ux- RBAM share
+bashbasicsbyvk_staging_backup.sh|||bk backup
+bashbasicsbyvk_recovery.sh|||recovery bin + offline snapshots + the isDestructive table (Home → Recovery Bin / Offline Snapshots; Backup type, Snapshot type)
+bashbasicsbyvk_staging_saved.sh|||sv saved surf
+bashbasicsbyvk_staging_snapshot.sh|||sn snapshots (the process that takes them is the alien daemon, next line)
+bashbasicsbyvk_alien_daemon.sh|bashbasicsbyvk_staging_snapshot.sh,bashbasicsbyvk_planetary_resources.sh||the alien daemon: snapshots while o runs (@call _snap_daemon_start in [bg]); NEEDS the snapshot file for its variables
+bashbasicsbyvk_csv.sh|||csv menu
+bashbasicsbyvk_upgrade.sh|||upgrade loop (-u)
+bashbasicsbyvk_version.sh|||version menu (Install / Info) opened by a number in the upgrade loop
+bashbasicsbyvk_api.sh|||api: link manager
+bashbasicsbyvk_pending.sh|||pn: pending uploads menu
+bashbasicsbyvk_functions.sh||bashbasicsbyvk_adf_rename_csv.sh,bashbasicsbyvk_adf_move_csv.sh,bashbasicsbyvk_adf_copy_csv.sh,bashbasicsbyvk_adf_shortcut_csv.sh,bashbasicsbyvk_adf_upload_csv.sh,bashbasicsbyvk_adf_map_csv.sh,bashbasicsbyvk_adf_bookmark_csv.sh,bashbasicsbyvk_adf_delete_common.sh,bashbasicsbyvk_adf_delete_ext.sh,bashbasicsbyvk_adf_delete_date.sh,bashbasicsbyvk_adf_zip_csv.sh,bashbasicsbyvk_adf_unzip_csv.sh,bashbasicsbyvk_adf_delete_csv.sh,bashbasicsbyvk_adf_upload_text_csv.sh,bashbasicsbyvk_adf_import_link.sh,bashbasicsbyvk_adf_selection.sh,bashbasicsbyvk_adf_selected.sh,bashbasicsbyvk_adf_filter.sh,bashbasicsbyvk_adf_gdrive.sh,bashbasicsbyvk_adf_cfwp.sh,bashbasicsbyvk_adf_github.sh,bashbasicsbyvk_adf_cloudshell.sh|fx menu (and the registry the adf_* files fill)
+bashbasicsbyvk_adf_rename_csv.sh|||tool, run as its own process
+bashbasicsbyvk_adf_move_csv.sh|||tool, run as its own process
+bashbasicsbyvk_adf_copy_csv.sh|||tool, run as its own process
+bashbasicsbyvk_adf_shortcut_csv.sh|||tool, run as its own process
+bashbasicsbyvk_adf_upload_csv.sh|||tool, run as its own process
+bashbasicsbyvk_adf_map_csv.sh|||tool, run as its own process
+bashbasicsbyvk_adf_bookmark_csv.sh|||tool, run as its own process
+bashbasicsbyvk_adf_delete_common.sh|||tool, run as its own process
+bashbasicsbyvk_adf_delete_ext.sh|||tool, run as its own process
+bashbasicsbyvk_adf_delete_date.sh|||tool, run as its own process
+bashbasicsbyvk_adf_zip_csv.sh|||tool, run as its own process
+bashbasicsbyvk_adf_unzip_csv.sh|||tool, run as its own process
+bashbasicsbyvk_adf_delete_csv.sh|||tool, run as its own process
+bashbasicsbyvk_adf_upload_text_csv.sh|||tool, run as its own process
+bashbasicsbyvk_adf_import_link.sh|||tool, run as its own process
+bashbasicsbyvk_adf_selection.sh|||tool, run as its own process
+bashbasicsbyvk_adf_selected.sh|||tool, run as its own process
+bashbasicsbyvk_adf_filter.sh|||tool, run as its own process
+bashbasicsbyvk_adf_gdrive.sh|||tool, run as its own process
+bashbasicsbyvk_adf_cfwp.sh|||tool, run as its own process
+bashbasicsbyvk_adf_github.sh|||tool, run as its own process
+bashbasicsbyvk_adf_cloudshell.sh|||fx > cloudshell > launch.cloudshell screens (registered into the fx menu through the WITH column of functions.sh)
+bashbasicsbyvk_udf_io.sh|||UDF export / import
+bashbasicsbyvk_infinity.sh|||i: infinity stones
+bashbasicsbyvk_infinity_run.sh|||Infinity tools run inside the app: _inf_sub (bash tools), _inf_py (python tools, questions asked by the app)
+bashbasicsbyvk_gitpush.sh|||Infinity 4: Git Push, a function of the app
+bashbasicsbyvk_localhost.sh|||Infinity 6: Localhost server, a function of the app
+bashbasicsbyvk_py_audit.sh|||Infinity 3: Python audit, a function of the app
+bashbasicsbyvk_auth.sh|||auth: accounts
+bashbasicsbyvk_xui.sh|||shared screen for rbam / nf / cs
+bashbasicsbyvk_rbam.sh|||rbam: share people
+bashbasicsbyvk_csurf.sh|||cs: cloud surf
+bashbasicsbyvk_ai.sh|||.ai commands
+bashbasicsbyvk_gdrive.sh|bashbasicsbyvk_run.sh,bashbasicsbyvk_transfer.sh,bashbasicsbyvk_staging_archive.sh,bashbasicsbyvk_staging_helpers.sh,bashbasicsbyvk_staging_upload.sh,bashbasicsbyvk_staging_ux.sh,bashbasicsbyvk_staging_buffer.sh,bashbasicsbyvk_carry.sh||Google Drive session layer: wraps native functions, only inert until gd is used
+_3bvk_import_cmd_copy.sh|||import file of a stand-alone tool (its own process, never loaded by o)
+_3bvk_import_deps.sh|||import file of a stand-alone tool (its own process, never loaded by o)
+_3bvk_import_ask.sh|||import file of a stand-alone tool (its own process, never loaded by o)
+_3bvk_import_yn.sh|||import file of a stand-alone tool (its own process, never loaded by o)
+_3bvk_import_filepicker.sh|||import file of a stand-alone tool (its own process, never loaded by o)
+bashbasicsbyvk_api.map|||command-map wiring, read as data
+bashbasicsbyvk_auth.map|||command-map wiring, read as data
+bashbasicsbyvk_auth_sub.map|||command-map wiring, read as data
+bashbasicsbyvk_auth_user.map|||command-map wiring, read as data
+bashbasicsbyvk_cfwp|||tool, run as its own process
+bashbasicsbyvk_cfwp_inventory.py|||python helper, run as a process
+bashbasicsbyvk_cfwp_pages.py|||python helper, run as a process
+bashbasicsbyvk_cmdmap_guide.txt|||data / text
+bashbasicsbyvk_copy|||stand-alone command, run as its own process
+bashbasicsbyvk_create|||stand-alone command, run as its own process
+bashbasicsbyvk_deps.list|||data
+bashbasicsbyvk_deps.py|||python helper, run as a process
+bashbasicsbyvk_fav_lib.py|||python helper, run as a process
+bashbasicsbyvk_track_lib.py|||python helper of the local daemon, run as a process (the twin of bashbasicsbyvk_track.sh)
+bashbasicsbyvk_find.map|||command-map wiring, read as data
+bashbasicsbyvk_results.map|||command-map wiring, read as data
+bashbasicsbyvk_findrep|||tool, run as its own process
+bashbasicsbyvk_fx.map|||command-map wiring, read as data
+bashbasicsbyvk_gd|||tool, run as its own process
+bashbasicsbyvk_gen_sql|||tool, run as its own process
+bashbasicsbyvk_github|||tool, run as its own process
+bashbasicsbyvk_help.txt|||data / text
+bashbasicsbyvk_home.map|||command-map wiring, read as data
+bashbasicsbyvk_index_lib.py|||python helper, run as a process
+bashbasicsbyvk_qbridge.py|||python helper: the python doors ask through the app when run by _inf_py
+bashbasicsbyvk_infinity.map|||command-map wiring, read as data
+bashbasicsbyvk_js_audit|||tool, run as its own process
+bashbasicsbyvk_js_audit_1a.py|||python helper, run as a process
+bashbasicsbyvk_js_audit_1b.py|||python helper, run as a process
+bashbasicsbyvk_js_audit_1c.py|||python helper, run as a process
+bashbasicsbyvk_js_audit_1d.py|||python helper, run as a process
+bashbasicsbyvk_js_audit_1e.py|||python helper, run as a process
+bashbasicsbyvk_js_audit_1f.py|||python helper, run as a process
+bashbasicsbyvk_js_audit_2.py|||python helper, run as a process
+bashbasicsbyvk_js_audit_constants.py|||python helper, run as a process
+bashbasicsbyvk_js_audit_helpers.py|||python helper, run as a process
+bashbasicsbyvk_loadmap.list|||data
+bashbasicsbyvk_loadmap_gen|||tool, run as its own process
+bashbasicsbyvk_loadtime_report|||tool, run as its own process
+bashbasicsbyvk_ask|||tool, run as its own process: THE typed-line prompt (native line editor) for every stand-alone tool
+bashbasicsbyvk_ask.py|||python helper, run as a process: the python door to bashbasicsbyvk_ask
+bashbasicsbyvk_yn|||tool, run as its own process: THE yes/no question (native menu) for every stand-alone tool
+bashbasicsbyvk_yn.py|||python helper, run as a process
+bashbasicsbyvk_choose|||tool, run as its own process: THE one-of-many / many-of-many question (native menu) for every stand-alone tool
+bashbasicsbyvk_choose.py|||python helper, run as a process: the python door to bashbasicsbyvk_choose
+bashbasicsbyvk_filepicker|||tool, run as its own process: THE file / folder picker (the Transfer picker + allow / block rules) for every stand-alone tool
+bashbasicsbyvk_filepicker.py|||python helper, run as a process: the python door to bashbasicsbyvk_filepicker
+bashbasicsbyvk_pickfilter.sh|||the allow / block rules and the runner of the python file picker; loaded by the door (its own process) or by the app when a python tool asks (_inf_q_filepicker)
+bashbasicsbyvk_lt.py|||python helper, run as a process
+bashbasicsbyvk_main.map|||command-map wiring, read as data
+bashbasicsbyvk_mapgen|||tool, run as its own process
+bashbasicsbyvk_tidy_gen|||tool, run as its own process (template IDs of the menus)
+bashbasicsbyvk_menus.list|||data
+bashbasicsbyvk_tidy.list|||data: the template ID of every menu (bashbasicsbyvk_tidy_gen)
+bashbasicsbyvk_open|||stand-alone command, run as its own process
+bashbasicsbyvk_organise.map|||command-map wiring, read as data
+bashbasicsbyvk_imgview|||tool, run as its own process: Run on an image draws it in the terminal (half-blocks, Pillow)
+bashbasicsbyvk_handoff|||tool, run as its own process: hands a file to the desktop of the machine (phone, Mac, WSL, Linux with a screen); View, Share, Run on a document and the help index call it
+bashbasicsbyvk_pending.map|||command-map wiring, read as data
+bashbasicsbyvk_polyglot|||tool, run as its own process
+bashbasicsbyvk_polyglot.md|||data / text
+bashbasicsbyvk_polyglot_constants.py|||python helper, run as a process
+bashbasicsbyvk_polyglot_crawler.py|||python helper, run as a process
+bashbasicsbyvk_polyglot_embeddings.py|||python helper, run as a process
+bashbasicsbyvk_polyglot_extractor.py|||python helper, run as a process
+bashbasicsbyvk_polyglot_languages.py|||python helper, run as a process
+bashbasicsbyvk_polyglot_metrics.py|||python helper, run as a process
+bashbasicsbyvk_polyglot_normalize.py|||python helper, run as a process
+bashbasicsbyvk_polyglot_pipeline.py|||python helper, run as a process
+bashbasicsbyvk_polyglot_report.py|||python helper, run as a process
+bashbasicsbyvk_polyglot_similarity.py|||python helper, run as a process
+bashbasicsbyvk_polyglot_ui.py|||python helper, run as a process
+bashbasicsbyvk_polyglot_verify.py|||python helper, run as a process
+bashbasicsbyvk_polyglot_xlsx.py|||python helper, run as a process
+bashbasicsbyvk_prompt.map|||command-map wiring, read as data
+bashbasicsbyvk_local_daemon|||tool, run as its own process (the local daemon)
+bashbasicsbyvk_planetary_resources.py|||python helper of both the local daemon and its libs, run as a process (the twin of bashbasicsbyvk_planetary_resources.sh)
+bashbasicsbyvk_planetary_versions.list|||data: the version of each daemon, read by both flavours of planetary resources
+bashbasicsbyvk_recover|||tool, run as its own process
+bashbasicsbyvk_recover_api.py|||python helper, run as a process
+bashbasicsbyvk_recover_creds.py|||python helper, run as a process
+bashbasicsbyvk_recover_jslex.py|||python helper, run as a process
+bashbasicsbyvk_recover_names.py|||python helper, run as a process
+bashbasicsbyvk_recover_project.py|||python helper, run as a process
+bashbasicsbyvk_recover_unbundle.py|||python helper, run as a process
+bashbasicsbyvk_recover_util.py|||python helper, run as a process
+bashbasicsbyvk_recover_wasm.py|||python helper, run as a process
+bashbasicsbyvk_recover_worker.py|||python helper, run as a process
+bashbasicsbyvk_recover_wrangler.py|||python helper, run as a process
+bashbasicsbyvk_rename.map|||command-map wiring, read as data
+bashbasicsbyvk_rules.map|||command-map wiring, read as data
+bashbasicsbyvk_sast|||stand-alone command, run as its own process
+bashbasicsbyvk_sys|||stand-alone command (sys, and sys --device for the dependency installer), run as its own process
+bashbasicsbyvk_select_expr|||tool, run as its own process
+bashbasicsbyvk_settings.map|||command-map wiring, read as data
+bashbasicsbyvk_snapshot.map|||command-map wiring, read as data
+bashbasicsbyvk_staging_jslib.js|||data / text
+bashbasicsbyvk_staging_pending_xfer|||tool, run as its own process
+bashbasicsbyvk_staging_ux_crypto|||tool, run as its own process
+bashbasicsbyvk_switch.map|||command-map wiring, read as data
+bashbasicsbyvk_transfer.map|||command-map wiring, read as data
+bashbasicsbyvk_upgrade.map|||command-map wiring, read as data
+bashbasicsbyvk_upgrade_install|||tool, run as its own process
+bashbasicsbyvk_xtract|||tool, run as its own process
+bashbasicsbyvk_xtract.md|||data / text
+bashbasicsbyvk_xui.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_cs.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_ghp.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_ghr.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_gho.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_ghq.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_ghu.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_csh.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_cfw.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_gdp.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_cs_pp.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_ct.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_ru.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_nf.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_rb.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_chm.map|||command-map wiring, read as data
+bashbasicsbyvk_xui_xl.map|||command-map wiring, read as data
+
+bashbasicsbyvk_exclude.sh|bashbasicsbyvk_track.sh||xl: the exclude list of Recents and of the = / == filters (rules engine + tabbed screen); loaded by the first xl, by a Recents build that has a rule, or by a filter that has one
+bashbasicsbyvk_xlr8.sh|||workflows: reads the xlr8 language; loaded by the first wf / start_record
+bashbasicsbyvk_wf.sh|bashbasicsbyvk_xlr8.sh||workflows: record, run, list; the prompt hooks call it only while BVK_WF_DIR is set
+bashbasicsbyvk_wf_when.txt|||data: the questions the app does not always ask; the recorder writes them inside if asked ... end if
+xlr8.txt|||data: the xlr8 guide for a user's own AI agent (script/agents_guide/xlr8.txt, named in llms.txt); every example in it is parsed by tests/pty/fast/engine/xlr8_guide.sh
+filepicker.txt|||data: the file picker guide for a user's own AI agent (script/agents_guide/filepicker.txt, named in llms.txt); every example in it is parsed by tests/pty/fast/engine/filepicker_guide.sh
+bashbasicsbyvk_buffers.map|||command-map wiring, read as data
+bashbasicsbyvk_buffersmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_bufone.map|||command-map wiring, read as data
+bashbasicsbyvk_bufonemenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_bufset.map|||command-map wiring, read as data
+bashbasicsbyvk_bufsetmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)

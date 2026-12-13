@@ -1,0 +1,198 @@
+#!/usr/bin/env bash
+
+MAX_OSC52_BYTES=1024
+
+# Everything this script creates in /tmp is private to the current user.
+umask 077
+
+TEMP_MODE=false
+FILE=""
+ENC_FILE=""
+cleanup() {
+    [ -n "$ENC_FILE" ] && rm -f "$ENC_FILE"
+    [ "$TEMP_MODE" = true ] && [ -n "$FILE" ] && rm -f "$FILE"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+# Shared endpoint (WORKER_URL), curl hardening (_BB_CURL_OPTS) and _bb_* helpers (+ auth for the credentials):
+# everything comes from the import file (flat pip install: it sits next to this script on PATH).
+# shellcheck disable=SC1090
+source "_3bvk_import_cmd_copy.sh" || { echo "❌ Error: cannot load _3bvk_import_cmd_copy.sh (reinstall bashbasicsbyvk)." >&2; exit 1; }
+
+if [ -n "$1" ]; then
+
+    if [ ! -f "$1" ]; then
+        echo "❌ Error: File '$1' not found."
+        exit 1
+    fi
+
+    FILE="$1"
+
+else
+
+    if [ -t 0 ]; then
+        echo "Usage:"
+        echo "  bashbasicsbyvk_copy <filename>"
+        echo "  cat file.txt | bashbasicsbyvk_copy"
+        echo "  echo hello | bashbasicsbyvk_copy"
+        exit 1
+    fi
+
+    FILE=$(mktemp)
+    TEMP_MODE=true
+
+    cat > "$FILE"
+fi
+
+FILE_SIZE=$(stat -c%s "$FILE")
+
+if command -v pbcopy &> /dev/null; then
+    COPY_CMD="pbcopy"
+
+elif command -v clip.exe &> /dev/null; then
+    COPY_CMD="clip.exe"
+
+elif command -v wl-copy &> /dev/null; then
+    COPY_CMD="wl-copy"
+
+elif command -v xclip &> /dev/null; then
+    COPY_CMD="xclip -selection clipboard"
+
+elif command -v termux-clipboard-set &> /dev/null; then
+    COPY_CMD="termux-clipboard-set"
+
+else
+
+    if [ "$FILE_SIZE" -le "$MAX_OSC52_BYTES" ]; then
+        COPY_CMD="osc52-direct"
+    else
+        COPY_CMD="worker-bridge"
+    fi
+fi
+
+if [[ "$COPY_CMD" != "osc52-direct" && "$COPY_CMD" != "worker-bridge" ]]; then
+
+    cat "$FILE" | eval "$COPY_CMD"
+
+    echo "💫 Success: Copied via $COPY_CMD."
+
+elif [ "$COPY_CMD" == "osc52-direct" ]; then
+
+    _bb_osc52_copy < "$FILE"
+
+    echo "💫 Success: Small file (<1KB) copied via OSC52."
+
+else
+
+    if ! _dep_need -c "Copying a large file through the cloud bridge" cmd.copy; then
+        [ "$TEMP_MODE" = true ] && rm -f "$FILE"
+        exit 1
+    fi
+
+    if ! _bb_get_credentials; then
+        [ "$TEMP_MODE" = true ] && rm -f "$FILE"
+        exit 1
+    fi
+
+    echo "🔐 Encrypting locally (key never leaves this machine)..."
+
+    KEY=$(node -e "process.stdout.write(require('crypto').randomBytes(32).toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+\$/,''))")
+
+    if [[ ! "$KEY" =~ ^[A-Za-z0-9_-]{43}$ ]]; then
+        echo "❌ Error: Local encryption key generation failed."
+        [ "$TEMP_MODE" = true ] && rm -f "$FILE"
+        exit 1
+    fi
+
+    ENC_FILE=$(mktemp)
+
+    BB_KEY="$KEY" node -e '
+        const fs = require("fs"), crypto = require("crypto");
+        const key = Buffer.from(process.env.BB_KEY.replace(/-/g,"+").replace(/_/g,"/"), "base64");
+        const data = fs.readFileSync(process.argv[1]);
+        const iv = crypto.randomBytes(12);
+        const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+        cipher.setAAD(Buffer.from("bbvk2|copy", "utf8"));   // binds this ciphertext to its role
+        const ct = Buffer.concat([cipher.update(data), cipher.final()]);
+        const tag = cipher.getAuthTag();
+        process.stdout.write(Buffer.concat([iv, ct, tag]));
+    ' "$FILE" > "$ENC_FILE"
+
+    echo "⛅ Uploading encrypted content..."
+
+    CREDITS_DEDUCTED=""
+    CREDITS_BALANCE=""
+    ATTEMPT=0
+
+    while :; do
+        ATTEMPT=$((ATTEMPT + 1))
+
+        HDRFILE=$(mktemp)
+        CFG=$({ _bb_auth_cfg; _bb_link_cfg; })
+        RESPONSE=$(curl -s "${_BB_CURL_OPTS[@]}" -K - -D "$HDRFILE" -w "\n%{http_code}" \
+            -H "Expect:" \
+            -X PUT \
+            --data-binary "@$ENC_FILE" \
+            "$WORKER_URL/copy" <<<"$CFG")
+
+        HTTP_STATUS=$(echo "$RESPONSE" | tail -n 1)
+        BODY=$(echo "$RESPONSE" | sed '$d')
+
+        if [ "$HTTP_STATUS" == "201" ]; then
+            RAW_URL="$BODY"
+            CREDITS_DEDUCTED=$(grep -i '^X-Credits-Deducted:' "$HDRFILE" | tr -d '\r' | cut -d' ' -f2-)
+            CREDITS_BALANCE=$(grep -i '^X-Credits-Balance:' "$HDRFILE" | tr -d '\r' | cut -d' ' -f2-)
+            LINK_EXPIRES=$(grep -i '^X-Link-Expires:' "$HDRFILE" | tr -d '\r' | cut -d' ' -f2-)
+            rm -f "$HDRFILE"
+            break
+        fi
+        rm -f "$HDRFILE"
+
+        # 401 = saved credentials are wrong; retrying reloads the same profile, so report once and stop.
+        if [ "$HTTP_STATUS" == "401" ]; then
+            MSG=$(_bb_json_get "$BODY" message)
+            echo "❌ ${MSG:-Authentication failed.}"
+            echo "🔁 Fix the active user with  -auth  inside 'o', then try again."
+            rm -f "$ENC_FILE"
+            [ "$TEMP_MODE" = true ] && rm -f "$FILE"
+            exit 1
+        fi
+
+        echo "❌ Error: $(_bb_fail_reason "$BODY" "$HTTP_STATUS")"
+        rm -f "$ENC_FILE"
+        [ "$TEMP_MODE" = true ] && rm -f "$FILE"
+        exit 1
+    done
+
+    rm -f "$ENC_FILE"
+
+    FINAL_URL="${RAW_URL}#k=${KEY}"
+    _bb_key_remember "$FINAL_URL"     # lets the api loop copy this link again later
+
+    _bb_osc52_copy "$FINAL_URL"
+
+    clear
+
+    echo "💫 Success: Sync link copied to clipboard (key embedded after #)."
+    echo "-------------------------------------------"
+    echo "Link: $FINAL_URL"
+    [ -n "$CREDITS_DEDUCTED" ] && _bb_credits "$CREDITS_DEDUCTED" "$CREDITS_BALANCE"
+    _bb_print_expiry "$LINK_EXPIRES"
+    echo "-------------------------------------------"
+
+    if [ "${FILEAPI_BASHBASICS_OPEN:-0}" = "1" ]; then
+        (
+            open "$FINAL_URL" \
+            || xdg-open "$FINAL_URL" \
+            || termux-open-url "$FINAL_URL"
+        ) &> /dev/null &
+    else
+        echo "📜  Not auto-opened (the browser viewer runs server-delivered code that could read the key)."
+        echo "   Use 'do-' to decrypt locally, or export FILEAPI_BASHBASICS_OPEN=1 to auto-open."
+    fi
+fi
+
+if [ "$TEMP_MODE" = true ]; then
+    rm -f "$FILE"
+fi

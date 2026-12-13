@@ -1,0 +1,12 @@
+1. ISSUE IN BRIEF
+Follow-up of BB-131220260718-2 (hold / free). Hold mode was built wrong: free was a separate mode, nothing could be tapped, q did not leave it, a held row could not be unheld and held rows were drawn with a + mark. Wanted: ONE hold mode with two radio options inside it (hold = the arrows select, free = the arrows only navigate), switched by a tap, click or typed word; q leaves hold mode; landing on an already held row unholds it; held rows lit with the selection highlighter.
+
+1. HOW DID YOU DEBUG
+Read only, then probed pieces without the app: sourced select.sh with stub items (hold, hold, hold, land on 2 again: 2 leaves selection.list; the lit-row test is true for held rows and the cursor row only), and ran _bvk_mouse_hdr_hit on the radio row with stubs (taps on the hold part give __hold_hold__, on the free part __hold_free__, on the hint text nothing). Read _rc_click, _bvk_mouse_hdr_hit, _vp_mark_sel, _vp_repaint_row and the main loop case in `o`; the command gate passes any word starting with __ (cmdmap.sh).
+
+1. CAUSE
+The first version treated free as its own typed mode, had no tap target, handled q only as quit, only ever added to the selection, and reused the + mark of the .s selection.
+
+1. FIX
+bashbasicsbyvk_select.sh: _hold_on_move toggles (hold or unhold), _hold_del, _hold_is_hl (cursor row + held rows, the highlighter of an s- selection), radio row `📌 Hold:  [o] hold   [ ] free   (q = leave)`, handle_hold_cmd takes hold, free, __hold_hold__, __hold_free__, __hold_off__. bashbasicsbyvk_mouse.sh: _bvk_mouse_hdr_hit knows the radio row (hold part / free part). bashbasicsbyvk_browse.sh: _rc_click accepts the tap as a sentinel word and does not echo it. bashbasicsbyvk_viewport.sh: _vp_mark_sel draws no + in hold mode. `o`: q while in hold mode becomes __hold_off__ (the next q quits), hold-mode highlighter set at each draw, free typed only inside hold mode. maincommands.sh: descriptions, `_hold_is_on` and `_dp_when main _hold_is_on free` (R22a step 3). Map lines, command docs regenerated.
+Lesson: when the owner describes a mode, ask which words are states of it and which are separate modes before naming commands.

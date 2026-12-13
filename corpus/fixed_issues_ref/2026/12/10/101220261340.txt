@@ -1,0 +1,25 @@
+1. ISSUE IN BRIEF
+Find results (the hits list of Find) were lost after opening a file hit. Select a hit, open its menu (Edit, View, Info...), press u: the plain folder view came back instead of the same hits with the find header.
+
+1. HOW DID YOU DEBUG
+Read-only first: _find_step_results (bashbasicsbyvk_find.sh) calls `_results_view -p handle_selection`; read _results_view (bashbasicsbyvk_results.sh), handle_selection (browse.sh), handle_file (run.sh), _xui_enter / _xui_leave. Then ran pty fast results_screen once, with a new section 9 (file hit, u, same hits back; Info, u, hits still there; u on results releases). Section 9 passes. The same test fails in section 8 ("cc on a plain find screen does not list a") on an untouched copy of the archive too, so that finding is not from this change. Static suite run once: structure (labels:n), footer and intent (25 s timeout) are red; none touch results.sh. loadmap --check shows 5 problems about bashbasicsbyvk_filter.sh that exist in the untouched archive; they stop loadmap_gen --write, so no function was added (stubs stay valid).
+
+1. CAUSE
+After the row handler returned, _results_view always did rc=0 / break / _xui_leave and cleared _RES_LIST and _RES_HDR. The find step then returned, and the flow fell back to the folder view. The results screen did not outlive one file menu.
+
+1. FIX
+bashbasicsbyvk_results.sh, _results_view only: with a handler (-p), a file hit no longer releases the screen. After the handler returns, the same hits are loaded again (one reload block at the top of the loop, so first draw and redraw cannot drift), with the same row highlighted. Hits that no longer exist (deleted or renamed in their menu) drop out and the "(N result(s))" in the header follows. The screen is released only by u / q on it, by a folder hit (the handler moved $path), by an unwind (home, go to parent folder: _BVK_TO_MAIN), or when no hit is left (rc 1). Screens without a handler (previews, csv, select, shortcut registry) behave as before. tests/pty/fast/menus/results/pty_test.py: section 9.
+Lesson: a loop that borrows the viewport must put its own state back after any handler that may have used it.
+
+2. ISSUE IN BRIEF
+Lists that should stay on screen died on a row number. On .s.show (the selection list) and the shortcut registry list, typing a row number turned the list into "(no items)". Also, a "=" filter typed on the Find results screen was lost after a file hit's menu.
+
+2. HOW DID YOU DEBUG
+Audit of every list screen that opens a file: handle_file callers (switch tabs, fx udf, main loop) are loops that keep reading, and the generic _filter_keep_* rule restores their "=" filter; probed main "=" filter and the Switch favourites tab live: both survive. Then all _RES_LIST users: find, find preview, csv picker, .s.show, shortcut registry. The last two call `while _results_view; do :; done`. Reproduced on the untouched archive in a pty: .s.ext txt, .s.show, 1 gives "(no items)". The results filter loss was seen in a pty probe right after fix 1. Verified after the fix with pty section 10 and 11.
+
+2. CAUSE
+_results_view clears _RES_LIST, _RES_HDR and _RES_ROOT when it returns, so calling it again in a loop (the callers' way of "the list stays") draws an empty list. Separately, fix 1 reloaded the full list while _filter_query was still set, so _filter_keep_restore (which skips a loop that "kept its filter itself") never re-applied it; and the picked row was found by its filtered row number against the full list.
+
+2. FIX
+bashbasicsbyvk_results.sh: new option -k (read-only list: a row number opens nothing, the same list is drawn again, only u / q leave). The reload block calls _filter_reset_state first, so the keep rule puts a "=" filter back; the picked hit is found by its path. bashbasicsbyvk_select.sh (_sel_cmd_show) and bashbasicsbyvk_staging_shortcut_registry.sh now call `_results_view -k`. Pty sections 10 and 11. No new function, so the loadmap stubs are unchanged.
+Lesson: a screen that clears its input on exit must never be re-called to keep it; give it a keep mode.

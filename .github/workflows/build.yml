@@ -1,0 +1,290 @@
+name: BashBasics Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  # ── macOS engines: built on a real Mac (Apple clang), handed to the Linux job below, which commits everything in one go ────────
+  build-darwin:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build bvk-ls and bvk-fr (darwin)
+        run: |
+          for e in ls fr; do
+            (cd "script/file/engine/native/bvk-$e" && chmod +x bashbasicsbyvk_build.sh && BVK_ONLY=darwin REQUIRE_DARWIN=1 ./bashbasicsbyvk_build.sh)
+          done
+
+      - name: Verify darwin engines
+        run: |
+          set -x
+          cd script/file/engine/native
+          for e in ls fr; do
+            file "bvk-$e/bvk-$e-darwin-arm64" | grep -q "Mach-O 64-bit executable arm64"
+            file "bvk-$e/bvk-$e-darwin-amd64" | grep -q "Mach-O 64-bit executable x86_64"
+          done
+          # the arm64 build runs natively on this runner: same self-test + protocol number the app checks
+          test "$(./bvk-fr/bvk-fr-darwin-arm64 selftest)" = "bvk-fr ok"
+          test "$(./bvk-fr/bvk-fr-darwin-arm64 proto)" = "1"
+          ./bvk-ls/bvk-ls-darwin-arm64 count "$HOME" 0 > /dev/null
+          # the x86_64 build needs Rosetta; check it when the runner has it, never fail the build for its absence
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            test "$(arch -x86_64 ./bvk-fr/bvk-fr-darwin-amd64 selftest)" = "bvk-fr ok"
+          fi
+
+      - name: Hand the darwin engines to the commit job
+        uses: actions/upload-artifact@v4
+        with:
+          name: darwin-engines
+          path: |
+            script/file/engine/native/bvk-ls/bvk-ls-darwin-*
+            script/file/engine/native/bvk-fr/bvk-fr-darwin-*
+          if-no-files-found: error
+
+  build:
+    needs: build-darwin
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install cross-compilers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            gcc-aarch64-linux-gnu \
+            gcc-x86-64-linux-gnu \
+            gcc-arm-linux-gnueabihf \
+            libc6-dev-armhf-cross \
+            gcc-i686-linux-gnu \
+            libc6-dev-i386-cross
+
+      # zig cc cross-compiles the FreeBSD C engines (no FreeBSD machine needed).
+      # Needs Zig >= 0.15: FreeBSD libc headers/stubs are not bundled in 0.13/0.14 (the 'stdio.h' file not found failure).
+      # setup-zig@v2 is required: Zig >= 0.14.1 renamed its tarballs (zig-x86_64-linux-*), which v1 cannot download (404).
+      - name: Set up Zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.15.2
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: false
+
+      # ── bvk-ls: the C drill engine ─────────────────────────────────────────
+      - name: Build bvk-ls
+        working-directory: script/file/engine/native/bvk-ls
+        run: |
+          chmod +x bashbasicsbyvk_build.sh
+          BVK_ONLY="linux android freebsd" REQUIRE_ANDROID=1 REQUIRE_FREEBSD=1 ./bashbasicsbyvk_build.sh
+
+      - name: Verify bvk-ls
+        working-directory: script/file/engine/native/bvk-ls
+        run: |
+          file bvk-ls-linux-arm64
+          file bvk-ls-linux-amd64
+          file bvk-ls-linux-arm
+          file bvk-ls-linux-386
+          file bvk-ls-freebsd-amd64
+          file bvk-ls-android-arm64
+          file bvk-ls-android-amd64
+          file bvk-ls-android-arm
+
+          file bvk-ls-linux-386 | grep -Eq "Intel (80386|i386)"
+          file bvk-ls-freebsd-amd64 | grep -q "FreeBSD"
+          # a 32-bit static binary runs on the 64-bit runner kernel
+          ./bvk-ls-linux-386 count . 0 > /dev/null
+
+          # Android's linker needs PT_PHDR + PT_INTERP.
+          # A glibc static-pie has neither.
+          readelf -lW bvk-ls-android-arm64 | grep -q PHDR
+          readelf -lW bvk-ls-android-arm64 | grep -q INTERP
+
+      # ── bvk-fr: the C find & replace engine (find · preview · apply) ───────
+      - name: Build bvk-fr
+        working-directory: script/file/engine/native/bvk-fr
+        run: |
+          chmod +x bashbasicsbyvk_build.sh
+          BVK_ONLY="linux android freebsd" REQUIRE_ANDROID=1 REQUIRE_FREEBSD=1 ./bashbasicsbyvk_build.sh
+
+      - name: Verify bvk-fr
+        working-directory: script/file/engine/native/bvk-fr
+        run: |
+          file bvk-fr-linux-arm64
+          file bvk-fr-linux-amd64
+          file bvk-fr-linux-arm
+          file bvk-fr-linux-386
+          file bvk-fr-freebsd-amd64
+          file bvk-fr-android-arm64
+          file bvk-fr-android-amd64
+          file bvk-fr-android-arm
+
+          set -x   # the last command shown before an error is the assertion that failed
+
+          file bvk-fr-linux-386 | grep -Eq "Intel (80386|i386)"
+          file bvk-fr-freebsd-amd64 | grep -q "FreeBSD"
+          test "$(./bvk-fr-linux-386 selftest)" = "bvk-fr ok"
+
+          # Android's linker needs PT_PHDR + PT_INTERP (same rule as bvk-ls)
+          readelf -lW bvk-fr-android-arm64 > /tmp/fr-android-phdr.txt
+          grep -q PHDR /tmp/fr-android-phdr.txt
+          grep -q INTERP /tmp/fr-android-phdr.txt
+
+          # run the one we can run on this machine: the same self-test + protocol number the app checks
+          test "$(./bvk-fr-linux-amd64 selftest)" = "bvk-fr ok"
+          test "$(./bvk-fr-linux-amd64 proto)" = "1"
+
+          # a real recursive find & replace on a scratch tree: "[c]" is plain text (not a glob), names and contents both
+          bin="$PWD/bvk-fr-linux-amd64"
+          w="$(mktemp -d)"; mkdir -p "$w/t/sub"
+          printf 'a [c] b\n' > "$w/t/sub/hello [c].txt"
+          printf 'a c b\n'   > "$w/t/c.txt"
+          printf '[c]\0X\0' > "$w/rules"
+          "$bin" apply --root "$w/t" --rules "$w/rules" --scope both --depth rec --case exact --regex 0 --word 0 \
+                 --hidden 0 --vcs 0 --target both --binary 0 --maxsize 0 --threads 0 --limit 10 \
+                 --out "$w/out" --stats "$w/stats" --log "$w/log" > /dev/null
+          test "$(cat "$w/t/sub/hello X.txt")" = "a X b"
+          test "$(cat "$w/t/c.txt")" = "a c b"
+          grep -q '^names_renamed=1$' "$w/stats"
+          grep -q '^files_changed=1$' "$w/stats"
+
+      # ── bvk-xfer: the Go FileAPI engine (pack · send · jget · netcheck) ─────
+      - name: Vet bvk-xfer (every OS / CPU it is built for)
+        working-directory: script/file/engine/native/bvk-xfer
+        run: |
+          for t in linux/amd64 linux/arm64 linux/arm linux/386 darwin/amd64 darwin/arm64 freebsd/amd64; do
+            echo "go vet $t"
+            CGO_ENABLED=0 GOOS="${t%/*}" GOARCH="${t#*/}" go vet ./...
+          done
+
+      - name: Build bvk-xfer
+        working-directory: script/file/engine/native/bvk-xfer
+        run: |
+          chmod +x bashbasicsbyvk_build.sh
+          REQUIRE_ANDROID=1 ./bashbasicsbyvk_build.sh
+
+      - name: Verify bvk-xfer
+        working-directory: script/file/engine/native/bvk-xfer
+        run: |
+          file bvk-xfer-linux-arm64
+          file bvk-xfer-linux-amd64
+          file bvk-xfer-linux-arm
+          file bvk-xfer-linux-386
+          file bvk-xfer-darwin-amd64
+          file bvk-xfer-darwin-arm64
+          file bvk-xfer-freebsd-amd64
+          file bvk-xfer-android-arm64
+          file bvk-xfer-android-amd64
+          file bvk-xfer-android-arm
+
+          set -x   # the last command shown before an error is the assertion that failed
+
+          # the linux builds are pure Go: fully static, runnable anywhere
+          file bvk-xfer-darwin-arm64 | grep -Eq "Mach-O 64-bit (executable arm64|arm64 executable)"
+          file bvk-xfer-darwin-amd64 | grep -Eq "Mach-O 64-bit (executable x86_64|x86_64 executable)"
+          file bvk-xfer-freebsd-amd64 | grep -q "FreeBSD"
+          test "$(./bvk-xfer-linux-386 selftest)" = "bvk-xfer ok"
+
+          for a in amd64 arm64 arm 386; do
+            desc="$(file "bvk-xfer-linux-$a")"
+            case "$desc" in *"statically linked"*) ;; *) echo "bvk-xfer-linux-$a is not static"; exit 1 ;; esac
+          done
+
+          # the Android builds (NDK) are normal bionic executables: they need PT_PHDR + PT_INTERP
+          # (output goes to a file first: `readelf | grep -q` can die of SIGPIPE under pipefail)
+          readelf -lW bvk-xfer-android-arm64 > /tmp/android-phdr.txt
+          grep -q PHDR /tmp/android-phdr.txt
+          grep -q INTERP /tmp/android-phdr.txt
+
+          # run the one we can run on this machine: it must pass the same self-test the app uses
+          test "$(./bvk-xfer-linux-amd64 selftest)" = "bvk-xfer ok"
+          j="$(printf '{"a":"x\\u2014y"}' | ./bvk-xfer-linux-amd64 jget a)"
+          test "$j" = "x—y"
+
+          # a real pack on a scratch folder: key (43 chars), cipher size, blob count; blob0 + manifest.enc written
+          bin="$PWD/bvk-xfer-linux-amd64"
+          w="$(mktemp -d)"; mkdir -p "$w/s" "$w/o"
+          printf 'hello\n' > "$w/s/a.txt"
+          out="$(cd "$w/s" && printf './a.txt\0' | "$bin" pack --out "$w/o" --name t.tar.gz --rc "$w/rc")"
+          key="$(printf '%s\n' "$out" | sed -n 1p)"
+          nb="$(printf '%s\n' "$out" | sed -n 3p)"
+          test "${#key}" -eq 43
+          test "$nb" = 1
+          test -f "$w/o/blob0"
+          test -f "$w/o/manifest.enc"
+
+      - name: Fetch the darwin engines built on the Mac
+        uses: actions/download-artifact@v4
+        with:
+          name: darwin-engines
+          path: script/file/engine/native
+
+      - name: Mark engines executable
+        run: chmod +x script/file/engine/native/bvk-*/bvk-*-*-*
+
+      # every machine type gets a wheel with exactly its own three binaries, tagged for its platform (never py3-none-any)
+      - name: Verify one wheel per machine type
+        run: |
+          python3 -m pip install --upgrade setuptools wheel
+          bash tests/pty/fast/engine/wheel_target.sh
+          bash tests/pty/fast/engine/engine_target.sh
+
+      - name: Commit generated binaries
+        run: |
+          git config user.name "BashBasics Builder"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add \
+            script/file/engine/native/bvk-ls/bvk-ls-linux-arm64 \
+            script/file/engine/native/bvk-ls/bvk-ls-linux-amd64 \
+            script/file/engine/native/bvk-ls/bvk-ls-linux-arm \
+            script/file/engine/native/bvk-ls/bvk-ls-linux-386 \
+            script/file/engine/native/bvk-ls/bvk-ls-darwin-arm64 \
+            script/file/engine/native/bvk-ls/bvk-ls-darwin-amd64 \
+            script/file/engine/native/bvk-ls/bvk-ls-freebsd-amd64 \
+            script/file/engine/native/bvk-ls/bvk-ls-android-arm64 \
+            script/file/engine/native/bvk-ls/bvk-ls-android-amd64 \
+            script/file/engine/native/bvk-ls/bvk-ls-android-arm \
+            script/file/engine/native/bvk-fr/bvk-fr-linux-arm64 \
+            script/file/engine/native/bvk-fr/bvk-fr-linux-amd64 \
+            script/file/engine/native/bvk-fr/bvk-fr-linux-arm \
+            script/file/engine/native/bvk-fr/bvk-fr-linux-386 \
+            script/file/engine/native/bvk-fr/bvk-fr-darwin-arm64 \
+            script/file/engine/native/bvk-fr/bvk-fr-darwin-amd64 \
+            script/file/engine/native/bvk-fr/bvk-fr-freebsd-amd64 \
+            script/file/engine/native/bvk-fr/bvk-fr-android-arm64 \
+            script/file/engine/native/bvk-fr/bvk-fr-android-amd64 \
+            script/file/engine/native/bvk-fr/bvk-fr-android-arm \
+            script/file/engine/native/bvk-xfer/bvk-xfer-linux-arm64 \
+            script/file/engine/native/bvk-xfer/bvk-xfer-linux-amd64 \
+            script/file/engine/native/bvk-xfer/bvk-xfer-linux-arm \
+            script/file/engine/native/bvk-xfer/bvk-xfer-linux-386 \
+            script/file/engine/native/bvk-xfer/bvk-xfer-darwin-arm64 \
+            script/file/engine/native/bvk-xfer/bvk-xfer-darwin-amd64 \
+            script/file/engine/native/bvk-xfer/bvk-xfer-freebsd-amd64 \
+            script/file/engine/native/bvk-xfer/bvk-xfer-android-arm64 \
+            script/file/engine/native/bvk-xfer/bvk-xfer-android-amd64 \
+            script/file/engine/native/bvk-xfer/bvk-xfer-android-arm
+
+          if ! git diff --cached --quiet; then
+            COMMIT_MESSAGE="$(git log -1 --format=%s)"
+
+            git commit -m "${COMMIT_MESSAGE}"
+
+            git push origin HEAD:main
+          else
+            echo "No binary changes detected. Skipping commit."
+          fi

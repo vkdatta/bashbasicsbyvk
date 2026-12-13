@@ -1,0 +1,129 @@
+# bashbasicsbyvk_fx.map — wiring for the 'fx' menu
+@menu   fx
+@func   functions_menu
+@kind   menu
+@back   u
+@parent main
+
+fx         .mapto()  fx         from bashbasicsbyvk_fxmenucommands.sh
+sw         .mapto()  sw         from bashbasicsbyvk_fxmenucommands.sh
+q          .mapto()  q          from bashbasicsbyvk_fxmenucommands.sh
+-h         .mapto()  -h         from bashbasicsbyvk_fxmenucommands.sh
+u          .mapto()  u          from bashbasicsbyvk_fxmenucommands.sh
+fs          .mapto()  fs          from bashbasicsbyvk_fxmenucommands.sh
+c          .mapto()  c          from bashbasicsbyvk_fxmenucommands.sh
+d          .mapto()  d          from bashbasicsbyvk_fxmenucommands.sh
+l-         .mapto()  l-         from bashbasicsbyvk_fxmenucommands.sh
+ul-        .mapto()  ul-        from bashbasicsbyvk_fxmenucommands.sh
+t          .mapto()  t          from bashbasicsbyvk_fxmenucommands.sh
+z          .mapto()  z          from bashbasicsbyvk_fxmenucommands.sh
+r          .mapto()  r          from bashbasicsbyvk_fxmenucommands.sh
+f          .mapto()  f          from bashbasicsbyvk_fxmenucommands.sh
+s          .mapto()  s          from bashbasicsbyvk_fxmenucommands.sh
+disk       .mapto()  disk       from bashbasicsbyvk_fxmenucommands.sh
+ram        .mapto()  ram        from bashbasicsbyvk_fxmenucommands.sh
+rf         .mapto()  rf         from bashbasicsbyvk_fxmenucommands.sh
+d-         .mapto()  d-         from bashbasicsbyvk_fxmenucommands.sh
+v-         .mapto()  v-         from bashbasicsbyvk_fxmenucommands.sh
+p-         .mapto()  p-         from bashbasicsbyvk_fxmenucommands.sh
+c-         .mapto()  c-         from bashbasicsbyvk_fxmenucommands.sh
+m-         .mapto()  m-         from bashbasicsbyvk_fxmenucommands.sh
+s-         .mapto()  s-         from bashbasicsbyvk_fxmenucommands.sh
+k-         .mapto()  k-         from bashbasicsbyvk_fxmenucommands.sh
+e-         .mapto()  e-         from bashbasicsbyvk_fxmenucommands.sh
+ux         .mapto()  ux         from bashbasicsbyvk_fxmenucommands.sh
+udf.export .mapto()  udf.export from bashbasicsbyvk_fxmenucommands.sh
+ui         .mapto()  ui         from bashbasicsbyvk_fxmenucommands.sh
+udf.import .mapto()  udf.import from bashbasicsbyvk_fxmenucommands.sh
+h          .mapto()  h          from bashbasicsbyvk_maincommands.sh
+i          .mapto()  i          from bashbasicsbyvk_maincommands.sh
+-u         .mapto()  -u         from bashbasicsbyvk_maincommands.sh   # loop mentions it — kept as before
+-auth      .mapto()  -auth      from bashbasicsbyvk_maincommands.sh
+cd         .mapto()  block()
+api        .mapto()  block()
+bk         .mapto()  block()
+sv         .mapto()  block()
+sn         .mapto()  block()
+rbam       .mapto()  block()
+nf         .mapto()  block()
+cs         .mapto()  block()
+gd         .mapto()  block()
+gdx        .mapto()  block()
+ns         .mapto()  block()
+fa         .mapto()  block()
+z-         .mapto()  z-         from bashbasicsbyvk_maincommands.sh   # loop mentions it — kept as before
+uz-        .mapto()  block()
+b-         .mapto()  block()
+do-        .mapto()  do-        from bashbasicsbyvk_maincommands.sh   # loop mentions it — kept as before
+c2c-       .mapto()  block()
+up-        .mapto()  block()
+ux-        .mapto()  ux-        from bashbasicsbyvk_maincommands.sh   # loop mentions it — kept as before
+save-      .mapto()  block()
+snap-      .mapto()  block()
+scr-sync   .mapto()  block()
+=          .mapto()  =          from bashbasicsbyvk_maincommands.sh
+.s         .mapto()  block()
+.us        .mapto()  block()
+.r         .mapto()  block()
+.d         .mapto()  block()
+.dm        .mapto()  block()
+.ai        .mapto()  block()
+health     .mapto()  health     from bashbasicsbyvk_maincommands.sh
+clear      .mapto()  clear      from bashbasicsbyvk_maincommands.sh
+sast       .mapto()  block()
+kl         .mapto()  kl         from bashbasicsbyvk_maincommands.sh
+p          .mapto()  p          from bashbasicsbyvk_maincommands.sh
+tidy       .mapto()  tidy       from bashbasicsbyvk_maincommands.sh
+loadtime   .mapto()  loadtime   from bashbasicsbyvk_maincommands.sh
+wf         .mapto()  block()
+start_record .mapto()  start_record  from bashbasicsbyvk_maincommands.sh
+stop_record .mapto()  stop_record  from bashbasicsbyvk_maincommands.sh
+cc         .mapto()  cc         from bashbasicsbyvk_maincommands.sh
+pn         .mapto()  block()
+lang       .mapto()  lang       from bashbasicsbyvk_maincommands.sh
+goto       .mapto()  block()
+eb-        .mapto()  block()
+chmod-     .mapto()  block()
+xtr-       .mapto()  block()
+i-         .mapto()  block()
+sys        .mapto()  sys        from bashbasicsbyvk_maincommands.sh
+xl         .mapto()  block()
+gd.info    .mapto()  block()
+gd.i       .mapto()  block()
+gd.rf      .mapto()  block()
+gd.refresh .mapto()  block()
+gd.scan    .mapto()  block()
+gd.clean   .mapto()  block()
+gd.push    .mapto()  block()
+gd.export  .mapto()  block()
+gd.ex      .mapto()  block()
+gd.recover .mapto()  block()
+gd.sw      .mapto()  block()
+gd.switch  .mapto()  block()
+gd.q       .mapto()  block()
+gd.quota   .mapto()  block()
+gd.x       .mapto()  block()
+gd.exit    .mapto()  block()
+.s.show    .mapto()  block()
+.s.shown   .mapto()  block()
+.s.clr     .mapto()  block()
+.s.set     .mapto()  block()
+.s.add     .mapto()  block()
+.s.sub     .mapto()  block()
+.s.rec     .mapto()  block()
+.s.help    .mapto()  block()
+.us.clr    .mapto()  block()
+.us.help   .mapto()  block()
+.d.clr     .mapto()  block()
+.d.save    .mapto()  block()
+.d.run     .mapto()  block()
+.d.refresh .mapto()  block()
+.d.help    .mapto()  block()
+.dm.warm   .mapto()  block()
+.dm.sync   .mapto()  block()
+.dm.roots  .mapto()  block()
+.dm.restart .mapto()  block()
+.dm.alien  .mapto()  block()
+.dm.alien.restart .mapto()  block()
+hold       .mapto()  block()
+free       .mapto()  free       from bashbasicsbyvk_maincommands.sh   # loop mentions it — kept as before

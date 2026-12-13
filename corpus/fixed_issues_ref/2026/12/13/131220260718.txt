@@ -1,0 +1,25 @@
+1. ISSUE IN BRIEF
+On the main list, a typed row number follows Backspace: typing 119 highlights row 119, but Backspace (text now 11) moved the highlight to row 11. The highlight must stay on 119 while the text is cut back; only forward typing moves it (118 then 0 goes to 1180, Backspace, then 9 goes to 1189), and an emptied line followed by 11 goes to 11.
+
+1. HOW DID YOU DEBUG
+Read only. Corpus grep for highlight/backspace: BB-101220261340 notes do not touch it. Read _read_choice_raw, _rc_type_key, _rc_edited, _sync_highlight_from_buf, _hl_typed_clear, _nav_echo_hl (browse.sh) and the edit loop hooks (_ED_EDITED in viewport.sh). Backspace calls _rc_edited, which called _sync_highlight_from_buf exactly as a typed key does, so the shortened number 11 was looked up as a row. Not run in a terminal; see the delivery line for the test that ran.
+
+1. CAUSE
+Forward typing and backward editing shared one path (_rc_edited -> _sync_highlight_from_buf), which always moves the highlight to the number in the line.
+
+1. FIX
+bashbasicsbyvk_browse.sh: _RC_PREV remembers the Select text after each key (typed key, paste, arrow echo, start of the prompt). _rc_edited skips the highlight sync when the new text is a SHORTER number than _RC_PREV (Backspace / Delete); the line is still redrawn. An emptied line still drops the typed highlight (_hl_typed_clear), so blank + 11 goes to 11. Forward typing is unchanged. Open point: Enter after cutting back submits the TEXT on the line (11), not the highlighted row.
+Lesson: an edit that shortens text and a key that extends it are different events; do not feed both to the same lookup.
+
+2. ISSUE IN BRIEF
+New main-menu commands hold and free. In hold mode every row the up/down arrow keys land on joins the selection (the one .s fills, marked +); in free mode the arrows only move. Switching between them while moving gives easy sets such as rows 1-10 and 16, 18. The main menu shows the mode as radio marks.
+
+2. HOW DID YOU DEBUG
+Read only: AGENTS.md R14, R22a, R6a, R9; the main command map and maincommands.sh; the main loop case in `o`; _rc_nav (arrows) and _nav_echo_hl; select.sh store (selection.list, _sel_is_marked, _sel_bump) and the row marks in _vp_repaint_row. Ran mapgen and cmd_docs.sh --write. loadmap --check shows the 5 problems about bashbasicsbyvk_filter.sh that exist in the untouched archive; select.sh is [fg] so no stub is needed.
+
+2. CAUSE
+Not a bug: new feature. Typing hold or free redraws the list, and the loop reset the highlight to none, so the next arrow would have started again at row 1.
+
+2. FIX
+bashbasicsbyvk_maincommands.sh: cmd_def hold and free; mapgen added the map lines (other menus block them); llms-full.txt command table regenerated. bashbasicsbyvk_select.sh: _HOLD_MODE, _hold_add (into selection.list once), _hold_on_move (main list of real files only), _hold_banner (radio row), handle_hold_cmd. bashbasicsbyvk_browse.sh: _rc_nav up/down remember the row (_HOLD_LAST) and call _hold_on_move in hold mode; _mh_notes_flat prints the mode row once hold or free has been typed. `o`: dispatch of hold|free; the loop gives the highlight back once after hold / free (_HOLD_RESUME) and forgets the arrow position after any other command.
+Lesson: a mode switched by a typed word needs the list position carried across the redraw.

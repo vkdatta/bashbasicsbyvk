@@ -1,0 +1,11 @@
+ISSUE IN BRIEF
+Four faults on the xe screen and the filter around it. (1) Flicker on every tab switch while a filter is on. (2) After leaving xe the main list was drawn UNFILTERED and the filter came back 3-6 seconds later. (3) Down/up in the xe list moved a plain highlight ("1") instead of the checkbox cell (1-CA / 1-CD), so switching rules on and off in a row needed an extra key each time. (4) The description paragraph sat directly on the "N out of M here" row, with no blank line.
+
+HOW DID YOU DEBUG
+pty run with the raw bytes recorded. Flicker: the erase (ESC[nA, ESC[J) of a tab switch was written BEFORE the synchronized-output block (ESC[?2026h) opened, so the terminal showed the empty frame; the redraw followed. Late filter: the loop draws its list, then runs the idle loading of slow files, and only then reads the key, where the saved filter was put back. A second cause found while testing: with rules in the General list, a tab switch left _XE_TAB on "general"; _XE_TAB is part of the place signature of the filter note, so the note no longer matched and the filter was dropped for good.
+
+ROOT CAUSE AND FIX
+viewport.sh: _vp_redraw_in_place and _vp_tab_repaint open ?2026h before the erase and close it after the draw. filter.sh + script/o: _filter_keep_restore_early narrows the fresh list before the first draw (the late call stays for the grouped scan). exclude.sh: _xe_run sets _XE_TAB back to specific on leaving; _xe_nav takes up/down on an empty or numeric line and calls _xe_cell_set N C. tabmenu.sh: a wrapped description prints a blank row after the paragraph.
+
+HOW TO PREVENT
+Any redraw that erases must erase INSIDE the synchronized block. A restore of saved state belongs before the first draw, not after idle work. A screen's own tab variable must be reset when the screen closes if it is part of a place signature.
