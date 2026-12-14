@@ -87,7 +87,7 @@ while true; do
   imaginary_mode=false
   _filter_reset_state            # every round starts unfiltered; a filter that was on before a screen switch is put back by _read_choice_filtered (_filter_keep_*, filter.sh)
   items=()
-  _hl_index="${_HOLD_RESUME:-0}"; _HOLD_RESUME=0      # after hold / free the list comes back with the highlight where the arrows left it
+  _hl_index=0
 
   _has_group_view=false
   [ "${#group_view_levels[@]}" -gt 0 ] && _has_group_view=true
@@ -150,7 +150,6 @@ while true; do
   _vp_footer_fn=_menu_footer_lines
   _wfv_on && { _vp_header_fn=_menu_header_wf; _vp_footer_fn=_menu_footer_wf; }
   _vp_hl_fn=_vp_is_hl_single
-  [ -n "${_HOLD_MODE:-}" ] && [ "$_vp_mode" = items ] && _vp_hl_fn=_hold_is_hl     # hold mode: held rows are lit like an s- selection
   _msel_set=()
   _vp_input_fn=_print_input_line
   _vp_start=1
@@ -169,10 +168,8 @@ while true; do
   [ -z "$choice" ] && [ ! -t 0 ] && choice=q     # stdin is not a terminal and gave nothing: it is closed (EOF) → leave, never loop on "Invalid selection"
   _lt_mark "dispatch: ${choice:-?}"
 
-  [ "$choice" = q ] && [ -n "${_HOLD_MODE:-}" ] && choice=__hold_off__     # q leaves hold mode first; the next q leaves the app
   shopt -s nocasematch
   case "$choice" in
-    __hold_hold__|__hold_free__|__hold_off__) handle_hold_cmd "$choice" ;;
     q)           _wfv_back      # leaving from the Workflows list: the shell stays where the person was
                  if ${_sw_did_switch:-false}; then [ "${_GD_ACTIVE:-0}" = 1 ] && _gd_before_exec; _lt_cleanup; cd "$path" && exec "$SHELL"; else exit 0; fi ;;   # q on the main loop = leave the app
     -h)          open_help ;;
@@ -187,8 +184,6 @@ while true; do
                  elif [ "$path" != "/" ]; then
                    path=$(dirname "$path"); group_prefix=""; force_show=false
                  fi ;;
-    hold)        handle_hold_cmd "$choice" ;;
-    free)        [ -n "${_HOLD_MODE:-}" ] && handle_hold_cmd "$choice" ;;     # only inside hold mode (the radio, typed)
     fs) handle_force_show_guarded ;;
     ns)          handle_normal_show ;;
     fa|fa\ *)    handle_fav_add "$choice" ;;
@@ -255,9 +250,8 @@ while true; do
   # Anything that can change the disk (create, delete, transfer, rename, extract, find & replace, a staged do-, an editor ...)
   # leaves the folder-size cache wrong, so every command except pure navigation / display clears it. The operations clear it
   # themselves too (they also run inside the fx / switch loops); this is the net under every path that does not.
-  case "$choice" in hold|free|__hold_*) ;; *) _HOLD_LAST=0 ;; esac     # the arrow position is remembered only across hold / free
   case "$choice" in
-    q|u|h|-h|fs|ns|cd|__*|goto|goto\ *|=*|clear|disk|ram|health|lang|hold|free|[0-9]*|"") ;;   # a row number: opening a file clears it itself (handle_selection)
+    q|u|h|-h|fs|ns|cd|__*|goto|goto\ *|=*|clear|disk|ram|health|lang|[0-9]*|a-[0-9]*|"") ;;   # a row number: opening a file clears it itself (handle_selection) · a range only selects
     *) _dsize_invalidate ;;
   esac
 done

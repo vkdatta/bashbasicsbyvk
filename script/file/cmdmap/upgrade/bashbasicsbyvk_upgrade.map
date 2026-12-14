@@ -122,5 +122,3 @@ gd.exit    .mapto()  block()
 .dm.restart .mapto()  block()
 .dm.alien  .mapto()  block()
 .dm.alien.restart .mapto()  block()
-hold       .mapto()  block()
-free       .mapto()  free       from bashbasicsbyvk_maincommands.sh   # loop mentions it — kept as before

@@ -494,6 +494,11 @@ handle_selection() {
     fi
     return
   fi
+  # 1-7 · 1,3,5-8 · a-4,6,11-12 typed without .s: select those rows, exactly as  .s <same>  does (one number still opens)
+  if [[ "$choice" =~ ^(a-)?[0-9][0-9,[:space:]-]*$ && "$choice" == *[,-]* && ! "$choice" =~ [0-9][[:space:]]+[0-9] ]]; then
+    handle_select_cmd ".s $choice"
+    return
+  fi
   if $imaginary_mode; then
     local matched=false
     local ch=""
@@ -826,7 +831,6 @@ _mh_notes_flat() {
   [ -n "${BVK_WF_DIR:-}" ] && [ "$(cat "$BVK_WF_DIR/mode" 2>/dev/null)" = rec ] && echo "🔴 recording a workflow (stop_record to finish)"
   [ -s "${_SNAP_NOTICE:-}" ] && cat "$_SNAP_NOTICE"        # Snapshots paused: not enough credits
   [ -n "${_sel_banner:-}" ] && echo "$_sel_banner"
-  [ -n "${_HOLD_MODE:-}" ] && _hold_banner
   [ -n "${_fav_banner:-}" ] && echo "$_fav_banner"
   [ -n "${_disp_banner:-}" ] && echo "$_disp_banner"
   if $_has_group_view; then
@@ -1079,7 +1083,6 @@ _rc_click() {      # called by _bvk_edit_run for a press that is not on the type
         case "$_MS_HKIND" in
           cmd) _bvk_mouse_hdr_ok && { _buf="$_MS_CMD"; _pos=${#_buf}; rc=3; } ;;        # py | ⏰ 0 | 📣 0  →  lang | nf | pn, as if typed
           tab) [ "${_sw_in_mode:-0}" = 1 ] && { _BVK_TAB_STEPS=$_MS_TABDELTA; _BVK_TAB_SCREEN="${_vp_header_fn:-}"; } ;;   # consumed at the top of the key loop
-          hold) _buf="$_MS_CMD"; _pos=${#_buf}; rc=3 ;;                       # hold mode's radio row: __hold_hold__ / __hold_free__
           nav) _bvk_mouse_nav_ok && [ -d "$_MS_NAV" ] && { _BVK_NAV_TARGET="$_MS_NAV"; _buf="__navpath__"; _pos=${#_buf}; rc=3; } ;;
         esac
       else _BVK_LAST_ITEM=""; fi ;;
@@ -1132,7 +1135,6 @@ _rc_nav() {         # rc 1 = leave the prompt (a tab switch)
           _hl_index=$(( _hl_index - 1 ))
           [ "$_hl_index" -lt 1 ] && _hl_index="$_vp_n"
         fi
-        _HOLD_LAST="$_hl_index"; [ "${_HOLD_MODE:-}" = hold ] && _hold_on_move
         _nav_echo_hl
         _vp_goto "$old" "$_hl_index"
       fi ;;
@@ -1144,7 +1146,6 @@ _rc_nav() {         # rc 1 = leave the prompt (a tab switch)
           _hl_index=$(( _hl_index + 1 ))
           [ "$_hl_index" -gt "$_vp_n" ] && _hl_index=1
         fi
-        _HOLD_LAST="$_hl_index"; [ "${_HOLD_MODE:-}" = hold ] && _hold_on_move
         _nav_echo_hl
         _vp_goto "$old" "$_hl_index"
       fi ;;

@@ -283,15 +283,6 @@ _bvk_mouse_hdr_hit() {
 
   if _bvk_mouse_tab_hit "$line"; then _MS_HKIND=tab; return 0; fi
 
-  if [[ "$line" == '📌 Hold:  ['* ]] && [ "${_vp_header_fn:-}" = _menu_header_flat ]; then     # hold mode's radio row: a tap on a option switches it
-    local ha="${line%%hold*}hold" fa="${line%%free*}free" wh wf
-    _bvk_dispw "$ha"; wh=$_BVK_W; _bvk_dispw "$fa"; wf=$_BVK_W
-    if   (( c <= wh + 1 ));  then _MS_HKIND=hold; _MS_CMD=__hold_hold__
-    elif (( c <= wf ));      then _MS_HKIND=hold; _MS_CMD=__hold_free__
-    fi
-    [ "$_MS_HKIND" = hold ]; return
-  fi
-
   if [[ "$line" == '[🔔 Notifications '*']  [🐌 Pending '*']' ]]; then     # the two buttons:  [🔔 Notifications 0]  [🐌 Pending 1]
     local b1="${line%%]*}]" b2="${line#*]  }" w1 w2
     _bvk_dispw "$b1"; w1=$_BVK_W; _bvk_dispw "$b2"; w2=$_BVK_W

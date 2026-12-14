@@ -61,8 +61,6 @@ cmd_def r        exact  -              act    "Rename items"
 cmd_def t        exact  -              act    "Transfer — copy / move, Google Drive"
 cmd_def f        exact  -              act    "Find"
 cmd_def z        exact  -              act    "Organise by year, month, extension…"
-cmd_def hold     exact  -              act    "Hold mode — arrow keys select rows (same selection as .s); landing on a held row again unholds it; q leaves"
-cmd_def free     exact  -              act    "Hold mode: the arrow keys only navigate (switch back with hold)"
 cmd_def fs       exact  -              act    "Force-show every item (big folder)"
 cmd_def ns       exact  -              act    "Back to the normal listing"
 cmd_def fa       word   -              act    "Favourite — add an alias"  "fa 3"
@@ -144,5 +142,3 @@ cmd_def kl       exact  bvk_main_exec  util   "Kill every process of this user (
 # ── commands that exist only in one state (AGENTS.md ADVERT: a state-dependent command MUST use _dp_when, or cc advertises it where it is refused)
 _gd_is_open() { [ "${_GD_ACTIVE:-0}" = 1 ]; }           # a Drive is open (gdrive.sh sets _GD_ACTIVE); [fg]-safe: reads only the flag
 declare -F _dp_when >/dev/null 2>&1 && _dp_when main _gd_is_open gdx gd.info gd.i gd.rf gd.refresh gd.scan gd.clean gd.push gd.export gd.ex gd.recover gd.sw gd.switch gd.q gd.quota gd.x gd.exit
-_hold_is_on() { [ -n "${_HOLD_MODE:-}" ]; }               # hold mode is on (select.sh sets _HOLD_MODE); [fg]-safe: reads only the flag
-declare -F _dp_when >/dev/null 2>&1 && _dp_when main _hold_is_on free

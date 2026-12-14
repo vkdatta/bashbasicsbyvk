@@ -520,7 +520,6 @@ _vp_is_hl() { $_vp_hl_fn "$1"; }
 # and grouped view rows are groups — they get the header count instead).
 _vp_mark_sel() {
   [ "$_vp_mode" == "items" ] || return 1
-  [ -z "${_HOLD_MODE:-}" ] || return 1       # hold mode shows held rows with the highlighter, not with +
   [ -z "${_vp_rowtext_fn:-}" ] || return 1
   [ -s "${_SEL_FILE:-/nonexistent}" ] || return 1
   declare -F _sel_mark_v >/dev/null 2>&1 || return 1

@@ -265,7 +265,6 @@ Every main command, typed at any prompt (`cc` lists the ones the current prompt 
 | `eb-` | act | Exact bytes of items (binary + data units) — copy or save to Excel | `eb-1-5` |
 | `f` | act | Find |  |
 | `fa` | act | Favourite — add an alias | `fa 3` |
-| `free` | act | Hold mode: the arrow keys only navigate (switch back with hold) |  |
 | `fs` | act | Force-show every item (big folder) |  |
 | `fx` | act | Functions (fx) — CSV-driven actions |  |
 | `gd` | act | Google Drive — the Drive menu: status, quota, commands |  |
@@ -289,7 +288,6 @@ Every main command, typed at any prompt (`cc` lists the ones the current prompt 
 | `goto` | act | Go to a path — asks where; the list moves there | `goto /sdcard/Download` |
 | `h` | nav | Home — recents, bookmarks, favourites |  |
 | `health` | util | What is active on this machine |  |
-| `hold` | act | Hold mode — arrow keys select rows (same selection as .s); landing on a held row again unholds it; q leaves |  |
 | `i` | nav | Infinity stones — extra tools |  |
 | `i-` | act | Info of files (size, words, lines, dates…) — files only, copy or save to Excel | `i-1,3` |
 | `k-` | act | Stage SHORTCUT | `k-1,3` |

@@ -177,6 +177,7 @@ _sel_help() {
    → opens the CSV picker per clause; add (and) for AND, default (or)
  .s.rule NAME               use a saved rule
  .s 1-5   .s 1,2,3-7,11   .s a-5      by displayed number (a-5 = all except 5)
+ 1-5   1,2,3-7,11   a-4,6,11-12        the same without typing .s (a single number still opens)
  .s ADDS to the selection and keeps it across folders (go anywhere, select more)
  .us <same expressions>     UNSELECT   e.g. .us 3   .us.a   .us.ext png   (.us.clr = empty all)
  .s.set EXPR                replace the whole selection  (.s.clr empties it)   .s.add / .s.sub EXPR = .s / .us
@@ -414,62 +415,4 @@ _sel_cmd_shown() {
   _sel_summary out "🎯 Selected what's displayed"
   _sel_preview out
   echo "⏩ fx → <action>/<action>.selected.items (copy / move / zip / upload / delete / ...)"
-}
-
-# ── hold mode  (typed word `hold`; q leaves it)
-#  One mode with two radio options inside it:  [o] hold = the arrow keys SELECT   ·   [ ] free = the arrow keys only NAVIGATE.
-#  hold: a row the arrow lands on joins the selection (the one .s fills); landing on a row that is already held UNHOLDS it.
-#  Held rows are drawn with the selection highlighter (like s-1,3 rows), not with a + mark.
-#  Switch hold <-> free by tapping / clicking the radio row (a __hold_*__ word from _rc_click), or by typing  hold  /  free.
-#  _HOLD_MODE: "" = not in hold mode (no radio row) · hold · free.   _HOLD_LAST = the row the arrows were on, handed back once after a
-#  switch (_HOLD_RESUME, read by the loop in `o`) so the next arrow carries on from there.
-declare -g _HOLD_MODE="" _HOLD_LAST=0 _HOLD_RESUME=0
-
-_hold_del() {                       # _hold_del <abs path> : out of selection.list
-  local f="$1" tmp
-  [ -s "$_SEL_FILE" ] || return 0
-  tmp="$_SEL_FILE.hold.$$"
-  grep -vxF -- "$f" "$_SEL_FILE" > "$tmp" 2>/dev/null
-  mv -f "$tmp" "$_SEL_FILE" && _sel_bump
-}
-_hold_add() {                       # _hold_add <abs path> : into selection.list once
-  local f="$1"
-  _sel_ensure_store
-  grep -qxF -- "$f" "$_SEL_FILE" 2>/dev/null && return 0
-  printf '%s\n' "$f" >> "$_SEL_FILE" && _sel_bump
-}
-
-# the arrow just moved the cursor to row $_hl_index (hold radio only, real files of the main list only): hold it, or unhold it
-_hold_on_move() {
-  [ "${_vp_header_fn:-}" = _menu_header_flat ] || return 0
-  ${imaginary_mode:-false} && return 0
-  (( ${_vp_gv:-0} )) && return 0
-  (( ${_hl_index:-0} >= 1 )) || return 0
-  local f="${items[$(( _hl_index - 1 ))]:-}"
-  [ -n "$f" ] || return 0
-  if _sel_is_marked "$f"; then _hold_del "$f"; else _hold_add "$f"; fi
-}
-
-# the row highlighter of hold mode: the cursor row, and every held row (the same look the s-1,3 selection has)
-_hold_is_hl() {
-  [ "$1" -eq "${_hl_index:-0}" ] && return 0
-  _sel_is_marked "${items[$(( $1 - 1 ))]:-}"
-}
-
-# the radio row, shown only inside hold mode.  _bvk_mouse_hdr_hit (mouse.sh) reads this exact shape: a tap on "[o] hold" / "[ ] free" switches.
-_hold_banner() {
-  [ -n "${_HOLD_MODE:-}" ] || return 0
-  local h="[ ]" f="[ ]"
-  if [ "$_HOLD_MODE" = hold ]; then h="[o]"; else f="[o]"; fi
-  echo "📌 Hold:  $h hold   $f free   (q = leave)"
-}
-
-handle_hold_cmd() {                 # hold | free | __hold_hold__ | __hold_free__ | __hold_off__
-  case "$1" in
-    hold|__hold_hold__) _HOLD_MODE=hold ;;
-    free|__hold_free__) _HOLD_MODE=free ;;
-    __hold_off__)       _HOLD_MODE=""; _HOLD_LAST=0; return 0 ;;
-  esac
-  _HOLD_RESUME="${_HOLD_LAST:-0}"   # the loop redraws the list; the cursor comes back where the arrows left it
-  return 0
 }
