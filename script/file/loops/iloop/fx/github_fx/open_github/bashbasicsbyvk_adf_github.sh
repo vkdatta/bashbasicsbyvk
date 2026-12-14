@@ -14,7 +14,7 @@
 #  fx → github → open.github.self      YOUR repos (everything below)
 #    1. finds your GitHub key on this machine (environment, ~/.bashrc and the secrets files it sources, gh CLI, git-credentials,
 #       netrc). None found → says so and tells you to put  export GITHUB_TOKEN="..."  in ~/.bashrc (or the secrets file it sources).
-#    2. shows ALL your repos.  Pick one → two tabs, like the upgrade loop:   📦 Stable   🔖 Tags      (←/→)
+#    2. shows ALL your repos (always read live from GitHub; rf reads them again).  Pick one → two tabs, like the upgrade loop:   📦 Stable   🔖 Tags      (←/→)
 #    3. on a tab, pick rows:   N · 1,3-5 · a (all) · a-2 (all except 2)   → an action menu, or type the action directly:
 #         c        create a stable release (Stable tab) / a tag (Tags tab)
 #         e[-SEL]  edit: title, notes, tag message, commit message — one item (editor) or many (set / find+replace / prepend / append)
@@ -71,14 +71,25 @@ _ghx_sign_in() {                 # sets _GHX_LOGIN / _GHX_SRC and exports BVK_GH
 }
 
 # ── data
+# _ghx_fetch_repos   key check + repo list, live, in ONE engine run. Sets _GHX_LOGIN / _GHX_SRC, exports BVK_GH_PICK;
+# on failure leaves the reason in _GHX_MSG.
 _ghx_fetch_repos() {
   local out n v fl p d
-  out="$(_gh_run repos 2>/dev/null)" || return 1
+  local -a f=()
+  _GHX_MSG=""
+  out="$(_gh_run open "${#_GHX_R_NAME[@]}" 2>/dev/null)"
+  IFS="$_GH_US" read -r -a f <<<"${out%%$'\n'*}"
+  case "${f[0]:-}" in
+    OK)       _GHX_LOGIN="${f[1]}"; _GHX_SRC="${f[2]}"; export BVK_GH_PICK="${f[3]}" ;;
+    NONE)     _GHX_MSG="none"; _GHX_NONE=("${f[@]:1}"); return 1 ;;
+    REJECTED) _GHX_MSG="GitHub rejected the key it found (${f[1]:-expired or revoked}). Put a fresh token in ~/.bashrc or the secrets file it sources, then start o again."; return 1 ;;
+    *)        _GHX_MSG="${f[1]:-could not reach GitHub (offline, or API rate limit)}"; return 1 ;;
+  esac
   _GHX_R_NAME=(); _GHX_R_VIS=(); _GHX_R_FLAGS=(); _GHX_R_PUSHED=(); _GHX_R_DESC=()
   while IFS="$_GH_US" read -r n v fl p d; do
-    [ -n "$n" ] || continue
+    [ -n "$n" ] && [ -n "$v" ] || continue
     _GHX_R_NAME+=("$n"); _GHX_R_VIS+=("$v"); _GHX_R_FLAGS+=("$fl"); _GHX_R_PUSHED+=("$p"); _GHX_R_DESC+=("$d")
-  done <<<"$out"
+  done <<<"${out#*$'\n'}"
   return 0
 }
 
@@ -137,7 +148,7 @@ ghp_footer() { _mc_footer_std -T 7P68NA "#Select a number to open that repo"; }
 
 _ghp_cmd() {
   case "$1" in
-    rf) _ghx_fetch_repos || echo "❌ Reload failed."; return 0 ;;
+    rf) _ghx_fetch_repos || echo "❌ ${_GHX_MSG:-Reload failed.}"; return 0 ;;
     [0-9]*) _ghx_pick_repo "$1" || return 1
       _xui_enter
       _xui_screen ghr
@@ -593,7 +604,9 @@ _ghr_cmd() {
       _xui_parse_sel "${1#*-}" || return 1
       _ghx_pick_names; _ghx_run_action i; _bvk_info_wait; return 0 ;;      # info mode: any key, then the list is drawn again
     e|e-*|r|r-*|d|d-*|g|g-*)
-      _xui_select_rows "SELECT" "🐙  Which items?" "$1" || return 1
+      local t="🚮 Delete"
+      case "${1:0:1}" in [eE]) t="📝 Edit" ;; [rR]) t="🔤 Rename" ;; [gG]) t="⏬ Download" ;; esac
+      _xui_pick_rows "$t" "$1" || return 0
       _ghx_pick_names; _ghx_run_action "${1:0:1}"; return 0 ;;
     [0-9]*|a|a-*)
       _xui_parse_sel "$1" || return 1
@@ -767,7 +780,7 @@ _ghq_cmd() {
       _xui_parse_sel "${1#*-}" || return 1
       _ghx_pick_names; _ghx_run_action i; _bvk_info_wait; return 0 ;;
     g|g-*)
-      _xui_select_rows "SELECT" "🐙  Which items?" "$1" || return 1
+      _xui_pick_rows "⏬ Download" "$1" || return 0
       _ghx_pick_names; _ghx_run_action g; return 0 ;;
     [0-9]*|a|a-*)
       _xui_parse_sel "$1" || return 1
@@ -777,11 +790,15 @@ _ghq_cmd() {
 }
 
 # ── the buttons
-_ghx_start() {                   # what both buttons need: the dependency, the download folder, the engine, a key
+_ghx_prepare() {                 # what both buttons need first: the dependency, the download folder, the engine
   _dep_need -c "GitHub" github || return 1
   _GHX_NAV="${_fx_outer_path:-$path}"                       # the navigation path, NOT $PWD
   if ! _gh_locate; then echo "❌ GitHub needs Python 3 and bashbasicsbyvk_github (the engine) — not found."; return 1; fi
   _GHX_NONE=()
+}
+
+_ghx_start() {
+  _ghx_prepare || return 1
   if ! _ghx_sign_in; then
     if [ "$_GHX_MSG" = none ]; then _ghx_no_key_help "${_GHX_NONE[@]}"; else echo "❌ $_GHX_MSG"; fi
     return 1
@@ -791,8 +808,12 @@ _ghx_start() {                   # what both buttons need: the dependency, the d
 
 _fx_adf_github_self() {
   _GHX_RO=0
-  _ghx_start || return 1
-  if ! _ghx_fetch_repos; then echo "❌ Could not read your repos from GitHub (offline, or API rate limit)."; return 1; fi
+  _ghx_prepare || return 1
+  echo "🐙 Reading your repos from GitHub …"
+  if ! _ghx_fetch_repos; then
+    if [ "$_GHX_MSG" = none ]; then _ghx_no_key_help "${_GHX_NONE[@]}"; else echo "❌ $_GHX_MSG"; fi
+    return 1
+  fi
   if [ "${#_GHX_R_NAME[@]}" -eq 0 ]; then echo "📜  GitHub shows no repo for $_GHX_LOGIN."; return 1; fi
   _xui_enter
   _xui_screen ghp

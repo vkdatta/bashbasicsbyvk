@@ -23,7 +23,7 @@ _XUI_PFX=""
 _XUI_SLOT=0
 declare -ga _XUI_SEL=()
 _XUI_IN=""
-_XUI_PICK_TITLE=""
+_XUI_PICK_TITLE=""; _XUI_PICK_ACTION=""
 
 # ── borrow / restore the shared viewport state
 _XUI_ARRS=(items _all_items _filter_src _filter_map)
@@ -115,6 +115,29 @@ _xui_select_rows() {
   _XUI_PICK_TITLE="$title"
   _vp_mode="items"
   _multi_prompt_loop
+  _xui_parse_sel "$_buf"
+}
+
+# _xui_pick_rows "<icon> <Title>" [typed]   the same look as the folder view's Delete picker: title, "Select items to <action>",
+#   rows, u) Up  q) Quit  h) Home  cc) Cheat codes, "Select:". No location rows: these rows are not files. rc 1 = nothing chosen.
+_xui_action_header() {
+  _tpl_clear; _tpl_set menu_name "$_XUI_PICK_TITLE" menu_description $'\n'"Select items to ${_XUI_PICK_ACTION}"; _pk_keys
+  _tpl_section YWW6WZ menu_header
+}
+_xui_pick_rows() {
+  local title="$1" typed="${2:-}"
+  [ "${#items[@]}" -gt 0 ] || { echo "📜  Nothing to choose from."; return 1; }
+  if [[ "$typed" == *-* ]]; then _xui_parse_sel "${typed#*-}"; return; fi
+  local _multi_allow_a=true _multi_header_hook=_xui_action_header _multi_footer_hook=_pk_footer _multi_label="Select" _multi_hdr_gap=1 _prompt="$title"
+  local -A _msel_set=()
+  local _buf _pos
+  _XUI_PICK_TITLE="$title"; _XUI_PICK_ACTION="${title#* }"; _XUI_PICK_ACTION="${_XUI_PICK_ACTION,,}"
+  _vp_mode="items"
+  _multi_prompt_loop
+  case "${_buf// /}" in
+    [qQ]) _bvk_quit; return 1 ;;
+    [uU]|"") return 1 ;;
+  esac
   _xui_parse_sel "$_buf"
 }
 

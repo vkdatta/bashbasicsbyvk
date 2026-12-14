@@ -1282,6 +1282,8 @@ _xui_row() { _lm_stub bashbasicsbyvk_xui.sh _xui_row "$@"; }
 _xui_pick_header() { _lm_stub bashbasicsbyvk_xui.sh _xui_pick_header "$@"; }
 _xui_parse_sel() { _lm_stub bashbasicsbyvk_xui.sh _xui_parse_sel "$@"; }
 _xui_select_rows() { _lm_stub bashbasicsbyvk_xui.sh _xui_select_rows "$@"; }
+_xui_action_header() { _lm_stub bashbasicsbyvk_xui.sh _xui_action_header "$@"; }
+_xui_pick_rows() { _lm_stub bashbasicsbyvk_xui.sh _xui_pick_rows "$@"; }
 _xui_ask() { _lm_stub bashbasicsbyvk_xui.sh _xui_ask "$@"; }
 _xui_yes() { _lm_stub bashbasicsbyvk_xui.sh _xui_yes "$@"; }
 _xui_hsize() { _lm_stub bashbasicsbyvk_xui.sh _xui_hsize "$@"; }

@@ -75,8 +75,11 @@ def make_handler(state):
             chunk = items[(page - 1) * per: page * per]
             hdr = {}
             if page * per < len(items):
-                u = urlparse(self.path); q = dict((k, v[0]) for k, v in parse_qs(u.query).items()); q["page"] = str(page + 1)
-                hdr["Link"] = '<http://127.0.0.1:%d%s?%s>; rel="next"' % (self.server.server_port, u.path, "&".join("%s=%s" % kv for kv in q.items()))
+                u = urlparse(self.path); q = dict((k, v[0]) for k, v in parse_qs(u.query).items())
+                def link(n, rel):
+                    q["page"] = str(n)
+                    return '<http://127.0.0.1:%d%s?%s>; rel="%s"' % (self.server.server_port, u.path, "&".join("%s=%s" % kv for kv in q.items()), rel)
+                hdr["Link"] = link(page + 1, "next") + ", " + link((len(items) + per - 1) // per, "last")
             self._send(200, chunk, hdr)
 
         def _route(self, method):

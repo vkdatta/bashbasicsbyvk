@@ -36,7 +36,7 @@ Environment:  BVK_GH_API (default https://api.github.com)  BVK_GH_WEB (https://g
               BVK_GH_PICK (which key `auth` chose)  BVK_GH_SECRETS (one more secrets file to read)  BVK_GH_MAX_PAGES (default 50)
 Exit codes: 0 ok - 1 error (or any item failed) - 2 usage - 3 not found / nothing to do - 5 no key
 """
-import base64, datetime, json, os, re, shutil, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request
+import base64, concurrent.futures, datetime, gzip, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 try:                                   # loadtime: join the app's timeline (no-op unless a screen change is being timed)
     import bashbasicsbyvk_lt as _lt; _lt.install("github")
 except Exception:
@@ -235,9 +235,21 @@ def _token():
     return _TOKEN
 
 
+def _body_of(resp):
+    """the bytes of a response or HTTPError, un-gzipped when GitHub compressed them"""
+    raw = resp.read()
+    return gzip.decompress(raw) if raw and (resp.headers.get("Content-Encoding") or "").lower() == "gzip" else raw
+
+
+def _timing(started, status, size, url):
+    """BVK_GH_TIMING=1: one stderr line per API call, to see where a slow screen spends its time"""
+    if os.environ.get("BVK_GH_TIMING"):
+        print("  %6.2f s  %s  %6d kB  %s" % (time.time() - started, status, size // 1024, url.replace(API, "")[:90]), file=sys.stderr)
+
+
 def _err_text(e):
     try:
-        d = json.loads(e.read().decode("utf-8", "replace"))
+        d = json.loads(_body_of(e).decode("utf-8", "replace"))
         msg = d.get("message") or ""
         errs = d.get("errors")
         if errs:
@@ -260,14 +272,19 @@ def http(method, path, body=None, accept="application/vnd.github+json", want_hea
         req.add_header("Accept", accept)
         req.add_header("X-GitHub-Api-Version", "2022-11-28")
         req.add_header("User-Agent", "bashbasicsbyvk")
+        if accept.endswith("json"):
+            req.add_header("Accept-Encoding", "gzip")                     # a page of 100 repos is large and compresses well
+        started = time.time()
         if data is not None:
             req.add_header("Content-Type", "application/json")
         try:
             with _OPENER.open(req, timeout=40) as r:
-                raw = r.read()
+                raw = _body_of(r)
+                _timing(started, r.status, int(r.headers.get("Content-Length") or len(raw)), url)
                 out = json.loads(raw.decode("utf-8")) if raw and "json" in (r.headers.get("Content-Type") or "") else raw
                 return (out, r.headers) if want_headers else out
         except urllib.error.HTTPError as e:
+            _timing(started, e.code, 0, url)
             if e.code in (502, 503, 504) and attempt + 1 < tries:
                 continue
             if e.code == 404:
@@ -291,6 +308,27 @@ def paginate(path, per_page=100):
             out.extend(data.get("items") or [])
         m = re.search(r'<([^>]+)>;\s*rel="next"', hdr.get("Link") or "")
         url, n = (m.group(1) if m else None), n + 1
+    return out
+
+
+def paginate_together(path, expect=1, per_page=100):
+    """paginate(), but the pages are asked for at the same time: `expect` = how many there were last time, so a known list costs ONE
+       round trip; page 1 names the last page and any others are then asked for together (a first run costs two)."""
+    base = API + path + ("&" if "?" in path else "?") + "per_page=%d&page=" % per_page
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        ask = lambda n: pool.submit(http, "GET", base + str(n), want_headers=True)
+        pages = {n: ask(n) for n in range(1, max(1, min(expect, MAX_PAGES)) + 1)}
+        link = pages[1].result()[1].get("Link") or ""
+        m = re.search(r'[?&]page=(\d+)[^>]*>;\s*rel="last"', link)
+        if not m and 'rel="next"' in link:                                 # no page count given: walk them one by one
+            return paginate(path, per_page)
+        total = min(int(m.group(1)), MAX_PAGES) if m else 1
+        for n in range(2, total + 1):
+            if n not in pages:
+                pages[n] = ask(n)
+        out = []
+        for n in range(1, total + 1):
+            out.extend(pages[n].result()[0])
     return out
 
 
@@ -581,15 +619,45 @@ def repo_row(r):
                     (r.get("pushed_at") or "")[:10], one_line(r.get("description") or "")])
 
 
-def cmd_repos(args):
+def repo_rows(expect=1):
     seen, rows = set(), []
-    for r in paginate("/user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&direction=desc"):
+    for r in paginate_together("/user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&direction=desc", expect):
         if r["full_name"] in seen:
             continue
         seen.add(r["full_name"])
         rows.append(repo_row(r))
-    print("\n".join(rows))
+    return rows
+
+
+def cmd_repos(args):
+    print("\n".join(repo_rows()))
     return 0
+
+
+def cmd_open(args):
+    """the repo screen's load, always live: line 1 = OK login where pick (or NONE / REJECTED / ERR, as `auth`), then the repo rows.
+       args[0] = how many repos the screen showed last (from its memory, nothing is saved), so all their pages are asked for at once."""
+    global _TOKEN
+    cands, looked = key_candidates()
+    if not cands:
+        print(US.join(["NONE"] + looked)); return 5
+    expect = int(args[0]) // 100 + 1 if args and args[0].isdigit() else 1
+    last = ""
+    for i, (tok, where) in enumerate(cands):
+        _TOKEN = tok
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:              # who am I + my repos, side by side
+            f_user, f_rows = pool.submit(whoami), pool.submit(repo_rows, expect)
+        try:
+            login, rows = f_user.result().get("login") or "", f_rows.result()
+        except GhError as e:
+            last = "%s: %s" % (where, e)
+            if e.status not in (401, 403):
+                print(US.join(["ERR", str(e)])); return 1
+            continue
+        print(US.join(["OK", login, where, str(i)]))
+        print("\n".join(rows))
+        return 0
+    print(US.join(["REJECTED", last])); return 5
 
 
 _USER_NAME = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})')
@@ -1146,7 +1214,7 @@ def _job(args):
     return Job(args[args.index("--job") + 1])
 
 
-COMMANDS = {"auth": cmd_auth, "repos": cmd_repos, "user-repos": cmd_user_repos, "releases": cmd_releases, "tags": cmd_tags, "branches": cmd_branches, "branch-info": cmd_branch_info, "info": cmd_info, "get": cmd_get,
+COMMANDS = {"auth": cmd_auth, "open": cmd_open, "repos": cmd_repos, "user-repos": cmd_user_repos, "releases": cmd_releases, "tags": cmd_tags, "branches": cmd_branches, "branch-info": cmd_branch_info, "info": cmd_info, "get": cmd_get,
             "create-release": cmd_create_release, "create-tag": cmd_create_tag, "edit": cmd_edit, "rename": cmd_rename,
             "delete": cmd_delete, "clone": cmd_clone, "parse-releases": cmd_parse_releases, "parse-commit": cmd_parse_commit}
 

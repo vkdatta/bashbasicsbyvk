@@ -356,8 +356,9 @@ _bvk_build_path_items() {
 #     Select:
 # A caller passes only its title ("🚮 Delete"); the action in the sentence is the title without the icon, in lower case.
 # The layout is the template 7UH852 (templates/bashbasicsbyvk_7UH852.sh.tpl); this file only hands it the data.
+_pk_keys() { _tpl_set footer_style row footer_items "u.up q h:Home cc:Cheat_codes"; }   # the picker's footer keys (also _xui_pick_rows)
 _pk_header() {
-  _tpl_clear; _tpl_set menu_name "$_PK_TITLE" what "$_PK_WHAT" action "$_PK_ACTION" nav_path_text "" footer_style row footer_items "u.up q h:Home cc:Cheat_codes"
+  _tpl_clear; _tpl_set menu_name "$_PK_TITLE" what "$_PK_WHAT" action "$_PK_ACTION" nav_path_text ""; _pk_keys
   _tpl_section 7UH852 menu_header
 }
 _pk_footer() { _tpl_section 7UH852 menu_footer; }

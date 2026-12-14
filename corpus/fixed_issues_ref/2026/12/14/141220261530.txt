@@ -1,0 +1,13 @@
+ISSUE IN BRIEF
+Opening your own GitHub repos took about 10 seconds, and the GitHub item picker for delete, edit, rename and download did not look like the folder view picker.
+
+HOW DID YOU DEBUG
+Read the GitHub screens, the engine and the shared picker. Drove the real app in a pty against the mock GitHub with 1 s per API call and 151 repos: 4.0 s before, 3.1 s first open and about 1.0 s with a saved list after. No timing against the real GitHub.
+
+CAUSE
+Every open ran two engine processes and waited on the network for the key check and then each repo page in turn. The picker had a header of its own.
+
+FIX
+bashbasicsbyvk_github: new command open. bashbasicsbyvk_adf_github.sh: self reads live in one engine run. bashbasicsbyvk_xui.sh: _xui_pick_rows, sharing the footer keys of _pk_header (_pk_keys). Load map stubs added by hand: the generator refuses to write because of 5 findings that are also in the untouched tree.
+Follow-up (same task): the saved list alone left rf as slow as before. Repo pages are now asked for together (paginate_together), with gzip, and BVK_GH_TIMING=1 prints one line per API call. Mock, 1 s per call, 450 repos: 6.2 s before, 2.1 s first run, 1.1 s rf. gzip is not measured; the mock does not compress.
+Second follow-up: the owner does not want stale items, so the saved list is removed. Every open and rf reads live; the screen passes its last repo count from memory.
