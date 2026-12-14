@@ -483,6 +483,11 @@ handle_force_show() {
   fi
 }
 
+# 1-7 · 1,3 · a-4,6 typed with no command word (a lone number is not one). Shared by the live highlight and Enter.
+_is_bare_range() {
+  [[ "$1" =~ ^(a-)?[0-9][0-9,[:space:]-]*$ && "$1" == *[,-]* && ! "$1" =~ [0-9][[:space:]]+[0-9] ]]
+}
+
 handle_selection() {
   local choice="$1"
   # Group view crumb menu: a number picks that crumb (drill one level down)
@@ -495,7 +500,7 @@ handle_selection() {
     return
   fi
   # 1-7 · 1,3,5-8 · a-4,6,11-12 typed without .s: select those rows, exactly as  .s <same>  does (one number still opens)
-  if [[ "$choice" =~ ^(a-)?[0-9][0-9,[:space:]-]*$ && "$choice" == *[,-]* && ! "$choice" =~ [0-9][[:space:]]+[0-9] ]]; then
+  if _is_bare_range "$choice"; then
     handle_select_cmd ".s $choice"
     return
   fi
@@ -927,6 +932,7 @@ _sync_highlight_from_buf() {
   # prefix = letters/digits then 1-2 dashes (ux- up- z- m- c2c- ...); a trailing " as <alias>" is ignored
   local _hl_buf="$_buf"
   [[ "$_hl_buf" == *" as "* || "$_hl_buf" == *" AS "* ]] && _hl_buf="${_hl_buf%% [aA][sS] *}"
+  _is_bare_range "$_hl_buf" && _hl_buf=".s ${_hl_buf//[[:space:]]/}"     # light the rows exactly as .s 1-7 does
   if (( ${#_hl_buf} <= ${_CM_LIVE_MAX:-56} )) && [[ "$_hl_buf" =~ ^([A-Za-z][A-Za-z0-9]*-{1,2}|\.s[[:space:]]*|\.us[[:space:]]*|\.d[[:space:]]+)(a(-[0-9][0-9,-]*)?|[0-9][0-9,-]*)[[:space:]]*$ ]]; then
     local body="${BASH_REMATCH[2]}"
     local -A _old=()
