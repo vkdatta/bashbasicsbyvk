@@ -18,7 +18,7 @@
 #                         exists · size · ELF header · CPU match · Android/glibc build
 #                         · exec bit · noexec mount · real run (stderr captured)
 #    6  other copies      bvk-ls files found elsewhere / inside the pip install record
-#    7  sub-commands      scan count meta dsize window groups hashscan gfilter
+#    7  sub-commands      scan count meta dsize window groups hashscan gfilter group fflat frec
 #                         on a scratch folder (ASCII + Unicode) and on the current folder
 #    8  python fallback   is the fallback itself healthy
 #    9  FileAPI engine    Go (bvk-xfer) or Node?  every candidate checked like section 5, a real pack → decrypt round trip,
@@ -26,7 +26,7 @@
 #    9b Find & replace    C engine (bvk-fr) or Python twin? which one, why, and a real replace on a scratch folder
 #    10 verdict           the root cause + what to fix
 #
-#  Exit code 3 from groups / hashscan / gfilter is NOT a fault: it means "this folder
+#  Exit code 3 from groups / hashscan / gfilter / fflat / frec is NOT a fault: it means "this folder
 #  has non-ASCII names, ask Python".  health labels it so you can tell it apart.
 #
 #  Uses: _bvk_go_bin, _BVK_GO_BIN, _BVK_GO_WHY, _BVK_LOAD_SRC, _BVK_META_SRC (displayer.sh)
@@ -234,6 +234,8 @@ _hl_subcommands() {
   _hl_run gfilter  0or3  gfilter "$d" 0 "" "a" partial
   printf '%s\n' "$d/a.txt" "$d/B.txt" "$d/sub" > "$d/.gpaths"
   _hl_run group    0     group   "$d/.gpaths" year,month,date,ext 1 "$d/.gout"
+  _hl_run fflat    0or3  fflat   "$d/.gpaths" 3 "a" partial respect "$d/.fout"     # the flat = filter (a list of paths in, matches out)
+  _hl_run frec     0or3  frec    "$d" "a" partial true az                          # the recursive == filter (no stash here: BVK_FSTASH unset)
   _hl_info "scratch folder (with Unicode names): $u"
   _hl_run groups   0or3  groups  "$u" 0 ""
   _hl_run gfilter  0or3  gfilter "$u" 0 "" "e" partial

@@ -1,0 +1,26 @@
+
+1. ISSUE IN BRIEF
+Typing a bare "=" in a folder of about 100000 items took 10-20 seconds on a phone and could end with the app killed. Only large folders were affected. Follow-up of BB-301120260826-1 (the hit stash): the stash made later searches cheap, but the first "=" still paid for every item in Bash.
+
+1. HOW DID YOU DEBUG
+Read _filter_on_char, _filter_snapshot, _filter_apply, _filter_rec_fill, _vp_count and _vp_prime_rows in the uploaded archive, then replayed the exact bare "=" path in a stand-alone Bash script (snapshot copies, stash loop, rule loop) on 20k and 100k paths: about 2 s and 94 MB peak at 100k on a fast machine (5-10x more on a phone), plus 6.5 s per 100k when the exclude list (xl) has two rules, because _xe_hit runs once per item and the folder rules do a here-string read each time. Not reproduced in the real app or a pty; the crash is explained by memory (six 100k-element arrays plus a temporary copy for every "${arr[@]}"), not seen.
+
+1. CAUSE
+A bare "=" copied the list twice (_filter_snapshot), then _filter_apply ran its per-item Bash loops with an empty query (every row matches), built _FS_P / _FS_I / items / _filter_map from them and threw the stash away again because the query was empty. A recursive search then also stored one _REC_LABEL entry per hit.
+
+1. FIX
+bashbasicsbyvk_filter.sh: _filter_bare_noop (new): a bare "=" that cannot change the list (hidden mode respect, no xl rule) takes no snapshot and no redraw; the first letter takes it (_filter_on_char). _filter_apply: with an empty query, hidden mode not exclude and no rule, items is the source and _filter_map_active stays false (no loop). _filter_rec_fill no longer fills _REC_LABEL per hit: it sets _REC_BASE and bashbasicsbyvk_displayer.sh (_rdp, the one reader) cuts the label when the row is drawn (guarded by _filter_rec_active, explicit _REC_LABEL entries still win). _filter_reset_state / _filter_clear reset _REC_BASE.
+Lesson: a filter with nothing typed must not do per-item work in Bash; check what an empty query changes before running the loops.
+
+2. ISSUE IN BRIEF
+The = (flat) and == (recursive) filters still did their matching in Bash loops and a python3 heredoc. Wanted: the same work in the C engine bvk-ls, with the same results, so a typed letter on 100k-1M items is not a Bash or python loop.
+
+2. HOW DID YOU DEBUG
+Measured bvk-ls first (getdents floor 39 ms for 200k names, the listing already within 7 ms of it, so assembly cannot help), then ported the two matchers. Checked against the old code as oracles: the extracted python scan (720 combinations of query, exact/partial, hidden, six sorts, three exclude-file sets, with and without a scope; plus 36 checks that change the tree and the rules between runs, both engines using their stash) and the old Bash loop plus the real _xe_parse/_xe_dirpart/_xe_hit (180 combinations); then the real _filter_apply / _filter_flat_native with stubs (126 combinations). All identical. AddressSanitizer/UBSan run found one over-read in a path-join helper (fixed). Speed on this machine: flat 200k paths 20-25 ms (old Bash loop 3.5 s), recursive 120k files 39 ms cold and 4 ms from the stash (python 90 ms / 21 ms), 54k hits 61 ms (python 313 ms).
+
+2. CAUSE
+The matcher lived in shell and python only; the exclude list (xl) had two implementations (shell _xe_hit, python xl_hit).
+
+2. FIX
+bvk-ls (script/file/engine/native/bvk-ls): new src/bashbasicsbyvk_xrules.c (the xl rules, one C matcher with the shell and python meaning), bashbasicsbyvk_fflat.c (bvk-ls fflat LIST N QUERY MODE HM OUT: matches + hidden mode + rules, writes OUT.items / OUT.map), bashbasicsbyvk_frec.c (bvk-ls frec ROOT QUERY MODE HIDDEN SORT: the same walk, stash, top-up and sorts as the python scan; its own stash file names, format BVKFS2). Both exit 3 before printing anything when the query has non-ASCII bytes (same convention as groups / gfilter). Dispatcher and header updated. bashbasicsbyvk_filter.sh: _filter_flat_native (new, lists of 1500+ rows only, BVK_FILTER_C_MIN overrides; the path list is written once per list), _filter_rec_scan tries frec first; any failure (older bvk-ls, exit 3, no binary) runs the old python or shell code unchanged. bashbasicsbyvk_health.sh: fflat and frec in the sub-command checks.
+Known differences: sorting folds ASCII case only (as bvk-ls scan does), so names with non-ASCII capitals can order differently from python; two stat-sorted hits with the same time keep walk order, which differs between a fresh walk and a topped-up stash (python did the same).

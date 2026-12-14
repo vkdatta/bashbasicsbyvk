@@ -11,8 +11,10 @@
  *   bvk-ls hashscan DIR HIDDEN PREFIX             paths whose next-char group is '#'
  *   bvk-ls gfilter  DIR HIDDEN PREFIX QUERY MODE  "G<TAB>ch<TAB>n" lines, then "F<TAB>path" lines
  *   bvk-ls group    PATHS_FILE LEVELS HL OUT_PREFIX  Group-by view: writes OUT_PREFIX.items/.rows/.irow
+ *   bvk-ls fflat    LIST N QUERY MODE HM OUT_PREFIX  flat "=" filter: writes OUT_PREFIX.items / .map (env BVK_XE_FILES)
+ *   bvk-ls frec     ROOT QUERY MODE HIDDEN SORT      recursive "==" filter: sorted paths (env BVK_XE_FILES, BVK_FSTASH, BVK_FSCOPE)
  *
- * Exit code 3 (groups/hashscan) = "needs Unicode rules, ask Python".
+ * Exit code 3 (groups/hashscan/gfilter/fflat/frec) = "needs Unicode rules, ask Python / the shell".
  *
  * MODE: az za new old big small   HIDDEN: 1|0   START is 1-based.
  */
@@ -121,7 +123,7 @@ static void cmd_window(FILE *out) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 2) bvk_fatal("usage: bvk-ls scan|meta|dsize|count|window|groups|hashscan|gfilter|group ...");
+    if (argc < 2) bvk_fatal("usage: bvk-ls scan|meta|dsize|count|window|groups|hashscan|gfilter|group|fflat|frec ...");
     g_argv0cmd = argv[1];
     g_a = argv + 2;
     g_na = argc - 2;
@@ -140,6 +142,8 @@ int main(int argc, char **argv) {
     else if (!strcmp(g_argv0cmd, "gfilter"))
         rc = gfilter_cmd(out, arg(0), !strcmp(arg(1), "1"), arg(2), arg(3), arg(4));
     else if (!strcmp(g_argv0cmd, "group")) { tzset(); rc = group_cmd(arg(0), arg(1), to_int(arg(2)), arg(3)); }
+    else if (!strcmp(g_argv0cmd, "fflat")) rc = fflat_cmd(arg(0), arg(1), arg(2), arg(3), arg(4), arg(5));
+    else if (!strcmp(g_argv0cmd, "frec")) rc = frec_cmd(out, arg(0), arg(1), arg(2), arg(3), arg(4));
     else if (!strcmp(g_argv0cmd, "hashscan")) rc = hashscan_cmd(out, arg(0), !strcmp(arg(1), "1"), arg(2));
     else bvk_fatal("unknown command \"%s\"", g_argv0cmd);
 

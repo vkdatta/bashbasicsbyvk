@@ -21,7 +21,8 @@ declare -ga _all_items=()
 declare -ga _filter_src=()
 declare -ga _filter_map=()
 declare -g  _filter_map_active=false
-declare -gA _REC_LABEL=()          # full path → "sub/dir/name" shown for recursive hits
+declare -gA _REC_LABEL=()          # full path → "sub/dir/name" shown for explicit labels (results); recursive hits are cut from _REC_BASE when drawn
+declare -g  _REC_BASE=""           # the folder a recursive search started in: a hit is drawn as its path below it (no per-hit array: 1M hits = seconds and GBs in bash)
 declare -g  _filter_rec_active=false   # the rows on screen are recursive search results
 declare -g  _filter_force_rec=false    # this query was typed with "==" → recursive even if Settings says off
 
@@ -57,11 +58,12 @@ _filter_xe_prep() {
 #     whose rule went away is walked ALONE and merged in.  Four files at most (the oldest goes), none older than 30 minutes is used.
 #   flat (= in a folder view): the same in memory, _FS_P / _FS_I = every match of the query in _filter_src BEFORE the rules, and its slot.
 #   Dropped by: the filter being cleared, rf, the age limit, or a different search (new key).
-declare -g  _FS_DIR="" _FS_SIG="" _FS_STAMP=""
+declare -g  _FS_DIR="" _FS_SIG="" _FS_STAMP="" _FS_LIST="" _FS_LSIG=""
 declare -ga _FS_P=() _FS_I=()
 _filter_stash_dir() { _FS_DIR="${_BVK_DSIZE_TMP:-${TMPDIR:-/tmp}/bvk-${UID:-0}}/fstash"; }
 _filter_stash_drop() {
-  _FS_SIG=""; _FS_P=(); _FS_I=()
+  _FS_SIG=""; _FS_P=(); _FS_I=(); _FS_LSIG=""
+  [ -n "$_FS_LIST" ] && : >"$_FS_LIST" 2>/dev/null && : >"$_FS_LIST.o.items" 2>/dev/null && : >"$_FS_LIST.o.map" 2>/dev/null
   _filter_stash_dir
   [ -d "$_FS_DIR" ] && rm -rf -- "$_FS_DIR" 2>/dev/null
   return 0
@@ -103,7 +105,7 @@ _filter_reset_state() {
   _filter_src=()
   _filter_map=()
   _filter_map_active=false
-  _REC_LABEL=(); _filter_rec_active=false; _filter_force_rec=false
+  _REC_LABEL=(); _REC_BASE=""; _filter_rec_active=false; _filter_force_rec=false
   _imag_filter_active=false
   _imag_filter_query=""
   _imag_filter_committed=false
@@ -195,6 +197,12 @@ _filter_rec_scan() {
   _filter_xe_prep && xf="$(_xe_files filter)"          # the exclude rule files (xl): the walk skips an excluded folder, it is never entered
   _filter_stash_dir
   local sc=""; (( ${#_FILTER_SCOPE[@]} )) && sc="$(printf '%s\n' "${_FILTER_SCOPE[@]}")"
+  # the C engine (bvk-ls frec: same walk, stash, rules and sorts); exit 3 = a query that needs Unicode case rules, exit 1 = an older
+  # bvk-ls without it: both print nothing and the python scan below runs as before
+  if declare -F _bvk_go_bin >/dev/null 2>&1 && _bvk_go_bin && BVK_XE_FILES="$xf" BVK_FSTASH="$_FS_DIR" BVK_FSCOPE="$sc" "$_BVK_GO_BIN" frec "$path" "$q" "${filter_mode:-partial}" "$hid" "${sort_mode:-az}" 2>/dev/null; then
+    _BVK_LOAD_SRC=c; return 0
+  fi
+  _BVK_LOAD_SRC=py
   BVK_XE_FILES="$xf" BVK_FSTASH="$_FS_DIR" BVK_FSCOPE="$sc" python3 - "$path" "$q" "${filter_mode:-partial}" "$hid" "${sort_mode:-az}" <<'PYEOF'
 import os, sys, hashlib, time
 root, q, mode, hid, sm = sys.argv[1:6]
@@ -372,18 +380,20 @@ PYEOF
 
 # Fill items[] (+ _REC_LABEL) with the recursive hits for query $1.
 _filter_rec_fill() {
-  local f _tmp
+  local _tmp
   _tmp="$(_bvk_tmp)"
   _filter_rec_scan "$1" >"$_tmp" 2>/dev/null        # a long search gets its loading bar from smartload by itself
   mapfile -t items <"$_tmp"
   rm -f "$_tmp"
-  _REC_LABEL=()
-  local base="${path%/}"
-  for f in "${items[@]}"; do _REC_LABEL["$f"]="${f#"$base"/}"; done
+  _REC_LABEL=(); _REC_BASE="${path%/}"             # the label of a hit is cut from _REC_BASE when its row is drawn (displayer.sh), not stored per hit
   _filter_rec_active=true
   _items_presorted=true; _items_presorted_mode="${sort_mode:-az}"
   _meta_loaded=false; _win_lo=0; _win_hi=0
 }
+
+# rc 0 = a bare "=" (nothing typed after it) would leave the list exactly as it is: the hidden mode is the normal one and no exclude rule
+# applies. Then it is not worth copying the whole list (3 copies of 100k paths: seconds on a phone, and what ran the app out of memory).
+_filter_bare_noop() { [ "${filter_hidden_mode:-respect}" = "respect" ] && ! _filter_xe_prep; }
 
 _filter_snapshot() {
   _all_items=("${items[@]}")
@@ -405,6 +415,26 @@ _filter_snapshot() {
   _meta_loaded=false; _win_lo=0; _win_hi=0
 }
 
+# _filter_flat_native Q HM XL   rc 0 = items[] and _filter_map[] filled by `bvk-ls fflat`; rc 1 = not used (a short list, no native binary, an
+# older one without fflat, a query with non-ASCII letters, a path with a newline): the shell loops in _filter_apply run as before.
+# The paths go to ONE file per list (written again only when the list changed); the answer comes back as two files read with mapfile.
+_filter_flat_native() {
+  local q="$1" hm="$2" xl="$3" n="${#_filter_src[@]}" xf="" lsig
+  (( n >= ${BVK_FILTER_C_MIN:-1500} )) || return 1
+  declare -F _bvk_go_bin >/dev/null 2>&1 && _bvk_go_bin || return 1
+  [ -n "$_FS_LIST" ] && [ -f "$_FS_LIST" ] || { _FS_LIST="$(_bvk_tmp fsrc)"; _FS_LSIG=""; }
+  lsig="$n"$'\037'"${_filter_src[0]-}"$'\037'"${_filter_src[n/2]-}"$'\037'"${_filter_src[n-1]-}"
+  if [ "$lsig" != "$_FS_LSIG" ] || [ ! -s "$_FS_LIST" ]; then
+    printf '%s\n' "${_filter_src[@]}" >"$_FS_LIST" 2>/dev/null || return 1
+    _FS_LSIG="$lsig"
+  fi
+  $xl && xf="$(_xe_files filter)"
+  BVK_XE_FILES="$xf" "$_BVK_GO_BIN" fflat "$_FS_LIST" "$n" "$q" "${filter_mode:-partial}" "$hm" "$_FS_LIST.o" 2>/dev/null || return 1
+  mapfile -t items <"$_FS_LIST.o.items"
+  mapfile -t _filter_map <"$_FS_LIST.o.map"
+  return 0
+}
+
 _filter_apply() {
   # a file name is at most 255 bytes: a longer query (a big paste) can match nothing — do not run it against every row
   local q; if [ "${#_filter_query}" -gt 255 ]; then q=$'\001'; else q="${_filter_query,,}"; fi
@@ -416,11 +446,26 @@ _filter_apply() {
     _filter_map=(); _filter_map_active=false
     return 0
   fi
-  _REC_LABEL=(); _filter_rec_active=false
+  _REC_LABEL=(); _REC_BASE=""; _filter_rec_active=false
   items=()
   _filter_map=()
   _filter_map_active=true
   local f bn bl i=0 j xl=false sig last="" n="${#_filter_src[@]}"
+  _filter_xe_prep && xl=true                           # exclude list (xl): the rules are flags over the matches; a file or folder with a rule never shows
+  # Nothing typed (a bare "="), no hidden names to leave out, no rule: every row stays, so the list IS the source. No loop at all
+  # (the loops below took seconds per 100k rows on a phone, and six copies of the list are what ran the app out of memory).
+  if [ -z "$q" ] && [ "$hm" != "exclude" ] && ! $xl; then
+    items=("${_filter_src[@]}"); _filter_map=(); _filter_map_active=false
+    _FS_SIG=""; _FS_P=(); _FS_I=()
+    _meta_loaded=false; _win_lo=0; _win_hi=0
+    return 0
+  fi
+  # A long list: bvk-ls matches it in one pass (match + hidden mode + exclude rules), the shell only reads the answer.
+  if _filter_flat_native "$q" "$hm" "$xl"; then
+    _FS_SIG=""; _FS_P=(); _FS_I=()
+    _meta_loaded=false; _win_lo=0; _win_hi=0
+    return 0
+  fi
   (( n )) && last="${_filter_src[n-1]}"
   sig="$q"$'\037'"${filter_mode:-partial}"$'\037'"$hm"$'\037'"$n"$'\037'"${_filter_src[0]-}"$'\037'"$last"
   if [ "$sig" != "$_FS_SIG" ] || [ "$path" -nt "${_FS_STAMP:-/nonexistent}" ]; then   # the hit stash: the matches of THIS query in THIS list are found once (before any rule); a folder that changed since is read again
@@ -440,7 +485,6 @@ _filter_apply() {
     done
     _FS_SIG="$sig"
   fi
-  _filter_xe_prep && xl=true                           # exclude list (xl): the rules are flags over the matches; a file or folder with a rule never shows
   for j in "${!_FS_P[@]}"; do
     $xl && _xe_hit "${_FS_P[j]}" && continue
     items+=("${_FS_P[j]}"); _filter_map+=("${_FS_I[j]}")
@@ -453,7 +497,7 @@ _filter_clear() {
   [ "${_XE_SPEC_LIVE_filter:-0}" = 1 ] && _xe_spec_end filter      # the search is over: its Specific exclude list goes with it
   _filter_stash_drop                                                 # ... and so are its found matches (the next search looks at the disk again)
   items=("${_all_items[@]}")
-  _REC_LABEL=(); _filter_rec_active=false; _filter_force_rec=false
+  _REC_LABEL=(); _REC_BASE=""; _filter_rec_active=false; _filter_force_rec=false
   _filter_query=""
   _all_items=()
   _filter_src=()
@@ -773,7 +817,8 @@ _filter_on_char() {
     if [ -z "$_buf" ] && [ "$key" = "=" ]; then
       # A committed filter (Enter on =text) already holds the original list in
       # _filter_src — re-filter from that instead of from the filtered rows.
-      [ "${#_filter_src[@]}" -eq 0 ] && _filter_snapshot
+      # A bare "=" that would leave the list exactly as it is (_filter_bare_noop) copies nothing: the first letter takes the snapshot.
+      [ "${#_filter_src[@]}" -eq 0 ] && ! _filter_bare_noop && _filter_snapshot
       _filter_force_rec=false
     fi
     # "==" only means something where a recursive search is possible
@@ -784,6 +829,9 @@ _filter_on_char() {
     # text — walking the whole tree per keystroke is far too slow. Enter runs it.
     if _filter_deferred_buf; then _print_input_line; return 0; fi
     _filter_query="${_buf:1}"
+    # a bare "=" with nothing to narrow: the list on screen stays as it is (no copy of 100k rows, no redraw)
+    if [ -z "$_filter_query" ] && [ "${#_filter_src[@]}" -eq 0 ]; then _print_input_line; return 0; fi
+    [ "${#_filter_src[@]}" -eq 0 ] && _filter_snapshot
     _filter_apply
     _hl_index=0
     _vp_count

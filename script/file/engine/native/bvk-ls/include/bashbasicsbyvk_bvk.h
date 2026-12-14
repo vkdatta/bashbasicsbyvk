@@ -10,6 +10,9 @@
  *   bashbasicsbyvk_dsize.c  recursive directory size
  *   bashbasicsbyvk_group.c  Group-by view: group ordering + header rows
  *   bashbasicsbyvk_groups.c group menu (groups/hashscan) with Unicode -> Python fallback
+ *   bashbasicsbyvk_xrules.c exclude list (xl) rules: the same kinds and meaning as the shell _xe_hit / python xl_hit
+ *   bashbasicsbyvk_fflat.c  flat "=" filter over a list of paths (match + rules, indices out)
+ *   bashbasicsbyvk_frec.c   recursive "==" filter: walk + hit stash (BVKFS2) + rules + sort
  *   bashbasicsbyvk_bvk_ls.c   command dispatch (scan/meta/dsize/count/window/groups/hashscan)
  */
 #ifndef BVK_H
@@ -107,6 +110,43 @@ int gfilter_cmd(FILE *out, const char *dir, bool hidden, const char *pfx, const 
 
 /* ---- group.c: "Group by" view (see the header comment in group.c) ------- */
 int group_cmd(const char *paths_file, const char *levels, long hl, const char *prefix);
+
+/* ---- xrules.c: the exclude list (xl) ----------------------------------- */
+/* Rule files: one rule per line "<kind> <value>"; "#..." and "!..." (switched off) lines and blank lines are
+ * ignored; unknown kinds never match. Same meaning as the shell _xe_hit and the python xl_hit. */
+typedef struct {
+    int kind;
+    char *v;      /* value (~ expanded for filepath / dirpath, trailing / stripped for dirpath) */
+    size_t vl;
+    char *needle; /* "/value/" for the foldername rule */
+    size_t nl;
+} xrule_t;
+typedef struct {
+    xrule_t *r;
+    size_t n, cap;
+    bool has_dirpart; /* a foldername-contains/starts/ends rule exists: the flat matcher then needs stat() */
+} xrules_t;
+
+/* files = newline separated rule file names (the BVK_XE_FILES form); NULL / "" = no rules */
+void xr_load(xrules_t *x, const char *files);
+/* isdir: 1 folder, 0 file, -1 unknown (stat() is used only when a foldername-* rule needs it).
+ * folders_only: only the folder rules count (the walk uses it to decide whether a folder is entered). */
+bool xr_hit(const xrules_t *x, const char *p, int isdir, bool folders_only);
+
+/* Case-insensitive (ASCII) name test: q must already be ASCII-lowercase. exact = name starts with q,
+ * else name contains q. Bytes >= 0x80 are compared as they are (callers send non-ASCII queries to Python). */
+bool name_match(const char *nm, size_t len, const char *q, size_t ql, bool exact);
+bool is_ascii_str(const char *s);
+int64_t mtime_nsec(const struct stat *st);
+
+/* ---- fflat.c / frec.c: the = and == filters --------------------------- */
+/* fflat LIST N Q MODE HM OUT_PREFIX : matches of Q in the N paths of LIST -> OUT_PREFIX.items / .map
+ * frec  ROOT Q MODE HID SORT        : sorted recursive matches on stdout (env BVK_XE_FILES, BVK_FSTASH, BVK_FSCOPE)
+ * Both return BVK_NEED_FALLBACK (3) before writing anything when the answer needs Unicode rules (query with
+ * non-ASCII bytes) or the input is not what the shell said it was; the shell then uses its own code. */
+int fflat_cmd(const char *list, const char *n_expected, const char *q, const char *mode, const char *hm,
+              const char *outp);
+int frec_cmd(FILE *out, const char *root, const char *q, const char *mode, const char *hid, const char *sort);
 
 /* ---- icon.c / meta.c / dsize.c --------------------------------------- */
 

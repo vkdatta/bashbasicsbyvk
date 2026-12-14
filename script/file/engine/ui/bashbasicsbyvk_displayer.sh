@@ -1114,7 +1114,9 @@ _resolve_display_parts_core() {
   # favourites: alias ("Alias (name)") / ⭐ marker while favourite mode is paused
   [ -n "${_FAV_LABEL[$f]+x}" ] && _rdp_bn="${_FAV_LABEL[$f]}"
   # recursive "=" filter: show where the hit lives (sub/dir/name)
-  [ -n "${_REC_LABEL[$f]+x}" ] && _rdp_bn="${_REC_LABEL[$f]}"
+  if [ -n "${_REC_LABEL[$f]+x}" ]; then _rdp_bn="${_REC_LABEL[$f]}"
+  elif ${_filter_rec_active:-false} && [ -n "${_REC_BASE:-}" ]; then _rdp_bn="${f#"$_REC_BASE"/}"      # a recursive hit: its path below the search folder (cut here, not stored for every hit)
+  fi
 }
 
 _shortcut_display_parts() {
