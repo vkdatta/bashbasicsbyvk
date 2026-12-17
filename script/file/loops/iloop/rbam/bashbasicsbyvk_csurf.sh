@@ -82,11 +82,11 @@ cs_build() {
 cs_row() {
   _xui_slot "$1"; local k=$_XUI_SLOT
   if [ "$_CS_TAB" = 0 ]; then
-    printf -v _vp_line ' %2d) 📦 %-22s %9s  %-14s 💫%s ⏳%s' "$1" "$(_xui_trunc "${_CG_ALIAS[$k]:-${_CG_ID[$k]}}" 22)" \
+    printf -v _vp_line '📦 %-22s %9s  %-14s 💫%s ⏳%s' "$(_xui_trunc "${_CG_ALIAS[$k]:-${_CG_ID[$k]}}" 22)" \
       "$(_xui_hsize "${_CG_BYTES[$k]}")" "$(_xui_left "${_CG_EXP[$k]}")" "${_CG_ACC[$k]}" "${_CG_OFF[$k]}"
   else
     local tag=""; [ "${_CR_OFFER[$k]}" = offered ] && tag="  ⏳ answer me"
-    printf -v _vp_line ' %2d) 📦 %-22s %9s  %-14s from %s%s' "$1" "$(_xui_trunc "${_CR_ALIAS[$k]:-${_CR_ID[$k]}}" 22)" \
+    printf -v _vp_line '📦 %-22s %9s  %-14s from %s%s' "$(_xui_trunc "${_CR_ALIAS[$k]:-${_CR_ID[$k]}}" 22)" \
       "$(_xui_hsize "${_CR_BYTES[$k]}")" "$(_xui_left "${_CR_EXP[$k]}")" "$(_xui_trunc "${_CR_FROM[$k]}" 26)" "$tag"
   fi
 }
@@ -197,7 +197,7 @@ cs_pp_row() {
   _xui_slot "$1"; local k=$_XUI_SLOT tag="💫 accepted"
   [ "${_PP_ST[$k]}" = offered ] && tag="⏳ not accepted yet"
   [ -n "${_PP_RID[$k]}" ] || tag="🔴 link removed"
-  printf -v _vp_line ' %2d) 👤 %-28s [%s…]  %s' "$1" "$(_xui_trunc "${_PP_MAIL[$k]}" 28)" "${_PP_D30[$k]:0:6}" "$tag"
+  printf -v _vp_line '👤 %-28s [%s…]  %s' "$(_xui_trunc "${_PP_MAIL[$k]}" 28)" "${_PP_D30[$k]:0:6}" "$tag"
 }
 cs_pp_header() {                                   # template 7P68NA
   local _n=""; [ "${#items[@]}" -eq 0 ] && _n="   Nobody (everyone was revoked)."
@@ -295,9 +295,9 @@ ct_build() {
 }
 ct_row() {
   _xui_slot "$1"; local i="${_CT_ROWS[$_XUI_SLOT]}"
-  if [ "${_CT_KIND[$i]}" = d ]; then printf -v _vp_line ' %2d) 📁 %s/' "$1" "$(_xui_trunc "${_CT_NAME[$i]}" 60)"
-  elif [ "${_CT_ARC[$i]:-0}" = 1 ]; then printf -v _vp_line ' %2d) 📦 %-50s %9s' "$1" "$(_xui_trunc "${_CT_NAME[$i]}" 50)" "$(_xui_hsize "${_CT_BYTES[$i]}")"
-  else printf -v _vp_line ' %2d) 📄 %-50s %9s' "$1" "$(_xui_trunc "${_CT_NAME[$i]}" 50)" "$(_xui_hsize "${_CT_BYTES[$i]}")"; fi
+  if [ "${_CT_KIND[$i]}" = d ]; then printf -v _vp_line '📁 %s/' "$(_xui_trunc "${_CT_NAME[$i]}" 60)"
+  elif [ "${_CT_ARC[$i]:-0}" = 1 ]; then printf -v _vp_line '📦 %-50s %9s' "$(_xui_trunc "${_CT_NAME[$i]}" 50)" "$(_xui_hsize "${_CT_BYTES[$i]}")"
+  else printf -v _vp_line '📄 %-50s %9s' "$(_xui_trunc "${_CT_NAME[$i]}" 50)" "$(_xui_hsize "${_CT_BYTES[$i]}")"; fi
 }
 ct_header() {
   local crumb="“${_CT_ALIAS:-$_CT_ID}”" c

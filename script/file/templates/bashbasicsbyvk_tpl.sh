@@ -28,6 +28,15 @@ declare -gA _TPL_ORD=()        # ID -> sections in file order
 declare -gA _TPL_LOADED=()     # ID -> 1 loaded · 0 no such template
 declare -g  _TPL_V="" _TPL_BUF="" _TPL_PFX="" _TPL_PROMPT=""
 
+# ── THE ROW GUTTER: the ONE place that decides how a numbered / lettered row starts.  A mark cell (space, or + for a selected row) + the key
+# right-aligned in 2 cells + ")" + a space:  "  1) Run" · " 10) Copy Name" · "+ 3) …" · "  a) All".  Nothing else in the project formats a row number:
+#   _tpl_row_prefix KEY [MARK]   sets _TPL_ROWP (the start of the row; no subshell)         _tpl_row KEY TEXT   PRINTS one whole row (echo)
+# The menu creators call these themselves (_mc_options, _mc_keyed, the viewport's row funnel _vp_rowtext_run, the pickers): a screen supplies the
+# CONTENT of a row only (icon + text), never its number.  tests/static/t_rows.py (rows:gutter) fails a hand-made "N) " anywhere else.
+declare -g _TPL_ROWP=""
+_tpl_row_prefix() { printf -v _TPL_ROWP '%s%2s) ' "${2:- }" "$1"; }
+_tpl_row() { _tpl_row_prefix "$1"; echo "${_TPL_ROWP}$2"; }
+
 _tpl_file() { echo "$_TPL_DIR/bashbasicsbyvk_$1.sh.tpl"; }
 
 _tpl_set() { while (( $# >= 2 )); do _TPL_VAL[$1]="$2"; shift 2; done; }

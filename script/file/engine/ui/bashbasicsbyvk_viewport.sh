@@ -399,6 +399,15 @@ _vp_gv_hidden() {
     r=$(( r - 1 ))
   done
 }
+# THE one call of a screen's row function (the viewport, the print and workflow captures all go through it).  A row function builds the CONTENT of
+# its row in _vp_line (icon + text); the number gutter is added HERE, from the template engine (_tpl_row_prefix).  A function whose text already
+# carries its gutter (the smart-menu rows are parsed from rows a creator printed) is listed in _VP_NUMBERED.
+declare -gA _VP_NUMBERED=()
+_vp_rowtext_run() {
+  "$_vp_rowtext_fn" "$1"
+  [ -n "${_VP_NUMBERED[$_vp_rowtext_fn]+x}" ] && return 0
+  _tpl_row_prefix "$1"; _vp_line="${_TPL_ROWP}${_vp_line}"
+}
 _vp_row_text() {
   local i="$1" t
   if (( ! _vp_roll )) && [ -n "${_vp_rowcache[$i]+x}" ]; then      # carpet: every row is built now, not read back from the cache
@@ -406,7 +415,7 @@ _vp_row_text() {
     return 0
   fi
   if [ -n "${_vp_rowtext_fn:-}" ]; then
-    $_vp_rowtext_fn "$i"
+    _vp_rowtext_run "$i"
     t="$_vp_line"
   elif [ "$_vp_mode" == "imaginary" ]; then
     t="${imaginary_lines[$((i-1))]}"

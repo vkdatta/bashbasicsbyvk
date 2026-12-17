@@ -77,7 +77,7 @@ cfw_row() {
   _xui_slot "$1"; local s="$_XUI_SLOT" tag="" icon="🔧 " dir="${_CFW_NAME[$_XUI_SLOT]}-recovered"
   [ "${_CFW_TYPE[$s]}" = Pages ] && { icon="📄"; dir="${_CFW_NAME[$s]}-pages-recovered"; }
   [ -e "$_CFW_NAV/$dir" ] && tag="  💫 recovered here"
-  printf -v _vp_line ' %2d) %s %-6s %-30s  %s%s' "$1" "$icon" "${_CFW_TYPE[$s]}" \
+  printf -v _vp_line '%s %-6s %-30s  %s%s' "$icon" "${_CFW_TYPE[$s]}" \
     "$(_xui_trunc "${_CFW_NAME[$s]}" 30)" "$(_cfw_when "${_CFW_EPOCH[$s]}")" "$tag"
 }
 

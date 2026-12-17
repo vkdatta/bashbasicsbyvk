@@ -39,7 +39,7 @@ gdp_build() {
 gdp_row() {
   _xui_slot "$1"; local s="$_XUI_SLOT" tag=""
   [ "$_GD_ACTIVE" = 1 ] && [ "$_GD_REMOTE" = "${_GDP_NAME[$s]}" ] && tag="  💫 open now"
-  printf -v _vp_line ' %2d) ⛅ %-24s  %s%s' "$1" "$(_xui_trunc "${_GDP_NAME[$s]}" 24)" "$(_gdp_when "${_GDP_LAST[$s]}")" "$tag"
+  printf -v _vp_line '⛅ %-24s  %s%s' "$(_xui_trunc "${_GDP_NAME[$s]}" 24)" "$(_gdp_when "${_GDP_LAST[$s]}")" "$tag"
 }
 
 gdp_header() {                                     # template 7P68NA
@@ -47,13 +47,13 @@ gdp_header() {                                     # template 7P68NA
 }
 
 gdp_footer() {
-  _mc_footer_std -T 7P68NA "#Select a number to open that Google Drive" "n:New profile (rclone config)"
+  _mc_footer_std -T 7P68NA "#Select a number to open that Google Drive" "np:New profile (rclone config)"
 }
 
 _gdp_cmd() {
   case "$1" in
     rf) _gdp_fetch || echo "❌ Reload failed."; return 0 ;;
-    n)  echo; echo "📜  rclone config → n (new remote) → name → Google Drive → scope 1 → auto config y"
+    np) echo; echo "📜  rclone config → n (new remote) → name → Google Drive → scope 1 → auto config y"
         command rclone config
         _gdp_fetch; return 0 ;;
     [0-9]*)

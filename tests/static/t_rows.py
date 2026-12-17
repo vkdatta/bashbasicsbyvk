@@ -57,6 +57,29 @@ for p in bvk.bash_files():
         i += 1
 def code(t): return '\n'.join(l for l in t.split('\n') if not l.lstrip().startswith('#'))
 
+# 2z. ONE row layout, owned by the menu creator (templates/bashbasicsbyvk_tpl.sh: _tpl_row_prefix / _tpl_row).  The fixed-answer creators call it inside,
+# the viewport adds it to every list row (_vp_rowtext_run), so a screen supplies the CONTENT of a row, never its number.
+R.check(3)
+for fn in ('_mc_options', '_mc_keyed'):
+    if '_tpl_row' not in code(BODY.get(fn, '')):
+        R.add('rows:gutter:%s' % fn, '%s must print every row through _tpl_row (one layout for every menu: no menu may lean left of the others)' % fn)
+if '_vp_rowtext_run' not in code(BODY.get('_vp_row_text', '')) or '_tpl_row_prefix' not in code(BODY.get('_vp_rowtext_run', '')):
+    R.add('rows:gutter:viewport', 'the viewport must add the row gutter itself (_vp_row_text -> _vp_rowtext_run -> _tpl_row_prefix)')
+for p in bvk.bash_files():
+    if bvk.is_stub_file(p): continue
+    for ln, l in enumerate(bvk.read(p).split('\n'), 1):
+        if re.search(r'\$_vp_rowtext_fn\s+"\$', l) and not l.lstrip().startswith('#'):
+            R.add('rows:gutter:%s:%d' % (bvk.rel(p), ln), 'call a row function through _vp_rowtext_run (it adds the gutter), not directly: %s' % l.strip()[:90])
+HAND = re.compile(r"""(echo|printf)\s+(-[a-z]+\s+)?["'](\$\{?[A-Za-z_]+\}?|%s|%d)\)\s""")
+GUT = re.compile(r"""['"] ?%[0-9]*[ds]\) """)
+for p in bvk.bash_files():
+    if bvk.is_stub_file(p): continue
+    if p.endswith('bashbasicsbyvk_tpl.sh'): continue
+    for ln, l in enumerate(bvk.read(p).split('\n'), 1):
+        if l.lstrip().startswith('#'): continue
+        if HAND.search(l) or GUT.search(l):
+            R.add('rows:gutter:%s:%d' % (bvk.rel(p), ln), 'a row number formatted by hand: only the menu creator formats it (_tpl_row_prefix / _tpl_row, templates/bashbasicsbyvk_tpl.sh): %s' % l.strip()[:90])
+
 # 2a. one source for the take-over minimum
 for fn, body in sorted(BODY.items()):
     c = code(body)

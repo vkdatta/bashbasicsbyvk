@@ -144,7 +144,7 @@ csh_row() {
   a="${_CS_ACCOUNTS[$s]}"
   if _cs_is_authed "$a"; then st="✓ signed in"; else st="❗ sign-in needed"; fi
   [ "${a,,}" = "$_CS_ACTIVE" ] && tag="  💫 active"
-  printf -v _vp_line ' %2d) 👤 %-30s %s%s' "$1" "$(_xui_trunc "$a" 30)" "$st" "$tag"
+  printf -v _vp_line '👤 %-30s %s%s' "$(_xui_trunc "$a" 30)" "$st" "$tag"
 }
 
 csh_header() { _tpl_list_header "⛅ Cloud Shell   ${#_CS_ACCOUNTS[@]} profile(s)" "💫 active: ${_CS_ACTIVE:-none}"$'\n'"🔌 a profile runs  gcloud config set account  then opens Cloud Shell"; }

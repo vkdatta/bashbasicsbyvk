@@ -204,7 +204,7 @@ _wf_rows() {   # -> _WF_ROWS[0..n-1] = the name of each row, _WF_PATHS[..] = its
   _vp_count
   for (( i=1; i<=_vp_n; i++ )); do
     t=""
-    if [ -n "${_vp_rowtext_fn:-}" ]; then $_vp_rowtext_fn "$i"; _wf_plain "$_vp_line"; t="$_XL_OUT"; _WF_PATHS+=("")
+    if [ -n "${_vp_rowtext_fn:-}" ]; then _vp_rowtext_run "$i"; _wf_plain "$_vp_line"; t="$_XL_OUT"; _WF_PATHS+=("")
     elif [ "${_vp_mode:-}" = imaginary ]; then t="${imaginary_map[$((i-1))]}"; _WF_PATHS+=("")
     else t="${items[$((i-1))]}"; _WF_PATHS+=("$t"); t="${t%/}"; t="${t##*/}"; t="${t%.swlink}"; fi
     _WF_ROWS+=("$t")

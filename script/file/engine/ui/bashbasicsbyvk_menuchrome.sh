@@ -91,7 +91,7 @@ _mc_options() {
   local n="$1" l r=0; shift
   { _mc_managed && (( $# >= ${_VP_TAKEOVER_MIN:-1} )); } || r=1
   (( r )) && echo "$_MC_RULE"
-  for l in "$@"; do echo "${n}) ${l}"; n=$(( n + 1 )); done
+  for l in "$@"; do _tpl_row "$n" "$l"; n=$(( n + 1 )); done
   (( r )) && echo "$_MC_RULE"
 }
 
@@ -164,7 +164,7 @@ _mc_keyed() {
   local it own=0
   { _mc_managed && (( $# >= ${_VP_TAKEOVER_MIN_KEYED:-2} )); } || own=1      # a lettered list needs _VP_TAKEOVER_MIN_KEYED rows: below that the printer draws the rules
   (( own )) && echo "$_MC_RULE"
-  for it in "$@"; do echo "${it%%:*}) ${it#*:}"; done
+  for it in "$@"; do _tpl_row "${it%%:*}" "${it#*:}"; done
   (( own )) && echo "$_MC_RULE"
   return 0
 }

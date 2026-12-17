@@ -1143,7 +1143,7 @@ _item_line_text_v() {
   local f="${items[$((target-1))]}"
   _resolve_display_parts_v "$f"
   if [ -n "${display_suffix_set:-}" ]; then _build_suffix_v "$f"; else _bs_out=""; fi
-  printf -v _ilt_out " %2d) %s %s%s" "$target" "$_rdp_icon" "$_rdp_bn" "$_bs_out"
+  _tpl_row_prefix "$target"; _ilt_out="${_TPL_ROWP}$_rdp_icon $_rdp_bn$_bs_out"
 }
 
 # ── Flat display
@@ -1157,7 +1157,7 @@ _display_items_flat() {
   for f in "${items[@]}"; do
     _resolve_display_parts_v "$f"
     if [ "$want_suffix" = 1 ]; then _build_suffix_v "$f"; else _bs_out=""; fi
-    printf -v line " %2d) %s %s%s" "$idx" "$_rdp_icon" "$_rdp_bn" "$_bs_out"
+    _tpl_row_prefix "$idx"; line="${_TPL_ROWP}$_rdp_icon $_rdp_bn$_bs_out"
     if [ "$idx" -eq "$hl" ]; then
       _highlight_v "$line"; printf '%s\n' "$_hl_out"
     else
@@ -1369,7 +1369,7 @@ _gv_crumb_apply() {
     imaginary_map=(); imaginary_lines=()
     local i=1
     for lab in "${order[@]}"; do
-      imaginary_lines+=("$(builtin printf ' %2d) 📁 %s (%d)' "$i" "$lab" "${cnt[$lab]}")")
+      _tpl_row_prefix "$i"; imaginary_lines+=("${_TPL_ROWP}📁 $lab (${cnt[$lab]})")
       imaginary_map+=("$lab"); i=$(( i + 1 ))
     done
     _imag_banner="$(_gv_banner_line)"

@@ -274,7 +274,7 @@ _st_draw() {
     fi
     if [ "${_st_kind[$i]}" = s ]; then _lst+="$_ST_RULE"$'\n'; continue; fi      # a rule between two blocks of rows
     if [ "${_st_kind[$i]}" = i ]; then                                         # an info row: the number sits in the same column as the numbered rows below it
-      if [ -n "$val" ]; then printf -v line ' %2s) %s' "$val" "${_st_lbl[$i]}"
+      if [ -n "$val" ]; then _tpl_row_prefix "$val"; line="${_TPL_ROWP}${_st_lbl[$i]}"
       else printf -v line '     %s' "${_st_lbl[$i]}"; fi
       _lst+="${line:0:cols-1}"$'\n'
       continue
@@ -290,7 +290,7 @@ _st_draw() {
       esac
     fi
     [ "${_st_kind[$i]}" = a ] && val="${val:+$val }›"
-    printf -v line ' %2d) %s%-22s %s' "${_st_num[$i]}" "$mark" "${_st_lbl[$i]}" "$val"
+    _tpl_row_prefix "${_st_num[$i]}"; printf -v line '%s%s%-22s %s' "$_TPL_ROWP" "$mark" "${_st_lbl[$i]}" "$val"
     line="${line:0:cols-1}"
     if (( i == cur )); then _lst+=$'\033[1;7m'"$line"$'\033[0m\n'
     else _lst+="$line"$'\n'; fi

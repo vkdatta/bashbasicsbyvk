@@ -107,7 +107,7 @@ else
 local offset=$(( $1 - $3 ))
 local gstart=$(( $3 + (offset / $2) * $2 ))
 local gend=$(( gstart + $2 - 1 ))
-[ $gend -gt $4 ] && gend=$4
+[ "$gend" -gt "$4" ] && gend=$4
 _YDEST="$path/${gstart}-${gend}/$1"
 fi
 }
@@ -120,7 +120,7 @@ else
 local mgi=$(( ($1-1) / $2 ))
 local mstart=$(( mgi * $2 + 1 ))
 local mend=$(( mstart + $2 - 1 ))
-[ $mend -gt 12 ] && mend=12
+[ "$mend" -gt 12 ] && mend=12
 _MDEST="$3/${_ORG_MONTHS[$((mstart-1))]}-${_ORG_MONTHS[$((mend-1))]}/$mname"
 fi
 }
@@ -132,7 +132,7 @@ else
 local dgi=$(( ($1-1) / $2 ))
 local dstart=$(( dgi * $2 + 1 ))
 local dend=$(( dstart + $2 - 1 ))
-[ $dend -gt 31 ] && dend=31
+[ "$dend" -gt 31 ] && dend=31
 _DDEST="$3/${dstart}-${dend}/$1"
 fi
 }

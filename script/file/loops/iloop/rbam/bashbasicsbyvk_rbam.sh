@@ -63,7 +63,7 @@ rb_build() {
 rb_row() {
   _xui_slot "$1"; local k=$_XUI_SLOT
   _rb_state "$k"
-  printf -v _vp_line ' %2d) 👤 %-28s [%s…]  %s' "$1" "$(_xui_trunc "${_RB_MAIL[$k]}" 28)" "${_RB_D30[$k]:0:6}" "$_RB_S"
+  printf -v _vp_line '👤 %-28s [%s…]  %s' "$(_xui_trunc "${_RB_MAIL[$k]}" 28)" "${_RB_D30[$k]:0:6}" "$_RB_S"
 }
 # ── Tabs: defined once in the master template (bashbasicsbyvk_tabmenu.sh), which also draws the bar and builds the footer ──
 _tm_define rb _RB_TAB "🤝 RBAM" "RBAM" 0:"📤 Give access" 1:"📥 Receive access"
@@ -231,7 +231,7 @@ ru_build() {
 ru_row() {
   _xui_slot "$1"; local k=$_XUI_SLOT st="${_RU_ST[$k]}" tag=""
   [ "$st" = offered ] && tag="  ⏳ not accepted yet"
-  printf -v _vp_line ' %2d) 📦 %-24s %9s  %s%s' "$1" "$(_xui_trunc "${_RU_ALIAS[$k]:-${_RU_ID[$k]}}" 24)" "$(_xui_hsize "${_RU_BYTES[$k]}")" "$(_xui_left "${_RU_EXP[$k]}")" "$tag"
+  printf -v _vp_line '📦 %-24s %9s  %s%s' "$(_xui_trunc "${_RU_ALIAS[$k]:-${_RU_ID[$k]}}" 24)" "$(_xui_hsize "${_RU_BYTES[$k]}")" "$(_xui_left "${_RU_EXP[$k]}")" "$tag"
 }
 ru_header() {                                      # template 7P68NA
   local _t _n=""

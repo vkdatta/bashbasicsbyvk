@@ -116,12 +116,12 @@ _upg_rowtext() {
   if [ "$_upg_tab" = stable ]; then
     local ix="${_UPG_S_IDX[$tag]}" nm
     nm="${_UPG_S_NAME[$ix]}"
-    printf -v line " %2d) 📦 %s" "$i" "$tag"
+    printf -v line "📦 %s" "$tag"
     [ -n "${_UPG_S_DATE[$ix]}" ] && line+="   ${_UPG_S_DATE[$ix]}"
     [ -n "$nm" ] && [ "$nm" != "$tag" ] && line+="  — $(_upg_trunc "$nm" 24)"
     [ "$i" -eq 1 ] && line+="  (latest)"
   else
-    printf -v line " %2d) 🧪 %s" "$i" "$tag"
+    printf -v line "🧪 %s" "$tag"
     [ -n "${_UPG_S_IDX[$tag]+x}" ] && line+="  ✓ stable"
     [ "$i" -eq 1 ] && line+="  (newest)"
   fi

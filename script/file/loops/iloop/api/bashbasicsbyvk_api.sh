@@ -426,7 +426,7 @@ _api_rowtext() {
   local i="$1" k=$(( $1 - 1 )) icon="📦" left
   if [ -z "${_API_PRE[$k]+x}" ]; then          # the parts that never change are built once per refresh
     [ "${_API_KIND[$k]}" = copy ] && icon="📄"
-    printf -v "_API_PRE[$k]"  ' %2d) %s %-28s %9s ' "$i" "$icon" "$(_api_trunc "$(_api_name "$k")" 28)" "$(_api_hsize "${_API_BYTES[$k]}")"
+    printf -v "_API_PRE[$k]"  '%s %-28s %9s ' "$icon" "$(_api_trunc "$(_api_name "$k")" 28)" "$(_api_hsize "${_API_BYTES[$k]}")"
     printf -v "_API_POST[$k]" ' left   until %s' "$(_bb_fmt_when "${_API_EXPIRES[$k]}")"
   fi
   _api_now_ms

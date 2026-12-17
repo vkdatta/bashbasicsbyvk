@@ -273,7 +273,7 @@ _rebuild_imaginary_display() {
   for ch in "${sorted[@]}"; do
     [ -z "$ch" ] && continue
     local cnt="${group_counts[$ch]:-0}"
-    imaginary_lines+=("$(builtin printf ' %2d) 📁 %s (%d items)' "$idx" "$ch" "$cnt")")
+    _tpl_row_prefix "$idx"; imaginary_lines+=("${_TPL_ROWP}📁 $ch ($cnt items)")
     imaginary_map+=("$ch")
     idx=$((idx+1))
   done
@@ -737,7 +737,7 @@ _pick_group_rows() {          # the group rows: the main list's number column, t
     if (( _pgr_m > 0 )); then
       if (( _pgr_m >= _pgr_t )); then _pgr_c=$'\033[32m+\033[0m'; else _pgr_c=$'\033[32m~\033[0m'; fi
     fi
-    printf '%s%2d) %s' "$_pgr_c" $(( _pgr_i + 1 )) "${_pg_lab[$_pgr_k]}"
+    _tpl_row_prefix $(( _pgr_i + 1 )) "$_pgr_c"; printf '%s%s' "$_TPL_ROWP" "${_pg_lab[$_pgr_k]}"
     (( _pgr_m > 0 && _pgr_m < _pgr_t )) && printf '  [%d selected]' "$_pgr_m"
     printf '\n'
   done

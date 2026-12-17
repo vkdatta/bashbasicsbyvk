@@ -171,7 +171,7 @@ nf_row() {
   _nf_text "$k"
   [ "$_NF_ACT" = 1 ] && icon="📨"
   case "${_NF_KIND[$k]}" in local:*) _nf_icon "${_NF_KIND[$k]#local:}"; icon="$_NF_I" ;; esac
-  printf -v _vp_line ' %2d) %s %s' "$1" "$icon" "$(_xui_trunc "$_NF_T" 100)"
+  printf -v _vp_line '%s %s' "$icon" "$(_xui_trunc "$_NF_T" 100)"
 }
 nf_header() {                                      # template 7P68NA
   local _n=""; [ "${#items[@]}" -eq 0 ] && _n="   Nothing new."

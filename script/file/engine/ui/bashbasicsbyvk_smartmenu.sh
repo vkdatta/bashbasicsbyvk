@@ -324,6 +324,8 @@ _sm_detect() {
 
 # viewport hooks
 _sm_count()   { _vp_n=${#_sm_rows_text[@]}; }
+declare -gA _VP_NUMBERED
+_VP_NUMBERED[_sm_rowtext]=1; _VP_NUMBERED[_sm_rowtext_multi]=1      # their text is the printed row, gutter included
 _sm_rowtext() { _vp_line="${_sm_rows_text[$(($1-1))]}"; }
 
 # In multi/command mode a row can be in two independent states:

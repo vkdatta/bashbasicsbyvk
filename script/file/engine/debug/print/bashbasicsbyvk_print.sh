@@ -57,7 +57,7 @@ _bvk_scr_rows() {
     for (( r=lo; r<=hi; r++ )); do
       i=$r
       if (( ${_vp_gv:-0} )); then i="${_gv_row[$((r-1))]}"; [[ "$i" == H* ]] && { _bvk_scr_plain "${i:1}"; echo; continue; }; fi
-      if [ -n "${_vp_rowtext_fn:-}" ]; then $_vp_rowtext_fn "$i"
+      if [ -n "${_vp_rowtext_fn:-}" ]; then _vp_rowtext_run "$i"
       elif [ "${_vp_mode:-}" = imaginary ]; then _vp_line="${imaginary_lines[$((i-1))]}"
       else
         if ${_vp_lazy_rows:-false} && declare -F _load_window >/dev/null 2>&1; then _load_window "$i"; fi

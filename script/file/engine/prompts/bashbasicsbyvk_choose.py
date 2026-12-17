@@ -47,7 +47,7 @@ def _plain(question, rows, default, multi):
         with open("/dev/tty", "r+") as tty:
             tty.write(question + "\n")
             for k, lab in rows:
-                tty.write(f"  {k}) {lab}\n")
+                tty.write(f" {k:>2}) {lab}\n")   # the app's one row layout: a gutter of 1, the key right-aligned in 2
             while True:
                 tty.write("Choice" + (" (keys separated by spaces)" if multi else "") + ": ")
                 tty.flush()

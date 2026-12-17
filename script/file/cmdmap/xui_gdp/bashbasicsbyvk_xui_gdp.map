@@ -5,5 +5,5 @@
 @back   u
 @parent xui
 
-n          .mapto()  n          from bashbasicsbyvk_xui_gdpmenucommands.sh
+np         .mapto()  np         from bashbasicsbyvk_xui_gdpmenucommands.sh
 rf         .mapto()  rf         from bashbasicsbyvk_xui_gdpmenucommands.sh

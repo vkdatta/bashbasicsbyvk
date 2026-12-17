@@ -247,16 +247,16 @@ _rl_trunc() {                    # _rl_trunc <text> <max>
 _rl_rowtext() {
   local i="$1" p="${items[$((i-1))]}" name key
   if [ "$_rl_tab" = last ]; then
-    printf -v _vp_line " %2d) 🕘 %s" "$i" "$(_rl_trunc "$p" 70)"; return
+    printf -v _vp_line "🕘 %s" "$(_rl_trunc "$p" 70)"; return
   fi
   if [ -z "$_rl_cur" ]; then                       # book root: the two built-in folders
     local kind="${p##*/}" n=0 d lbl=".s rules"
     [ "$kind" = display ] && lbl=".d rules"
     for d in "$p"/*/; do [ -d "$d" ] && n=$((n+1)); done
-    printf -v _vp_line " %2d) 📁 %s   (%s · %d)" "$i" "$kind" "$lbl" "$n"; return
+    printf -v _vp_line "📁 %s   (%s · %d)" "$kind" "$lbl" "$n"; return
   fi
   name="${p##*/}"; key="$_rl_cur/$name"
-  local line; printf -v line " %2d) %s %s" "$i" "$_RL_ICON" "$name"
+  local line; printf -v line "%s %s" "$_RL_ICON" "$name"
   _lk_suffix_v "$p"; line+="$_lk_suffix"                 # 🔒 locked (l-N)
   [ "${_RL_ST[$key]:-broken}" = broken ] && line+="  [broken rule]"
   [ -n "${_RL_EX[$key]:-}" ] && line+="   $(_rl_trunc "${_RL_EX[$key]}" 36)"

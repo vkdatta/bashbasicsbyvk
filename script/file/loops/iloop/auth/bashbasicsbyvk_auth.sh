@@ -387,7 +387,7 @@ _au_list_rowtext() {
   _au_slot "$1"
   local mark=""
   [ "${_BVK_AUTH_IDS[$_AU_SLOT]}" = "$_BVK_AUTH_ACTIVE" ] && mark="  ★ active"
-  printf -v _vp_line ' %2d) 👤 %s  %s%s' "$1" "${items[$(( $1 - 1 ))]}" "${_BVK_AUTH_TAGS[$_AU_SLOT]}" "$mark"
+  printf -v _vp_line '👤 %s  %s%s' "${items[$(( $1 - 1 ))]}" "${_BVK_AUTH_TAGS[$_AU_SLOT]}" "$mark"
 }
 _au_list_header() {                                # template 7P68NA
   local _n=""; [ "${#_BVK_AUTH_IDS[@]}" -eq 0 ] && _n="   (no users yet — press c to create one, or ui to import)"
@@ -711,9 +711,9 @@ _au_user_rowtext() {
   _au_slot "$1"
   local mark=""
   [ "$_AU_SLOT" -eq 9 ] && [ "$_AU_UID" = "$_BVK_AUTH_ACTIVE" ] && mark="  ★ active"
-  printf -v _vp_line ' %2d) %s%s' "$1" "${items[$(( $1 - 1 ))]}" "$mark"
+  printf -v _vp_line '%s%s' "${items[$(( $1 - 1 ))]}" "$mark"
 }
-_au_plain_rowtext() { printf -v _vp_line ' %2d) %s' "$1" "${items[$(( $1 - 1 ))]}"; }
+_au_plain_rowtext() { printf -v _vp_line '%s' "${items[$(( $1 - 1 ))]}"; }
 _au_user_header() { _tpl_list_header "👤 Acting as: $_AU_MAIL"; }          # template 7P68NA
 _au_user_footer() {
   _mc_footer_std -T 7P68NA "ux:Export" "ui:Import"

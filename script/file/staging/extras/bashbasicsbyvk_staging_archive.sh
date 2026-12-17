@@ -227,6 +227,6 @@ _decompress_paths() {
   if [ $((succeeded + skipped)) -eq 0 ]; then
     echo "🔴  No items processed."
   else
-    echo "🎉 Done — $succeeded extracted$([ $skipped -gt 0 ] && echo ", $skipped skipped")."
+    echo "🎉 Done — $succeeded extracted$([ "$skipped" -gt 0 ] && echo ", $skipped skipped")."
   fi
 }

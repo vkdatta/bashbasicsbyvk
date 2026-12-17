@@ -137,7 +137,7 @@ ghp_row() {
   [ "${_GHX_R_VIS[$s]}" = private ] && ic="🔒"
   case "${_GHX_R_FLAGS[$s]}" in *F*) tag+="  fork" ;; esac
   case "${_GHX_R_FLAGS[$s]}" in *A*) tag+="  archived" ;; esac
-  printf -v _vp_line ' %2d) %s %-34s %s%s' "$1" "$ic" "$(_xui_trunc "${_GHX_R_NAME[$s]}" 34)" "${_GHX_R_PUSHED[$s]:-—}" "$tag"
+  printf -v _vp_line '%s %-34s %s%s' "$ic" "$(_xui_trunc "${_GHX_R_NAME[$s]}" 34)" "${_GHX_R_PUSHED[$s]:-—}" "$tag"
 }
 
 ghp_header() {                                     # template 7P68NA
@@ -189,15 +189,15 @@ ghr_build() {
 ghr_row() {
   _xui_slot "$1"; local s="$_XUI_SLOT" line
   if [ "$_GHX_TAB" = stable ]; then
-    printf -v line ' %2d) 📦 %-18s' "$1" "$(_xui_trunc "${_GHX_S_TAG[$s]}" 18)"
+    printf -v line '📦 %-18s' "$(_xui_trunc "${_GHX_S_TAG[$s]}" 18)"
     [ -n "${_GHX_S_DATE[$s]}" ] && line+="  ${_GHX_S_DATE[$s]}"
     [ -n "${_GHX_S_NAME[$s]}" ] && [ "${_GHX_S_NAME[$s]}" != "${_GHX_S_TAG[$s]}" ] && line+="  — $(_xui_trunc "${_GHX_S_NAME[$s]}" 22)"
     [ "$s" -eq 0 ] && line+="  (latest)"
   elif [ "$_GHX_TAB" = branches ]; then
-    printf -v line ' %2d) 🌿 %-26s %s' "$1" "$(_xui_trunc "${_GHX_B_NAME[$s]}" 26)" "${_GHX_B_SHA[$s]}"
+    printf -v line '🌿 %-26s %s' "$(_xui_trunc "${_GHX_B_NAME[$s]}" 26)" "${_GHX_B_SHA[$s]}"
     [ -n "${_GHX_B_FLAG[$s]}" ] && line+="  ${_GHX_B_FLAG[$s]}"
   else
-    printf -v line ' %2d) 🔖 %-18s %-11s' "$1" "$(_xui_trunc "${_GHX_T_TAG[$s]}" 18)" "${_GHX_T_TYPE[$s]}"
+    printf -v line '🔖 %-18s %-11s' "$(_xui_trunc "${_GHX_T_TAG[$s]}" 18)" "${_GHX_T_TYPE[$s]}"
     case "${_GHX_T_STATE[$s]}" in stable) line+=" ✓ stable" ;; pre) line+=" pre-release" ;; draft) line+=" draft" ;; esac
     [ "$s" -eq 0 ] && line+="  (newest)"
   fi
@@ -745,7 +745,7 @@ _ghx_fetch_user() {              # ONE saved user's public repos → the _GHX_R_
 
 # level 1 (gho): the saved users, nothing fetched
 gho_build()  { _xui_begin_items "${_GHX_USERS[@]}"; }
-gho_row()    { _xui_slot "$1"; printf -v _vp_line ' %2d) 👤 %s' "$1" "${_GHX_USERS[$_XUI_SLOT]}"; }
+gho_row()    { _xui_slot "$1"; printf -v _vp_line '👤 %s' "${_GHX_USERS[$_XUI_SLOT]}"; }
 gho_header() { _tpl_list_header "🐙 GitHub others   ${#_GHX_USERS[@]} user(s) · read only" "📂 downloads go to: $_GHX_NAV"; }
 gho_footer() { _mc_footer_std -T 7P68NA "#Select a number to open that user's projects" "c:Add users" "x:Remove users"; }
 
@@ -773,7 +773,7 @@ ghu_row() {
   _xui_slot "$1"; local s="$_XUI_SLOT" tag=""
   case "${_GHX_R_FLAGS[$s]}" in *F*) tag+="  fork" ;; esac
   case "${_GHX_R_FLAGS[$s]}" in *A*) tag+="  archived" ;; esac
-  printf -v _vp_line ' %2d) 📂 %-34s %s%s' "$1" "$(_xui_trunc "${_GHX_R_NAME[$s]#*/}" 34)" "${_GHX_R_PUSHED[$s]:-—}" "$tag"
+  printf -v _vp_line '📂 %-34s %s%s' "$(_xui_trunc "${_GHX_R_NAME[$s]#*/}" 34)" "${_GHX_R_PUSHED[$s]:-—}" "$tag"
 }
 ghu_header() { _tpl_list_header "🐙 $_GHX_USER   ${#_GHX_R_NAME[@]} project(s) · read only" "📂 downloads go to: $_GHX_NAV"; }
 ghu_footer() { _mc_footer_std -T 7P68NA "#Select a number to open that project"; }

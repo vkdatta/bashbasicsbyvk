@@ -571,7 +571,7 @@ _bb_fast_send() {
 _up_do_multipart_upload() {
   local -a paths=("$@")
   local use_go=0; _bvk_xfer_bin && use_go=1             # the Go engine packs, encrypts and sends; node / tar / gzip are only the fallback
-  if [ $use_go = 0 ]; then
+  if [ "$use_go" = 0 ]; then
     _bb_xfer_note node-engine "${_BVK_XFER_WHY:-engine unavailable}"
     _crypto_check || return 1
     _dep_need -c "Uploading with up-" fileapi.pack || return 1
@@ -605,7 +605,7 @@ _up_do_multipart_upload() {
   # tar -h resolves the staging symlinks at the top level.  tar's exit status goes to $rcfile.
   local packout _tp0=${EPOCHREALTIME/./} _tp1; _tp0=${_tp0:-0}
   _bb_progress_begin      # the pack bar owns the screen
-  if [ $use_go = 1 ]; then
+  if [ "$use_go" = 1 ]; then
     _lt_b "Go engine: pack + encrypt"
     packout=$(
       cd "$stage" || exit 1
@@ -659,7 +659,7 @@ _up_do_multipart_upload() {
 
   # ── FAST PATH (Go engine) — see _bb_fast_send.  Anything that goes wrong half-way continues in the resumable path below (nothing is lost).
   local fast_id="" fast_intr=0 pack_ms=$(( (_tp1 - _tp0) / 1000 ))
-  if [ $use_go = 1 ]; then
+  if [ "$use_go" = 1 ]; then
     _bb_fast_send "$tmpdir" "$total_size" "$nblobs" "$pack_ms"; local frc=$?
     case $frc in
       0) _up_cleanup
@@ -696,7 +696,7 @@ _up_do_multipart_upload() {
     echo "   (Pending → type  pn  — the encrypted data waits in $(_pn_root))"
     _BB_TTL_OVERRIDE=""; _BB_OVERSIZE_OK=""; return 1
   fi
-  [ -t 2 ] || [ $use_go = 1 ] || echo "⛅ Uploading $nblobs encrypted blob(s) — up to $_BB_MAX_PAR in parallel..."
+  [ -t 2 ] || [ "$use_go" = 1 ] || echo "⛅ Uploading $nblobs encrypted blob(s) — up to $_BB_MAX_PAR in parallel..."
   _pn_complete "$pdir" 0; local prc=$?
   if [ $prc -ne 0 ]; then
     [ $prc -ge 20 ] && echo "   (Pending → type  pn  — the encrypted data waits in $(_pn_root))"

@@ -50,6 +50,8 @@ _LM_NEEDS[bashbasicsbyvk_gdrive.sh]="bashbasicsbyvk_run.sh bashbasicsbyvk_transf
 _LM_NEEDS[bashbasicsbyvk_exclude.sh]="bashbasicsbyvk_track.sh bashbasicsbyvk_tabmenu.sh"
 _LM_NEEDS[bashbasicsbyvk_wf.sh]="bashbasicsbyvk_xlr8.sh"
 _LM_WITH[bashbasicsbyvk_functions.sh]="bashbasicsbyvk_adf_rename_csv.sh bashbasicsbyvk_adf_move_csv.sh bashbasicsbyvk_adf_copy_csv.sh bashbasicsbyvk_adf_shortcut_csv.sh bashbasicsbyvk_adf_upload_csv.sh bashbasicsbyvk_adf_map_csv.sh bashbasicsbyvk_adf_bookmark_csv.sh bashbasicsbyvk_adf_delete_common.sh bashbasicsbyvk_adf_delete_ext.sh bashbasicsbyvk_adf_delete_date.sh bashbasicsbyvk_adf_zip_csv.sh bashbasicsbyvk_adf_unzip_csv.sh bashbasicsbyvk_adf_delete_csv.sh bashbasicsbyvk_adf_upload_text_csv.sh bashbasicsbyvk_adf_import_link.sh bashbasicsbyvk_adf_selection.sh bashbasicsbyvk_adf_selected.sh bashbasicsbyvk_adf_filter.sh bashbasicsbyvk_adf_gdrive.sh bashbasicsbyvk_adf_cfwp.sh bashbasicsbyvk_adf_github.sh bashbasicsbyvk_adf_cloudshell.sh"
+_tpl_row_prefix() { _lm_stub bashbasicsbyvk_tpl.sh _tpl_row_prefix "$@"; }
+_tpl_row() { _lm_stub bashbasicsbyvk_tpl.sh _tpl_row "$@"; }
 _tpl_file() { _lm_stub bashbasicsbyvk_tpl.sh _tpl_file "$@"; }
 _tpl_set() { _lm_stub bashbasicsbyvk_tpl.sh _tpl_set "$@"; }
 _tpl_clear() { _lm_stub bashbasicsbyvk_tpl.sh _tpl_clear "$@"; }
