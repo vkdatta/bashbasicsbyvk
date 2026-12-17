@@ -14,7 +14,7 @@ Everything is anchored to it:
   * every recovery is written to NAV_PATH/<worker>-recovered/   (--out DIR changes the parent folder).
 
 Workers: -w NAME (repeatable) / --all, or - when neither is given - the account's workers are listed and you pick
-several ("1,3-5", "a", "a-2").  A worker whose <name>-recovered folder already exists is skipped, never overwritten.
+several ("1,3-5", "a", "a-2").  A worker whose <name>-recovered folder already exists is answered by Settings > Others > Overrides (the app asks first); run alone, it is skipped, never overwritten.
 
 Needs only Python 3.9+ (standard library). Modules (all bashbasicsbyvk_recover_*.py beside this file):
     api        Cloudflare REST + worker list           creds      nav-path secrets
@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bashbasicsbyvk_recover_api import ApiError, list_workers
 from bashbasicsbyvk_recover_creds import credentials
 from bashbasicsbyvk_recover_project import find_project
-from bashbasicsbyvk_recover_util import NAME_OK, RecoverError, Report, run_pool
+from bashbasicsbyvk_recover_util import NAME_OK, RecoverError, Report, run_pool, override_target
 from bashbasicsbyvk_recover_worker import recover_worker
 
 
@@ -86,9 +86,12 @@ def _run_one(nav, name, token, account, out_base, explicit_project):
     out = out_base / f"{name}-recovered"
     if not NAME_OK.fullmatch(name):
         rep.echo("ERROR: bad worker name"); return (name, "failed", "name must be letters, digits, '-' or '_'")
+    out = override_target("W", name, out)             # the answer of Settings > Others > Overrides, when the caller asked
+    if out is None:
+        rep.echo("SKIPPED: the existing folder was kept"); return (name, "skipped", "kept the existing folder")
     if out.exists():
-        rep.echo(f"SKIPPED: {out} already exists. Rename or remove it first.")
-        return (name, "skipped", f"{out.name} already exists (rename or remove it first)")
+        rep.echo(f"SKIPPED: {out} already exists.")
+        return (name, "skipped", f"{out.name} already exists")
     project = find_project(name, nav, explicit_project)
     if explicit_project and not project:
         rep.echo("ERROR: --project folder has no wrangler.jsonc / wrangler.json / wrangler.toml")

@@ -107,9 +107,26 @@ _cfw_run() {
   for s in "${picks[@]}"; do
     [ "${_CFW_TYPE[$s]}" = Pages ] && { echo "     📜  Pages: only publicly reachable files of the latest production deployment can be recovered."; break; }
   done
-  _xui_yes "Start recovery?" || return 1
+  # every <name>-recovered folder that already exists is answered by Settings > Others > Overrides BEFORE python runs
+  local tf kind sfx out rc; local -a asides=() outs=()
+  tf=$(mktemp) || return 1
+  _ov_begin
+  for s in "${picks[@]}"; do
+    if [ "${_CFW_TYPE[$s]}" = Pages ]; then kind=P; sfx="-pages-recovered"; else kind=W; sfx="-recovered"; fi
+    out="$_CFW_NAV/${_CFW_NAME[$s]}$sfx"
+    _ov_resolve "$out" dir; rc=$?
+    if (( rc == 2 )); then for i in "${!outs[@]}"; do _ov_finish "${asides[i]}" "${outs[i]}" 1; done; rm -f "$tf"; echo "🚫 Cancelled"; return 1; fi
+    (( rc == 1 )) && continue
+    printf '%s\t%s\t%s\n' "$kind" "${_CFW_NAME[$s]}" "$_OV_TARGET" >> "$tf"
+    asides+=("$_OV_ASIDE"); outs+=("$_OV_TARGET")
+  done
   echo
-  _cfw_cf "${args[@]}"
+  BVK_RECOVER_TARGETS="$tf" _cfw_cf "${args[@]}"
+  for i in "${!outs[@]}"; do
+    [ -e "${outs[i]}/RECOVERY-REPORT.txt" ] && rc=0 || rc=1          # a finished recovery always writes its report
+    _ov_finish "${asides[i]}" "${outs[i]}" "$rc"
+  done
+  rm -f "$tf"
   echo
   return 0
 }

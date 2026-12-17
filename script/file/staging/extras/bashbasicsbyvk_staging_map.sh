@@ -88,7 +88,12 @@ _map_deliver() {
   echo
   local choice
   _mc_select choice "" "Copy to clipboard" "Save to txt file" || return $(( $? == 2 ? 1 : 0 ))
+  _map_put "$choice" "$map_output" "$suggest"
+}
 
+# _map_put 1|2 TEXT [NAME]   1 = clipboard · 2 = txt file
+_map_put() {
+  local choice="$1" map_output="$2" suggest="${3:-}"
   case "$choice" in
     1)
       printf "%s" "$map_output" | bashbasicsbyvk_copy
@@ -109,7 +114,11 @@ _map_deliver() {
       else
         local target="$path/$filename"
         case "$filename" in /*) target="$filename" ;; "~"/*) target="$HOME/${filename#\~/}" ;; esac
+        local _mrc; _ov_begin; _ov_resolve "$target" file; _mrc=$?          # Settings > Others > Overrides
+        case "$_mrc" in 1|2) return 0 ;; esac
+        target="$_OV_TARGET"
         if [ -n "$suggest" ]; then printf "%s\n" "$map_output" > "$target"; else printf "%s" "$map_output" > "$target"; fi
+        _ov_done $?
         if [ -n "$suggest" ]; then echo "💫 Saved as $target"; else echo "💫 Map saved as $target"; fi
       fi
       ;;

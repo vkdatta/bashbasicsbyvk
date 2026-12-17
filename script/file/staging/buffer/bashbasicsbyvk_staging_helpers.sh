@@ -151,6 +151,7 @@ _sp_load_apply() {
 # _sp_drop <file> <names-csv>   remove the lines of those sets (names-csv empty = remove everything)
 _sp_drop() {
   local file="$1" l
+  _sel_bump 2>/dev/null
   if [ -z "${2:-}" ]; then : > "$file"; return 0; fi
   _sp_names_csv "$2"
   local -a keep=()
@@ -455,6 +456,7 @@ _sp_stage_buffer() {
 
   local result
   result=$(_sp_append_as "$file" "$name" "${sp_resolved[@]}")
+  _sel_bump 2>/dev/null
   local added="${result%%|*}"
   local rest="${result#*|}"
   local dupes="${rest%%|*}"

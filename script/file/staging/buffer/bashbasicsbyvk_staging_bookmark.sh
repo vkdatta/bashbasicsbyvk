@@ -27,10 +27,16 @@ staging_bookmark_apply() {
   fi
 
   echo "🔧 Creating bookmark links (${#live[@]} item(s)) → $dest"
+  local ovrc
+  _ov_begin
   for p in "${live[@]}"; do
     local display_name
     display_name=$(basename "$p")
-    _swlink_write "$dest" "$p" "$display_name" >/dev/null
+    mkdir -p -- "$dest" 2>/dev/null
+    _ov_resolve "$dest/${display_name}.swlink" file; ovrc=$?          # Settings > Others > Overrides
+    (( ovrc == 2 )) && { echo "🚫 Cancelled"; return 1; }
+    (( ovrc == 1 )) && continue
+    _swlink_write "$dest" "$p" "$display_name" "$_OV_TARGET" >/dev/null; _ov_done $?
     echo "  🔖 Bookmarked: $display_name  →  $p"
   done
 }

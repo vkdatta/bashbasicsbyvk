@@ -209,20 +209,22 @@ _rb_entry_label() {   # ROOT ID → "24112026 1530   report.txt, notes (2 items)
 }
 
 # ── restore / delete
-# _rb_restore ROOT ID → puts every item back where it came from; an existing original is never touched: the copy comes back as NAME.restored-<time>
+# _rb_restore ROOT ID → puts every item back where it came from; an existing original: the override rule decides
 _rb_restore() {
-  local root="$1" id="$2" i dest stamp ok=0 bad=0
+  local root="$1" id="$2" i dest ok=0 bad=0
   _rb_meta "$root" "$id" || { echo "🔴  That entry cannot be read."; return 1; }
-  stamp=$(date +%d%m%Y-%H%M%S)
+  _ov_begin
   for i in "${!_RBM_src[@]}"; do
     local copy="$root/$id/data/$i/${_RBM_name[$i]}"
     [ -e "$copy" ] || [ -L "$copy" ] || { echo "🔴  Missing in the entry: ${_RBM_name[$i]}"; bad=$((bad+1)); continue; }
     dest="${_RBM_src[$i]}"
-    [ -e "$dest" ] || [ -L "$dest" ] && dest="${dest}.restored-$stamp"
+    local k=file; [ -d "$copy" ] && k=dir
+    _ov_resolve "$dest" "$k" "$copy" || continue
+    dest="$_OV_TARGET"
     mkdir -p -- "${dest%/*}" 2>/dev/null
     if cp -a --reflink=auto -- "$copy" "$dest" 2>/dev/null || cp -a -- "$copy" "$dest" 2>/dev/null; then
-      echo "💫 Restored: $dest"; ok=$((ok+1))
-    else echo "🔴  Could not restore to $dest"; bad=$((bad+1)); fi
+      _ov_done 0; echo "💫 Restored: $dest"; ok=$((ok+1))
+    else _ov_done 1; echo "🔴  Could not restore to $dest"; bad=$((bad+1)); fi
   done
   [ "$bad" = 0 ]
 }

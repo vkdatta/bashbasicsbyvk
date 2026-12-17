@@ -130,15 +130,20 @@ _bz_import() {
   echo "📥 Import $pl from: ${zf##*/}"
   echo "   ${nf} file(s), ${nd} folder(s) — ${clash} already exist here"
 
-  local mode="-n" ans
+  local mode="-o" tmpd rc=0 f
   if [ "$clash" -gt 0 ]; then
-    _mc_select ans "" "Keep existing   (skip the ${clash} file(s) that already exist)" \
-                      "Overwrite       (replace the ${clash} file(s) that already exist)"
-    case $? in 0) ;; 1) return ;; 2) return 1 ;; *) echo "🚫 Import cancelled"; return 1 ;; esac
-    case "$ans" in
-      1) mode="-n" ;;
-      2) mode="-o" ;;
-    esac
+    tmpd=$(mktemp -d) || return 1
+    unzip -q "$zf" -x "$manifest" -d "$tmpd" || rc=1
+    _ov_begin
+    while IFS= read -r -d '' f; do
+      _ov_resolve "$store/${f#"$tmpd"/}" file "$f"
+      case $? in 0) ;; 2) rc=1; break ;; *) continue ;; esac
+      mkdir -p -- "${_OV_TARGET%/*}"; cp -- "$f" "$_OV_TARGET"; _ov_done $?
+    done < <(find "$tmpd" -type f -print0)
+    rm -rf -- "$tmpd"
+    [ "$rc" = 0 ] || return 1
+    [ -n "${_BZ_QUIET:-}" ] || echo "💫 Imported into $store"
+    return 0
   fi
 
   if unzip -q "$mode" "$zf" -x "$manifest" -d "$store"; then

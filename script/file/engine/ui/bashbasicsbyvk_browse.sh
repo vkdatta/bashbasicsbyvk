@@ -601,7 +601,7 @@ _menu_header() {
 }
 
 # the two location rows of the folder view (cd path / nav path, with the group and filter text): ONE printer, also used by the item picker (_pk_header)
-_loc_cd_row() { echo "📂 cd path: $PWD"; }
+_loc_cd_row() { echo "📂 cd path: ${_BVK_CD_TARGET:-$PWD}"; }
 _loc_nav_row() {
   if [ "${_GD_ACTIVE:-0}" = 1 ]; then _gd_view_path "$path"; else _gd_vp="$path"; fi      # Google Drive open: show the Drive path, not the mirror folder
   local _hdr_loc="⛅ nav path: $_gd_vp${group_prefix:+ [group: ${group_prefix^^}*]}"
@@ -826,10 +826,12 @@ _pick_groups() {
   done
 }
 
-# cd: leave the app and open a shell in the folder being browsed (the main loop's  cd  and every screen whose footer prints  cd) Change directory)
+# cd: remember the folder being browsed as the shell's location and STAY in the app; quitting from the main list lands there
+declare -g _BVK_CD_TARGET=""
 _bvk_cd_shell() {
   if [ "${_GD_ACTIVE:-0}" = 1 ]; then echo "⛅ A shell inside the Drive mirror would see empty placeholders — leave with gdx first (or use t to copy out)"; return 0; fi
-  _rc_record "$path"; _lt_cleanup; cd "$path" && exec "$SHELL"      # the in-app cd: the folder joins Recents
+  _rc_record "$path"; _BVK_CD_TARGET="$path"      # the in-app cd: the folder joins Recents
+  echo "📂 Shell location set: $path   (the app stays open; q takes you there)"
 }
 
 # the notice rows under the location rows: the flat view, then the grouped (imaginary) view

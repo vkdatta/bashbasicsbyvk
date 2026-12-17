@@ -2,17 +2,19 @@ create_files() {
   _bvk_read filelist "Enter filenames (separated by ,): " || return 3     # u = back to Create:
   IFS=',' read -ra files <<< "$filelist"
   local skipped=0
+  _ov_begin
   for file in "${files[@]}"; do
     file="${file#"${file%%[![:space:]]*}"}"; file="${file%"${file##*[![:space:]]}"}"
     [ -z "$file" ] && continue
 
     local newname
-    _bvk_unique_name "$path" "$file"; newname="$_BVK_UQ"      # one naming rule for Create and Copy
-
-    if _bvk_name_too_long "$newname"; then _bvk_name_refuse "$newname" "File"; skipped=$((skipped+1)); continue; fi
+    if _bvk_name_too_long "$file"; then _bvk_name_refuse "$file" "File"; skipped=$((skipped+1)); continue; fi
+    _ov_resolve "$path/$file" file || continue
+    newname="${_OV_TARGET##*/}"
     if touch -- "$path/$newname" 2>/dev/null; then
-      echo "💫 Created file: $newname"
+      _ov_done 0; echo "💫 Created file: $newname"
     else
+      _ov_done 1
       echo "🔴 Could not create file: $newname (no permission, or the folder is read-only)"
     fi
   done
@@ -22,17 +24,20 @@ create_files() {
 }
 
 create_dirs() {
+  _ov_begin
   _bvk_read dirlist "Enter folder names (separated by ,): " || return 3   # u = back to Create:
   IFS=',' read -ra dirs <<< "$dirlist"
   local skipped=0 dir newname
   for dir in "${dirs[@]}"; do
     dir="${dir#"${dir%%[![:space:]]*}"}"; dir="${dir%"${dir##*[![:space:]]}"}"      # "a, b" makes "a" and "b", not "a" and " b"
     [ -z "$dir" ] && continue
-    _bvk_unique_name "$path" "$dir" dir; newname="$_BVK_UQ"     # an existing folder is never silently "created" again
-    if _bvk_name_too_long "$newname"; then _bvk_name_refuse "$newname" "Folder"; skipped=$((skipped+1)); continue; fi
+    if _bvk_name_too_long "$dir"; then _bvk_name_refuse "$dir" "Folder"; skipped=$((skipped+1)); continue; fi
+    _ov_resolve "$path/$dir" dir || continue
+    newname="${_OV_TARGET##*/}"
     if mkdir -p -- "$path/$newname" 2>/dev/null; then
-      echo "💫 Created folder: $newname"
+      _ov_done 0; echo "💫 Created folder: $newname"
     else
+      _ov_done 1
       echo "🔴 Could not create folder: $newname (no permission, or the folder is read-only)"
     fi
   done

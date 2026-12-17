@@ -58,11 +58,14 @@ _swlink_name_v() { _SWL_NAME="${1##*/}"; _SWL_NAME="${_SWL_NAME%.swlink}"; }
 _swlink_write() {
   local dest_dir="$1" target="$2" display_name="$3"
   mkdir -p "$dest_dir" 2>/dev/null
-  local sc_path="${dest_dir}/${display_name}.swlink" count=1
-  while [ -e "$sc_path" ]; do
-    sc_path="${dest_dir}/${display_name}${count}.swlink"
-    count=$(( count + 1 ))
-  done
+  local sc_path="${4:-${dest_dir}/${display_name}.swlink}"          # $4: the caller already answered "that name is taken" (_ov_resolve)
+  if [ -z "${4:-}" ]; then                                           # a store of the app itself (switch): two folders with one name must both stay
+    local count=1
+    while [ -e "$sc_path" ]; do
+      sc_path="${dest_dir}/${display_name}${count}.swlink"
+      count=$(( count + 1 ))
+    done
+  fi
   {
     printf 'SWLINK_TARGET=%s\n' "$target"
     printf 'SWLINK_NAME=%s\n'   "$display_name"

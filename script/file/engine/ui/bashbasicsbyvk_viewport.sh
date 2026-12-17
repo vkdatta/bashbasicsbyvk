@@ -521,7 +521,6 @@ _vp_is_hl() { $_vp_hl_fn "$1"; }
 _vp_mark_sel() {
   [ "$_vp_mode" == "items" ] || return 1
   [ -z "${_vp_rowtext_fn:-}" ] || return 1
-  [ -s "${_SEL_FILE:-/nonexistent}" ] || return 1
   declare -F _sel_mark_v >/dev/null 2>&1 || return 1
   _sel_mark_v "${items[$(( $1 - 1 ))]:-}" "$_vp_line"
 }
@@ -761,6 +760,7 @@ _vp_emit() {
   if (( _vp_roll )); then _vp_roll=0          # carpet: every line is already on the screen
   else builtin printf '\033[?2026h%s\033[?2026l' "$_vp_frame"; fi
   _BVK_SCR_RAW="$_vp_frame"; _BVK_SCR_EXTRA=""      # print: remember what was just drawn
+  _BVK_SCR_VP="$_vp_frame"; _BVK_SCR_LO=$_vp_start; _BVK_SCR_HI=$_vp_end   # print: which list rows are on screen
   _vp_frame=""
   _set_available_above "$_blk_h"
   return 0
@@ -1444,6 +1444,101 @@ _bvk_unique_name() {
   while [ -e "$dir/$base ($n)$ext" ] || [ -L "$dir/$base ($n)$ext" ]; do n=$((n+1)); done
   _BVK_UQ="$base ($n)$ext"
   return 0
+}
+# ── OVERRIDES: the ONE answer to "something with that name is already there" (Settings › Others › Overrides)
+# _ov_begin                      a new action starts: forget the last "apply to every item"
+# _ov_resolve TARGET file|dir [SOURCE]   rc 0 go (write to _OV_TARGET, then call _ov_done RC) · 1 leave this item · 2 cancelled
+declare -g _OV_ALL_file="" _OV_ALL_dir="" _OV_STOP=0 _OV_ASIDE="" _OV_TARGET="" _OV_DRV=_ovl _OV_ASIDE_DRV=_ovl _OV_XKIND=file
+# A DRIVER says how one place (this device, Cloud Shell, a rclone remote) answers four things: ${DRV}_exists PATH (sets _OV_XKIND) ·
+# ${DRV}_aside PATH (set it aside, _OV_ASIDE = the hold) · ${DRV}_drop HOLD · ${DRV}_back HOLD PATH.  _ovl = this device (default).
+# A remote transfer sets  _OV_DRV=_ovg|_ovr  after _ov_begin; _ov_begin puts it back to _ovl.
+_ov_begin() { _OV_ALL_file=""; _OV_ALL_dir=""; _OV_STOP=0; _OV_DRV=_ovl; }
+_ovl_exists() { [ -e "$1" ] || [ -L "$1" ] || return 1; if [ -d "$1" ] && [ ! -L "$1" ]; then _OV_XKIND=dir; else _OV_XKIND=file; fi; return 0; }
+_ovl_aside() {
+  _lk_load
+  if _lk_is_protected "$1"; then echo "🔒 ${1##*/} is locked — not replaced"; return 1; fi
+  _bk_guard replace "$1" || return 1
+  local hold; hold=$(mktemp -d "${1%/*}/.bvk-old.XXXXXX") || return 1
+  mv -- "$1" "$hold/" || { rmdir -- "$hold"; return 1; }
+  _OV_ASIDE="$hold"
+}
+_ovl_drop() { rm -rf -- "$1"; }
+_ovl_back() { local held="$1/${2##*/}"; rm -rf -- "${2:?}"; mv -- "$held" "$2" && rmdir -- "$1"; }
+# _ov_free_name TARGET file|dir  → _OV_UQ: "name (2).ext" beside it, the first one the driver says is free
+declare -gA _OV_DRIVER_FNS=([_ovl]="_ovl_exists _ovl_aside _ovl_drop _ovl_back")   # the registry names every driver function (they are called as \${_OV_DRV}_exists …)
+_ov_free_name() {
+  local tgt="$1" kind="$2" dir name base ext="" n=1
+  dir="${tgt%/*}"; name="${tgt##*/}"; base="$name"
+  if [ "$kind" != dir ]; then
+    case "$name" in
+      ?*.tar.*) base="${name%.tar.*}"; ext=".tar.${name##*.tar.}" ;;
+      ?*.*)     base="${name%.*}";     ext=".${name##*.}" ;;
+    esac
+  fi
+  while "${_OV_DRV}_exists" "$dir/$base ($n)$ext"; do n=$((n+1)); done
+  _OV_UQ="$dir/$base ($n)$ext"
+}
+_ov_resolve() {
+  local tgt="${1%/}" kind="$2" src="${3:-}" what=File var cache act all
+  _OV_TARGET="$tgt"; _OV_ASIDE=""; _OV_ACT=none
+  "${_OV_DRV}_exists" "$tgt" || return 0
+  [ "$_OV_STOP" = 1 ] && return 2
+  kind="$_OV_XKIND"
+  [ "$kind" = dir ] && what=Folder || kind=file
+  var="override_$kind"; cache="_OV_ALL_$kind"
+  act="${!var:-ask}"
+  [ "$act" = ask ] && act="${!cache}"
+  if [ -z "$act" ]; then
+    _mc_select act "$what already exists: ${tgt##*/}" "new|Keep new — remove the existing one, replace it with the new one" \
+      "old|Keep old — skip this one" "both|Keep both — write the new one with a suffix" || { _OV_STOP=1; return 2; }
+    _mc_select all "Apply to every item in this action?" "y|Yes" "n|No" || { _OV_STOP=1; return 2; }
+    [ "$all" = y ] && printf -v "$cache" '%s' "$act"
+  fi
+  # replacing something with itself, or a folder that holds the source, would destroy the source
+  if [ "$act" = new ] && [ -n "$src" ] && [ "$_OV_DRV" = _ovl ] && { [ "$src" -ef "$tgt" ] || [[ "$src" == "$tgt"/* ]]; }; then
+    echo "📜  ${tgt##*/}: the new item is (inside) the existing one — keeping both"; act=both
+  fi
+  _OV_ACT="$act"
+  case "$act" in
+    old) echo "📜  Kept the existing ${tgt##*/}"; return 1 ;;
+    both) _ov_free_name "$tgt" "$kind"; _OV_TARGET="$_OV_UQ" ;;
+    new) "${_OV_DRV}_aside" "$tgt" || return 1
+         _OV_ASIDE_DRV="$_OV_DRV" ;;
+  esac
+  return 0
+}
+# _ov_done RC   after the write: success drops the replaced item, failure puts it back
+_ov_done() {
+  [ -n "$_OV_ASIDE" ] || return 0
+  if [ "$1" = 0 ]; then "${_OV_ASIDE_DRV}_drop" "$_OV_ASIDE"
+  else "${_OV_ASIDE_DRV}_back" "$_OV_ASIDE" "$_OV_TARGET"
+  fi
+  _OV_ASIDE=""
+}
+# _ov_finish ASIDE TARGET RC   _ov_done for an item resolved earlier (a batch resolves every item first, writes later, finishes each one)
+_ov_finish() { _OV_ASIDE="$1"; _OV_TARGET="$2"; _ov_done "$3"; }
+# ── DOWNLOAD DESTINATION: nav path ($1) or cd path; asks only when they differ (rc 0 → _BVK_DEST · 1 u = back · 3 cancelled)
+declare -g _BVK_DEST=""
+_bvk_cd_path() { printf '%s' "${_BVK_CD_TARGET:-$PWD}"; }
+_bvk_dest_pick() {
+  local nav="${1%/}" cdp which; cdp="$(_bvk_cd_path)"; cdp="${cdp%/}"
+  _BVK_DEST="${nav:-/}"
+  [ "$nav" = "$cdp" ] && return 0
+  [ -d "$nav" ] && [ -d "$cdp" ] && [ "$nav" -ef "$cdp" ] && return 0
+  _bvk_menu which -t "Download into" -i "⏬" "n:nav path — $nav" "c:cd path — $cdp" || { _bvk_back && return 1; return 3; }
+  [ "$which" = c ] && _BVK_DEST="$cdp"
+  return 0
+}
+# _ov_put cp|mv SOURCE DESTDIR   one item through the resolver → _OV_TARGET is where it went. rc 0 done · 1 left · 2 cancelled · 3 failed (_OV_ERR)
+_ov_put() {
+  local how="$1" src="$2" kind=file rc
+  [ -d "$src" ] && [ ! -L "$src" ] && kind=dir
+  _OV_ERR=""
+  [ "$how" = mv ] && [ "$src" -ef "${3%/}/${src##*/}" ] && { _OV_ERR="already there"; return 3; }
+  _ov_resolve "${3%/}/${src##*/}" "$kind" "$src" || return $?
+  if [ "$how" = cp ]; then _OV_ERR=$(cp -r -- "$src" "$_OV_TARGET" 2>&1); else _OV_ERR=$(mv -- "$src" "$_OV_TARGET" 2>&1); fi
+  rc=$?; _ov_done "$rc"
+  [ "$rc" = 0 ] || return 3
 }
 # _bvk_name_bytes NAME  -> _BVK_NB (its length in bytes)
 _bvk_name_bytes() { local LC_ALL=C; _BVK_NB=${#1}; }

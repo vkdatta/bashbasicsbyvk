@@ -470,7 +470,7 @@ _sw_menu_body() {
       s)            settings_menu ;;
 
       cd)
-        _sw_is_ro && { _sw_recents_blocked; _sw_do_fresh=false; } || { _rc_record "$path"; _lt_cleanup; cd "$path" && exec "$SHELL"; }
+        _sw_is_ro && { _sw_recents_blocked; _sw_do_fresh=false; } || _bvk_cd_shell
         ;;
 
       disk)         df -h ;;

@@ -314,12 +314,35 @@ _crypto_fetch_archive() {
   ' "$link" "$outfile" "$_BB_MAX_PAR"
 }
 
+# _place_staged STAGE DEST   move every top-level item of a staging folder into DEST; a name already taken is answered by
+# Settings > Others > Overrides (_ov_resolve). Removes STAGE. rc 0 · 1 cancelled (the items not yet placed are dropped)
+_place_staged() {
+  local stage="$1" dest="$2" _shopts e bn kind kept=0 gone=0 rc=0
+  _shopts=$(shopt -p nullglob dotglob); shopt -s nullglob dotglob
+  _ov_begin
+  for e in "$stage"/*; do
+    bn="${e##*/}"; kind=file; [ -d "$e" ] && [ ! -L "$e" ] && kind=dir
+    if [ "$gone" = 1 ]; then rm -rf -- "$e"; continue; fi
+    _ov_resolve "$dest/$bn" "$kind" "$e"; rc=$?
+    case "$rc" in
+      1) rm -rf -- "$e"; kept=$((kept+1)); continue ;;
+      2) gone=1; rm -rf -- "$e"; continue ;;
+    esac
+    mv -- "$e" "$_OV_TARGET"; _ov_done $?
+  done
+  eval "$_shopts"
+  rm -rf -- "$stage"
+  [ "$gone" = 1 ] && { echo "🚫 Cancelled — the items not yet placed were dropped"; return 1; }
+  [ "$kept" -gt 0 ] && echo "📜  $kept item(s) left as they were (kept the existing ones)"
+  return 0
+}
+
 # Unpack a downloaded tar.gz into <dest> SAFELY. The archive comes from a link, so it is untrusted:
 #  * only regular files + directories are accepted (no symlinks/hardlinks/devices => no way to
 #    write outside the target through a planted link)
 #  * absolute names and ".." components are refused
 #  * it extracts into a brand-new hidden folder, never over your files; top-level items are then
-#    moved into <dest>, renamed "name (1)" if the name is already taken
+#    moved into <dest>; a name already taken is answered by Settings > Others > Overrides
 #  * expanded size is checked against free disk space first (tar.gz "bombs")
 # prints the number of files on stdout is NOT used; messages go to the terminal. Returns 0 on success.
 _unpack_targz_safe() {
@@ -376,21 +399,7 @@ _unpack_targz_safe() {
   rm -f "$errf"
   fi
 
-  # Move top-level items into place without ever overwriting anything.
-  local _shopts; _shopts=$(shopt -p nullglob dotglob)
-  shopt -s nullglob dotglob
-  local e bn cand stem ext i
-  for e in "$stage"/*; do
-    bn="${e##*/}"; cand="$bn"; i=0
-    stem="$bn"; ext=""
-    if [ -f "$e" ] && [[ "$bn" == ?*.* ]]; then stem="${bn%.*}"; ext=".${bn##*.}"; fi
-    while [ -e "$dest/$cand" ] || [ -L "$dest/$cand" ]; do
-      i=$((i + 1)); cand="${stem} (${i})${ext}"
-    done
-    mv -- "$e" "$dest/$cand"
-  done
-  eval "$_shopts"
-  rmdir "$stage" 2>/dev/null
+  _place_staged "$stage" "$dest" || return 1
   echo "💫 Imported $nfiles file(s) into: $dest"
   return 0
 }
@@ -859,11 +868,10 @@ handle_do_import() {
       if _bvk_name_too_long "$fname"; then
         _bvk_name_refuse "$fname" "File"; rm -f "$plain_tmp"; return 1
       fi
-      if [ -e "$path/$fname" ]; then
-        echo "❌ $path/$fname already exists — refusing to overwrite."; rm -f "$plain_tmp"; return 1
-      fi
-      mv -n -- "$plain_tmp" "$path/$fname"
-      echo "💫 Imported as: $path/$fname"
+      _ov_begin
+      _ov_resolve "$path/$fname" file || { rm -f "$plain_tmp"; return 1; }
+      mv -- "$plain_tmp" "$_OV_TARGET"; _ov_done $?
+      echo "💫 Imported as: $_OV_TARGET"
     else
       # Received text is untrusted: strip control characters / escape sequences before it
       # reaches the terminal (they can retitle the window, rewrite the screen or set the clipboard).

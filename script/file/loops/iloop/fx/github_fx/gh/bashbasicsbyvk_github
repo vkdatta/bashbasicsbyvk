@@ -1105,9 +1105,9 @@ def _download_asset(repo, asset, dest):
         fh.write(data if isinstance(data, bytes) else json.dumps(data).encode())
 
 
-def _fetch_release(repo, rel, base):
-    d = unique_dir(os.path.dirname(base), os.path.basename(base) + "-release")
-    os.makedirs(d)
+def _fetch_release(repo, rel, base, fixed=None):
+    d = fixed or unique_dir(os.path.dirname(base), os.path.basename(base) + "-release")
+    os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, "release.md"), "w", encoding="utf-8") as fh:
         fh.write("# %s\n\ntag: %s\npublished: %s\n\n%s\n" % (rel.get("name") or rel["tag_name"], rel["tag_name"],
                  (rel.get("published_at") or rel.get("created_at") or "")[:10], (rel.get("body") or "").replace("\r", "")))
@@ -1118,8 +1118,31 @@ def _fetch_release(repo, rel, base):
     return d, n
 
 
+def _targets(job):
+    """The caller's answers from the override matrix: {(kind, item): folder}; kind b = branch, t = tag, r = release folder of a tag."""
+    m = {}
+    for l in job.lines("targets"):
+        p = l.split("\t", 2)
+        if len(p) == 3: m[(p[0], p[1])] = p[2]
+    return m
+
+
+def cmd_clone_names(args):
+    """Print  kind TAB item TAB folder-name  for every item of the job, so the caller can ask what to do with a folder that exists."""
+    job = _job(args); name = job.repo.split("/")[1]
+    for b in job.lines("branches"): print("b\t%s\t%s-%s" % (b, name, safe_name(b)))
+    for t in job.lines("tags"):     print("t\t%s\t%s-%s" % (t, name, safe_name(t)))
+    return 0
+
+
+def _result(job, *cols):
+    with open(os.path.join(job.d, "results"), "a", encoding="utf-8") as fh:
+        fh.write("\t".join(cols) + "\n")
+
+
 def cmd_clone(args):
     job = _job(args); repo = job.repo
+    tg = _targets(job) if job.has("targets") else None
     tags = job.lines("tags")
     branches = job.lines("branches")                     # a repo with no tags / releases is downloaded by branch
     dest = job.get("dest").strip() or "."
@@ -1143,7 +1166,11 @@ def cmd_clone(args):
     fails = 0
     try:
         for b in branches:
-            target = unique_dir(dest, "%s-%s" % (repo.split("/")[1], safe_name(b)))
+            if tg is not None:
+                target = tg.get(("b", b))
+                if not target: continue                  # the person chose to keep the old folder
+            else:
+                target = unique_dir(dest, "%s-%s" % (repo.split("/")[1], safe_name(b)))
             try:
                 cmd = ["git", "clone"] + (["--depth", str(depth)] if depth else []) + ["--branch=" + b, "--", url, target]
                 r = subprocess.run(cmd, env=env, stdout=subprocess.DEVNULL)
@@ -1151,10 +1178,15 @@ def cmd_clone(args):
                     shutil.rmtree(target, ignore_errors=True)
                     raise GhError("git failed (exit %d) - see git's message above" % r.returncode)
                 ok("branch %s -> %s  [%s]" % (b, target, "depth %d" % depth if depth else "full history"))
+                _result(job, "ok", "b", b)
             except GhError as e:
                 fails += 1; bad("%s: %s" % (b, e))
         for t in tags:
-            target = unique_dir(dest, "%s-%s" % (repo.split("/")[1], safe_name(t)))
+            if tg is not None:
+                target = tg.get(("t", t))
+                if not target: continue
+            else:
+                target = unique_dir(dest, "%s-%s" % (repo.split("/")[1], safe_name(t)))
             try:
                 if depth:
                     cmds = [["git", "init", "-q", target], ["git", "-C", target, "remote", "add", "origin", url],
@@ -1171,11 +1203,13 @@ def cmd_clone(args):
                 extra = ""
                 if with_rel:
                     if t in rels:
-                        d, n = _fetch_release(repo, rels[t], target)
+                        d, n = _fetch_release(repo, rels[t], target, tg.get(("r", t)) if tg is not None else None)
+                        _result(job, "rel", "r", t)
                         extra = "  + release notes and %d asset(s) in %s" % (n, d)
                     else:
                         extra = "  (no release for this tag)"
                 ok("%s -> %s  [%s]%s" % (t, target, "depth %d" % depth if depth else "full history", extra))
+                _result(job, "ok", "t", t)
             except GhError as e:
                 fails += 1; bad("%s: %s" % (t, e))
     finally:
@@ -1216,7 +1250,7 @@ def _job(args):
 
 COMMANDS = {"auth": cmd_auth, "open": cmd_open, "repos": cmd_repos, "user-repos": cmd_user_repos, "releases": cmd_releases, "tags": cmd_tags, "branches": cmd_branches, "branch-info": cmd_branch_info, "info": cmd_info, "get": cmd_get,
             "create-release": cmd_create_release, "create-tag": cmd_create_tag, "edit": cmd_edit, "rename": cmd_rename,
-            "delete": cmd_delete, "clone": cmd_clone, "parse-releases": cmd_parse_releases, "parse-commit": cmd_parse_commit}
+            "delete": cmd_delete, "clone": cmd_clone, "clone-names": cmd_clone_names, "parse-releases": cmd_parse_releases, "parse-commit": cmd_parse_commit}
 
 
 def main(argv):

@@ -119,7 +119,45 @@ _fr_apply() {
       _bk_guard findreplace "${doomed[@]}" || { echo "🚫 Nothing was changed."; return 1; }
     fi
   fi
-  _fr_exec apply
+  _fr_exec apply || return 1
+  _fr_resolve_clashes
+  return 0
+}
+
+# _fr_resolve_clashes  — the engine never overwrites: a rename whose new name is already taken by something that existed BEFORE the run
+# comes back as "❗ … skipped: a name like that already exists".  Those are answered here by Settings > Others > Overrides (keep new /
+# keep old / keep both / ask), like every other place; two items that wanted the same new name in one run stay skipped (one of them already won it).
+# Resolved lines leave _FR_TMP/lines, the rename joins _FR_TMP/log (locks and shortcuts follow it) and the counts follow.
+_fr_resolve_clashes() {
+  [ -s "$_FR_TMP/lines" ] || return 0
+  local sfx="   ❗ skipped: a name like that already exists" line body rel new old nd kind rc i
+  local root="${_fr_root:-$path}" nres=0 nren=0 stop=0
+  local -a all=() keep=()
+  mapfile -t all < "$_FR_TMP/lines"
+  _ov_begin
+  for line in "${all[@]}"; do
+    if [ "$stop" = 0 ] && [[ "$line" == "  ❗ "*"$sfx"* && "$line" == *"  →  "* && "$line" != *\\* ]]; then
+      body="${line#  ❗ }"; body="${body%%"$sfx"*}"
+      rel="${body%%  →  *}"; new="${body#*  →  }"; rel="${rel%/}"; new="${new%/}"
+      old="${root%/}/$rel"; nd="${old%/*}/$new"
+      if { [ -e "$old" ] || [ -L "$old" ]; } && { [ -e "$nd" ] || [ -L "$nd" ]; } \
+         && ! { [ -s "$_FR_TMP/log" ] && awk -F'\t' -v n="$nd" '$2==n { f=1 } END { exit !f }' "$_FR_TMP/log"; }; then
+        kind=file; [ -d "$old" ] && [ ! -L "$old" ] && kind=dir
+        _ov_resolve "$nd" "$kind" "$old"; rc=$?
+        case "$rc" in
+          0) mv -- "$old" "$_OV_TARGET"; rc=$?; _ov_done "$rc"
+             if [ "$rc" = 0 ]; then printf '%s\t%s\n' "$old" "$_OV_TARGET" >> "$_FR_TMP/log"; nren=$((nren+1)); nres=$((nres+1)); continue; fi ;;
+          1) nres=$((nres+1)); continue ;;                      # keep old: a deliberate choice, no longer a "problem"
+          2) stop=1 ;;                                           # cancelled: this and every later clash stay as the engine reported
+        esac
+      fi
+    fi
+    keep+=("$line")
+  done
+  [ "$nres" -gt 0 ] || return 0
+  printf '%s\n' "${keep[@]}" > "$_FR_TMP/lines"
+  _FRS[names_conflict]=$(( ${_FRS[names_conflict]:-0} - nres )); [ "${_FRS[names_conflict]}" -lt 0 ] && _FRS[names_conflict]=0
+  _FRS[names_renamed]=$(( ${_FRS[names_renamed]:-0} + nren ))
 }
 
 # _fr_results_fill HEADER  — hands the hits of the last _fr_exec to the results screen (_results_view, which shows them the way the recursive "="

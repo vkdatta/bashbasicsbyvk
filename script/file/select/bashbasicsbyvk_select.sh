@@ -64,12 +64,21 @@ declare -gA _SEL_MARKC=()
 _SEL_MARKC_GEN=-1
 _sel_bump() { _SEL_GEN=$(( _SEL_GEN + 1 )); }
 
+_sel_any() {                        # anything to mark? the .s selection or the Select buffer (s- once, s-- kept)
+  [ -s "$_SEL_FILE" ] || [ -s "${_SP_SL_FILE:-}" ] || [ -s "${_SP_SL_ONCE_FILE:-}" ]
+}
 _sel_is_marked() {                  # _sel_is_marked <abs path>
-  [ -s "$_SEL_FILE" ] || return 1
+  _sel_any || return 1
   if [ "$_SEL_MARKC_GEN" != "$_SEL_GEN" ]; then _SEL_MARKC=(); _SEL_MARKC_GEN=$_SEL_GEN; fi
   local f="$1"
   if [ -z "${_SEL_MARKC[$f]+x}" ]; then
-    if grep -qxF -- "$f" "$_SEL_FILE" 2>/dev/null; then _SEL_MARKC[$f]=1; else _SEL_MARKC[$f]=0; fi
+    local b l hit=0
+    grep -qxF -- "$f" "$_SEL_FILE" 2>/dev/null && hit=1
+    for b in "${_SP_SL_FILE:-}" "${_SP_SL_ONCE_FILE:-}"; do
+      [ "$hit" = 0 ] && [ -s "$b" ] || continue
+      while IFS= read -r l; do [[ "$l" == @*$'\t'* ]] && l="${l#*$'\t'}"; [ "$l" = "$f" ] && { hit=1; break; }; done < "$b"
+    done
+    _SEL_MARKC[$f]=$hit
   fi
   [ "${_SEL_MARKC[$f]}" = 1 ]
 }

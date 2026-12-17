@@ -177,7 +177,7 @@ nf_header() {                                      # template 7P68NA
   local _n=""; [ "${#items[@]}" -eq 0 ] && _n="   Nothing new."
   _tpl_list_header "🔔 Notifications" "$_n"
 }
-nf_footer() { _mc_footer_std -T 7P68NA "N:open / answer" "r-N:dismiss"; }
+nf_footer() { _mc_footer_std -T 7P68NA "N:open / answer" "r-N:dismiss" "clr:Dismiss all"; }
 
 # ── answers
 _nf_rbam_respond() {                         # rid true|false   (also used by the rbam list)
@@ -224,6 +224,13 @@ _nf_cmd() {
   case "$1" in
     nf) echo "🔙 Closing notifications"; return 2 ;;
     rf) _NF_LOADED=0; return 0 ;;
+    clr)
+      [ ${#_NF_ID[@]} -gt 0 ] || { echo "📜  Nothing to clear."; return 0; }
+      local ans i
+      _bvk_yn ans "Dismiss all ${#_NF_ID[@]} notification(s)?" -d none || return 0
+      [[ "${ans,,}" == y* ]] || { echo "🚫 Nothing dismissed."; return 0; }
+      for i in "${!_NF_ID[@]}"; do _nf_dismiss "${_NF_ID[$i]}" >/dev/null 2>&1; done
+      echo "💫 Cleared."; _NF_LOADED=0; return 0 ;;
     r-*)
       _xui_select_rows "DISMISS" "🚮 Dismiss which notifications?" "$1" || return 1
       local r k

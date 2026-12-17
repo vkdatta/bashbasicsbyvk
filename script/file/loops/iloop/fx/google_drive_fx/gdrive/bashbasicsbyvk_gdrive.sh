@@ -327,28 +327,64 @@ _gd_rename_fn() {          # _gd_rename_fn old new   (keeps the original callabl
   eval "${_d/#"$1 "/"$2 "}"
 }
 
+# the Drive mirror is a folder, but a replaced item is held OUTSIDE it (a hold inside would sync to Drive as a stray folder)
+_ovd_exists() { _ovl_exists "$1"; }
+_ovd_aside() { local hold; _lk_load; _lk_is_protected "$1" && { echo "🔒 ${1##*/} is locked — not replaced"; return 1; }
+  hold=$(mktemp -d "${TMPDIR:-/tmp}/.bvk-old.XXXXXX") || return 1; mv -- "$1" "$hold/" || { rmdir -- "$hold"; return 1; }; _OV_ASIDE="$hold"; }
+_ovd_drop() { _ovl_drop "$1"; }
+_ovd_back() { _ovl_back "$1" "$2"; }
+_OV_DRIVER_FNS[_ovd]="_ovd_exists _ovd_aside _ovd_drop _ovd_back"
+# gd export, but every file that already exists is answered by Settings > Others > Overrides first (the engine only writes where told)
+# _gd_export_run [-q|-p] gd-export-args...   -q hides the engine's lines, -p indents them with 📄 (the questions are never piped: they own the screen)
+_gd_export_run() {
+  local rel dest line rc=0 mode="" tf out stop=0; local -a plan_lines=()
+  case "${1:-}" in -q|-p) mode="$1"; shift ;; esac
+  mapfile -t plan_lines < <(_gd_py export "$@" --plan 2>/dev/null)
+  tf=$(mktemp) || return 1
+  _ov_begin; _OV_DRV=_ovl
+  for line in "${plan_lines[@]}"; do
+    IFS=$'\t' read -r rel dest <<<"$line"; [ -n "$rel" ] || continue
+    _ov_resolve "$dest" file; rc=$?
+    (( rc == 2 )) && { stop=1; break; }
+    (( rc == 1 )) && continue
+    printf '%s\t%s\n' "$rel" "$_OV_TARGET" >> "$tf"
+    _GD_EXP_ASIDE+=("$rel"$'\t'"$_OV_ASIDE"$'\t'"$_OV_TARGET")
+  done
+  if [ "$stop" = 1 ]; then out=""; rc=1; echo "🚫 Cancelled"; else out=$(_gd_py export "$@" --targets "$tf"); rc=$?; fi
+  case "$mode" in -p) [ -n "$out" ] && sed 's/^/   📄 /' <<<"$out" ;; -q) ;; *) [ -n "$out" ] && printf '%s\n' "$out" ;; esac
+  local rec ar at
+  for rec in "${_GD_EXP_ASIDE[@]}"; do
+    IFS=$'\t' read -r rel ar at <<<"$rec"
+    [ -n "$ar" ] || continue
+    if [ -e "$at" ]; then _ovl_drop "$ar"; else _ovl_back "$ar" "$at"; fi          # replaced only when the new file really arrived
+  done
+  _GD_EXP_ASIDE=(); rm -f "$tf"
+  return $rc
+}
+declare -ga _GD_EXP_ASIDE=()
+
 # server-side copy of items that are all inside the Drive into a Drive folder
 _gd_copy_inside() {
   local dest="$1"; shift
-  local total=$# ok=0 item base name ext count newbase err
+  local total=$# ok=0 item base newbase err ovrc
   local -a failed=()
   declare -F _lk_load >/dev/null 2>&1 && _lk_load
+  _ov_begin; _OV_DRV=_ovd
   for item in "$@"; do
     if [ ! -e "$item" ]; then failed+=("$(basename -- "$item") — not found"); continue; fi
     base=$(basename -- "$item")
     if [ -d "$item" ] && { [ "$dest" = "$item" ] || [[ "$dest/" == "$item"/* ]]; }; then
       failed+=("$base — cannot copy a folder into itself"); continue
     fi
-    name="${base%.*}"; ext="${base##*.}"; [[ "$base" == "$ext" ]] && ext=""
-    count=1; newbase="$base"
-    while [ -e "$dest/$newbase" ]; do
-      if [ -n "$ext" ]; then newbase="${name}${count}.${ext}"; else newbase="${name}${count}"; fi
-      count=$((count+1))
-    done
+    _ov_resolve "$dest/$base" "$([ -d "$item" ] && echo dir || echo file)" "$item"; ovrc=$?        # Settings > Others > Overrides
+    (( ovrc == 2 )) && { failed+=("$base — cancelled"); break; }
+    (( ovrc == 1 )) && { failed+=("$base — left as it was (override rule)"); continue; }
+    newbase="${_OV_TARGET##*/}"
     if err=$(_gd_py copy "$item" "$dest/$newbase" 2>&1); then
-      ok=$((ok+1))
+      ok=$((ok+1)); _ov_done 0
       declare -F _carry_copy >/dev/null 2>&1 && _carry_copy "$item" "$dest/$newbase"
     else
+      _ov_done 1
       failed+=("$base — ${err:-copy failed}")
     fi
   done
@@ -504,7 +540,7 @@ _gd_export_out() {
   for it in "$@"; do _gd_in_tree "$it" && [ -n "$(_gd_native_in "$it")" ] && list+=("$it"); done
   [ "${#list[@]}" -gt 0 ] || return 0
   echo "⛅ Google files leave the Drive: Google converts them (Docs→docx, Sheets→xlsx, Slides→pptx)"
-  _gd_py export "${list[@]}" --to "$dest" --remove-pointers >/dev/null
+  _gd_export_run -q "${list[@]}" --to "$dest" --remove-pointers
 }
 
 # after a move out: pointers that travelled along would be dead links — drop them (export put the real files there)
@@ -533,7 +569,7 @@ _gd_export_cmd() {
   [ "${#names[@]}" -gt 0 ] || { echo "Usage: gd.export NAME... [docx|xlsx|pptx|pdf|...] [DIR]   — Google converts; the Drive copy stays untouched"; return 0; }
   [ -n "$dest" ] || dest="$_GD_ORIG_PATH"; [ -d "$dest" ] || dest="$HOME"
   local -a abs=(); for t in "${names[@]}"; do case "$t" in /*) abs+=("$t") ;; *) abs+=("$path/$t") ;; esac; done
-  _gd_py export "${abs[@]}" ${fmt:+--format "$fmt"} --to "$dest" | sed 's/^/   📄 /'
+  _gd_export_run -p "${abs[@]}" ${fmt:+--format "$fmt"} --to "$dest"
 }
 
 #  gd commands (typed in the main screen while a Drive is open)

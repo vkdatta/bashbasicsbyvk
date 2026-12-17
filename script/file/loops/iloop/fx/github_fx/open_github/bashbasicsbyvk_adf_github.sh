@@ -248,14 +248,18 @@ _ghx_job_tags() {                # the picked names → the job: tags, or (Branc
   local t f=tags; [ "$_GHX_TAB" = branches ] && f=branches
   : > "$_GHX_JOB/$f"; for t in "${_GHX_PICK[@]}"; do printf '%s\n' "$t" >> "$_GHX_JOB/$f"; done
 }
-_ghx_job_run() {                 # _ghx_job_run <engine command> [extra]
+_ghx_job_run_keep() {            # _ghx_job_run_keep <engine command> [extra]   runs it, leaves the job folder (the caller reads its results, then removes it)
   local cmd="$1"; shift
   echo
   declare -F _sl_hold >/dev/null 2>&1 && _sl_hold            # git prints its own progress: smartload stays out of the way
   _gh_run "$cmd" --job "$_GHX_JOB" "$@"; local rc=$?
   declare -F _sl_release >/dev/null 2>&1 && _sl_release
-  rm -rf "$_GHX_JOB"; _GHX_JOB=""
   echo
+  return $rc
+}
+_ghx_job_run() {                 # _ghx_job_run <engine command> [extra]
+  _ghx_job_run_keep "$@"; local rc=$?
+  rm -rf "$_GHX_JOB"; _GHX_JOB=""
   return $rc
 }
 
@@ -480,24 +484,59 @@ _ghx_s_dl_rel() {
   echo "🚫 Cancelled"; return 3
 }
 _ghx_s_dl_dest() {
-  _xui_ask "Download into" "$_GHX_NAV" || return 1
-  dest="${_XUI_IN/#\~/$HOME}"
+  _bvk_dest_pick "$_GHX_NAV"; local rc=$?          # asks only when the nav path and the cd path differ
+  (( rc )) && return $rc
+  dest="$_BVK_DEST"
   return 0
 }
-_ghx_s_dl_go() {
-  local rc
-  echo; echo "⏬ ${#_GHX_PICK[@]} item(s) → $dest/$(_xui_trunc "${_GHX_REPO#*/}" 30)-<tag>/   ($([ "$depth" -gt 0 ] && echo "depth $depth" || echo "full history")$([[ "$withrel" == [yY]* ]] && echo ", with release notes and files"))"
-  _ghx_show_picked
-  _bvk_ask ans "Start?"; rc=$?
-  _ghx_yes_rc "$rc" "$ans"
+# Every target folder goes through the override matrix BEFORE git runs (Settings > Others > Overrides): the engine only writes where it is told.
+_ghx_dl_plan() {                 # → $_GHX_JOB/targets ; arrays _GHX_DL_* hold what to finish after the run. rc 0 · 2 cancelled
+  local kind item name tgt rc i=0 line; local -a plan=()
+  mapfile -t plan < <(_gh_run clone-names --job "$_GHX_JOB")      # read first: the questions below must read the keyboard, not this list
+  _ov_begin; _GHX_DL_KEY=(); _GHX_DL_ASIDE=(); _GHX_DL_TGT=(); : > "$_GHX_JOB/targets"
+  for line in "${plan[@]}"; do
+    IFS=$'\t' read -r kind item name <<<"$line"
+    _ov_resolve "$dest/$name" dir; rc=$?
+    (( rc == 2 )) && return 2
+    (( rc == 1 )) && continue
+    printf '%s\t%s\t%s\n' "$kind" "$item" "$_OV_TARGET" >> "$_GHX_JOB/targets"
+    _GHX_DL_KEY[i]="$kind:$item"; _GHX_DL_ASIDE[i]="$_OV_ASIDE"; _GHX_DL_TGT[i]="$_OV_TARGET"; i=$((i+1))
+    if [ "$kind" = t ] && [[ "$withrel" == [yY]* ]]; then       # the release folder beside it (only if the tag has a release: finished by the engine's report)
+      _ov_resolve "$_OV_TARGET-release" dir; rc=$?
+      (( rc == 2 )) && return 2
+      (( rc == 1 )) && continue
+      printf 'r\t%s\t%s\n' "$item" "$_OV_TARGET" >> "$_GHX_JOB/targets"
+      _GHX_DL_KEY[i]="r:$item"; _GHX_DL_ASIDE[i]="$_OV_ASIDE"; _GHX_DL_TGT[i]="$_OV_TARGET"; i=$((i+1))
+    fi
+  done
+  return 0
+}
+_ghx_dl_finish() {               # a replaced folder is dropped when its new one arrived, put back when it did not
+  local i k res rc
+  res="$(cat "$_GHX_JOB/results" 2>/dev/null)"
+  for i in "${!_GHX_DL_KEY[@]}"; do
+    k="${_GHX_DL_KEY[i]}"; rc=1
+    case "$k" in
+      r:*) grep -qE $'^rel\tr\t'"${k#r:}"'$' <<<"$res" && rc=0 ;;
+      *)   grep -qE $'^ok\t'"${k%%:*}"$'\t'"${k#*:}"'$' <<<"$res" && rc=0 ;;
+    esac
+    _ov_finish "${_GHX_DL_ASIDE[i]}" "${_GHX_DL_TGT[i]}" "$rc"
+  done
 }
 _ghx_download() {
-  local how="" depth=0 withrel="" ans="" dest=""
-  _mc_steps _ghx_s_dl_how _ghx_s_dl_depth _ghx_s_dl_rel _ghx_s_dl_dest _ghx_s_dl_go || return 1
+  local how="" depth=0 withrel="" ans="" dest="" rc
+  _mc_steps _ghx_s_dl_how _ghx_s_dl_depth _ghx_s_dl_rel _ghx_s_dl_dest || return 1
   _ghx_job_new || return 1; _ghx_job_tags
   printf '%s' "$dest" > "$_GHX_JOB/dest"; printf '%s' "$depth" > "$_GHX_JOB/depth"
   [[ "$withrel" == [yY]* ]] && printf 1 > "$_GHX_JOB/with_release"
-  _ghx_job_run clone
+  echo; echo "⏬ ${#_GHX_PICK[@]} item(s) → $dest/$(_xui_trunc "${_GHX_REPO#*/}" 30)-<tag>/   ($([ "$depth" -gt 0 ] && echo "depth $depth" || echo "full history")$([[ "$withrel" == [yY]* ]] && echo ", with release notes and files"))"
+  mkdir -p -- "$dest" 2>/dev/null
+  _ghx_dl_plan || { local i; for i in "${!_GHX_DL_KEY[@]}"; do _ov_finish "${_GHX_DL_ASIDE[i]}" "${_GHX_DL_TGT[i]}" 1; done   # cancelled: put every set-aside folder back
+                    rm -rf "$_GHX_JOB"; _GHX_JOB=""; echo "🚫 Cancelled"; return 3; }
+  _ghx_job_run_keep clone; rc=$?
+  _ghx_dl_finish
+  rm -rf "$_GHX_JOB"; _GHX_JOB=""
+  return $rc
 }
 
 # ── create a tag / a stable release

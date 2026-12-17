@@ -25,16 +25,17 @@ done < <(stat -c "%n|%Y" "$p"/* 2>/dev/null)
 
 _flush_buckets() {
 local -n _bkts="$1"
+local item
+_ov_begin
 for dest in "${!_bkts[@]}"; do
 mkdir -p "$dest"
 local -a batch=()
 while IFS= read -r item; do
 [ -n "$item" ] && batch+=("$item")
 done <<< "${_bkts[$dest]}"
-if [ ${#batch[@]} -gt 0 ] && { _bk_clash_filter "$dest" "${batch[@]}"; batch=("${_BK_PASS[@]}"); [ ${#batch[@]} -gt 0 ]; }; then   # a same-named file already there would be replaced: backed up first
+if [ ${#batch[@]} -gt 0 ]; then
 _lk_load
-mv "${batch[@]}" "$dest/"
-_carry_move_batch "$dest" "${batch[@]}"     # locks move with the files
+for item in "${batch[@]}"; do _ov_put mv "$item" "$dest" && _carry_move "$item" "$_OV_TARGET"; done
 fi
 done
 }
@@ -70,11 +71,11 @@ for f in "${files[@]}"; do
 [[ "${f##*.}" == "$ext" ]] && batch+=("$f")
 done
 fi
-if [ ${#batch[@]} -gt 0 ] && { _bk_clash_filter "$folder" "${batch[@]}"; batch=("${_BK_PASS[@]}"); [ ${#batch[@]} -gt 0 ]; }; then   # a same-named file already there would be replaced: backed up first
+if [ ${#batch[@]} -gt 0 ]; then
 mkdir -p "$folder"
 _lk_load
-mv "${batch[@]}" "$folder/"
-_carry_move_batch "$folder" "${batch[@]}"   # locks move with the files
+_ov_begin
+for f in "${batch[@]}"; do _ov_put mv "$f" "$folder" && _carry_move "$f" "$_OV_TARGET"; done
 fi
 ;;
 esac

@@ -519,6 +519,23 @@ _transfer_report() {
   fi
 }
 
+# ── override drivers for the remote places (the engine is _ov_resolve in viewport.sh; Settings > Others > Overrides)
+# _ovg_* = Google Cloud Shell (through _gcloud_cmd) · _ovr_* = a rclone remote (Google Drive)
+_ovg_exists() { local r; r=$(_gcloud_cmd "if [ -d $(printf '%q' "$1") ]; then echo d; elif [ -e $(printf '%q' "$1") ]; then echo f; fi" 2>/dev/null)
+  case "$r" in *d) _OV_XKIND=dir ;; *f) _OV_XKIND=file ;; *) return 1 ;; esac; }
+_ovg_aside() { local hold="${1%/*}/.bvk-old.$$.$RANDOM"
+  _gcloud_cmd "mkdir -p $(printf '%q' "$hold") && mv -- $(printf '%q' "$1") $(printf '%q' "$hold")/" >/dev/null 2>&1 || return 1
+  _OV_ASIDE="$hold"; }
+_ovg_drop() { _gcloud_cmd "rm -rf -- $(printf '%q' "$1")" >/dev/null 2>&1; }
+_ovg_back() { _gcloud_cmd "rm -rf -- $(printf '%q' "$2"); mv -- $(printf '%q' "$1/${2##*/}") $(printf '%q' "$2") && rmdir $(printf '%q' "$1")" >/dev/null 2>&1; }
+_ovr_exists() { local j; j=$(rclone lsjson --stat "$1" 2>/dev/null) || return 1
+  if grep -q '"IsDir": *true' <<<"$j"; then _OV_XKIND=dir; else _OV_XKIND=file; fi; return 0; }
+_ovr_aside() { local hold="${1%/*}/.bvk-old.$$.$RANDOM"; rclone moveto "$1" "$hold/${1##*/}" >/dev/null 2>&1 || return 1; _OV_ASIDE="$hold"; }
+_ovr_drop() { rclone purge "$1" >/dev/null 2>&1; }
+_ovr_back() { rclone purge "$2" >/dev/null 2>&1; rclone moveto "$1/${2##*/}" "$2" >/dev/null 2>&1 && rclone purge "$1" >/dev/null 2>&1; }
+
+_OV_DRIVER_FNS[_ovg]="_ovg_exists _ovg_aside _ovg_drop _ovg_back"; _OV_DRIVER_FNS[_ovr]="_ovr_exists _ovr_aside _ovr_drop _ovr_back"
+
 perform_copy() {
   local dest="$1"
   shift
@@ -527,21 +544,18 @@ perform_copy() {
   local -a failed=()
   local item err
   _lk_load
+  _ov_begin
   for item in "${src_items[@]}"; do
     if [ ! -e "$item" ]; then
       failed+=("$(basename -- "$item") — not found")
       continue
     fi
-    local base newbase kind=""
-    base=$(basename -- "$item")
-    [ -d "$item" ] && kind=dir
-    _bvk_unique_name "$dest" "$base" "$kind"; newbase="$_BVK_UQ"      # the same naming rule as Create
-    if err=$(cp -r -- "$item" "$dest/$newbase" 2>&1); then
-      ok=$((ok+1))
-      _carry_copy "$item" "$dest/$newbase"    # copy of a locked item is locked; copied shortcuts are indexed
-    else
-      failed+=("$base — ${err:-cp returned $?}")
-    fi
+    _ov_put cp "$item" "$dest"
+    case $? in
+      0) ok=$((ok+1)); _carry_copy "$item" "$_OV_TARGET" ;;   # copy of a locked item is locked; copied shortcuts are indexed
+      3) failed+=("$(basename -- "$item") — ${_OV_ERR:-copy failed}") ;;
+      *) failed+=("$(basename -- "$item") — left as it was (override rule)") ;;
+    esac
   done
   _dsize_invalidate 2>/dev/null                 # folder sizes are no longer true
   _transfer_report "Copied" "$ok" "$total" "$dest" "${failed[@]}"
@@ -555,33 +569,20 @@ perform_move() {
   local src_items=("$@")
   local total=${#src_items[@]} ok=0
   local -a failed=()
-  local item err tgt
-  # mv replaces a file of the same name at the destination: that file is destroyed, so it is backed up first (a "replace" action)
-  local -A _mv_ok=()
-  _bk_clash_filter "$dest" "${src_items[@]}"
-  for item in "${_BK_PASS[@]}"; do _mv_ok["$item"]=1; done
+  local item
+  _ov_begin
   _carry_begin                              # locks + shortcuts: synced once after the loop
   for item in "${src_items[@]}"; do
-    if [ -z "${_mv_ok[$item]:-}" ]; then
-      failed+=("$(basename -- "$item") — not moved, it would replace a file and no backup was made")
-      continue
-    fi
-    if [ ! -e "$item" ]; then
+    if [ ! -e "$item" ] && [ ! -L "$item" ]; then
       failed+=("$(basename -- "$item") — not found")
       continue
     fi
-    tgt="$dest/$(basename -- "$item")"
-    # mv would silently overwrite an existing destination — never a locked one
-    if { [ -e "$tgt" ] || [ -L "$tgt" ]; } && _lk_is_protected "$tgt"; then
-      failed+=("$(basename -- "$item") — 🔒 a locked item of that name is at the destination, not overwritten")
-      continue
-    fi
-    if err=$(mv -- "$item" "$dest/" 2>&1); then
-      ok=$((ok+1))
-      _carry_move "$item" "$tgt"              # lock moves; shortcuts to it re-point
-    else
-      failed+=("$(basename -- "$item") — ${err:-mv returned $?}")
-    fi
+    _ov_put mv "$item" "$dest"
+    case $? in
+      0) ok=$((ok+1)); _carry_move "$item" "$_OV_TARGET" ;;   # lock moves; shortcuts to it re-point
+      3) failed+=("$(basename -- "$item") — ${_OV_ERR:-move failed}") ;;
+      *) failed+=("$(basename -- "$item") — left as it was (override rule)") ;;
+    esac
   done
   _carry_end
   _dsize_invalidate 2>/dev/null                 # folder sizes are no longer true (source and destination both changed)
@@ -607,13 +608,7 @@ _shortcut_write() {
   local sc_type="file"
   [ -d "$target" ] && sc_type="dir"
 
-  local sc_base="${display_name}.shortcut"
-  local sc_path="$dest_dir/$sc_base"
-  local count=1
-  while [ -e "$sc_path" ]; do
-    sc_path="$dest_dir/${display_name}${count}.shortcut"
-    count=$((count+1))
-  done
+  local sc_path="${4:-$dest_dir/${display_name}.shortcut}"      # the caller already answered "that name is taken" (_ov_resolve)
 
   {
     printf 'SHORTCUT_TARGET=%s\n' "$target"
@@ -652,6 +647,7 @@ perform_shortcut() {
     return 1
   fi
 
+  _ov_begin
   for item in "${src_items[@]}"; do
     if [ ! -e "$item" ]; then
       echo "  🔴  Skipped (not found): $item"
@@ -669,7 +665,10 @@ perform_shortcut() {
     display_name=$(basename -- "$abs_target")
 
     local sc_path
-    sc_path=$(_shortcut_write "$dest" "$abs_target" "$display_name")
+    _ov_resolve "$dest/${display_name}.shortcut" file; local _scrc=$?
+    (( _scrc == 2 )) && { echo "🚫 Cancelled"; return 1; }
+    (( _scrc == 1 )) && { echo "  📜  Shortcut for ${display_name} left as it was"; continue; }
+    sc_path=$(_shortcut_write "$dest" "$abs_target" "$display_name" "$_OV_TARGET"); _ov_done $?
 
     local sc_icon
     [ -d "$item" ] && sc_icon="🔑" || sc_icon="🔑"
@@ -929,42 +928,33 @@ MAPPER_EOF
       chmod +x "$_mapper_script"
 
       _lk_load
+      _ov_begin; _OV_DRV=_ovr            # a name already taken on the Drive is answered by Settings > Others > Overrides
       for item in "${selected_items[@]}"; do
         local base
         base=$(basename "$item")
         local is_dir=false
         [ -d "$item" ] && is_dir=true
 
+        local _op="$t_op" _trc _rrc
+        if [ "$_op" == "move" ] && _lk_is_protected "$item"; then
+          _op=copy; echo "🔒 $base is locked$($is_dir && echo " (or holds locked items)") — copying, local original kept"
+        fi
+        _ov_resolve "$final_dest/$base" "$($is_dir && echo dir || echo file)" "$item"; _trc=$?
+        (( _trc == 2 )) && { echo "🚫 Cancelled"; break; }
+        (( _trc == 1 )) && continue
+        local target_path="$_OV_TARGET"
         if $is_dir; then
-          local dir_root="$final_dest/$base"
-          if rclone lsf "$dir_root" --files-only 2>/dev/null | grep -qx "$base"; then
-            echo "🔴  Skipping $base — a file with this name already exists at destination, refusing to nest."
-            continue
-          fi
-          local _op="$t_op"
-          if [ "$_op" == "move" ] && _lk_is_protected "$item"; then
-            _op=copy; echo "🔒 $base is locked (or holds locked items) — copying, local original kept"
-          fi
-          echo "📤 rclone $_op (dir, single call): $base → $dir_root/"
+          echo "📤 rclone $_op (dir, single call): $base → $target_path/"
           if [ "$_op" == "copy" ]; then
-            rclone copy "$item" "$dir_root" --progress \
+            rclone copy "$item" "$target_path" --progress \
               --metadata \
               --metadata-mapper "python3 $_mapper_script"
           else
-            rclone move "$item" "$dir_root" --progress \
+            rclone move "$item" "$target_path" --progress \
               --metadata \
               --metadata-mapper "python3 $_mapper_script"
           fi
         else
-          local target_path="$final_dest/$base"
-          if rclone lsf "$target_path" --dirs-only 2>/dev/null | grep -q .; then
-            echo "🔴  Skipping $base — a folder with this exact name already exists at destination."
-            continue
-          fi
-          local _op="$t_op"
-          if [ "$_op" == "move" ] && _lk_is_protected "$item"; then
-            _op=copy; echo "🔒 $base is locked — copying, local original kept"
-          fi
           echo "📤 rclone $_op (file): $base → $target_path"
           if [ "$_op" == "copy" ]; then
             rclone copyto "$item" "$target_path" --progress \
@@ -976,6 +966,7 @@ MAPPER_EOF
               --metadata-mapper "python3 $_mapper_script"
           fi
         fi
+        _rrc=$?; _ov_done "$_rrc"
       done
 
       rm -f "$_mapper_script"
@@ -983,12 +974,17 @@ MAPPER_EOF
       ;;
     4)
       echo "⛅ Transferring to GCloud Shell..."
+      _ov_begin; _OV_DRV=_ovg            # a name already taken in Cloud Shell is answered by Settings > Others > Overrides
       for item in "${selected_items[@]}"; do
-        local base
+        local base _trc _grc
         base=$(basename "$item")
-        echo "📤 Sending $base → GCloud:$final_dest/"
-        gcloud cloud-shell scp --recurse "localhost:$item" "cloudshell:$final_dest/"
-        if [ $? -eq 0 ] && [ "$t_op" == "move" ]; then
+        _ov_resolve "$final_dest/$base" "$([ -d "$item" ] && echo dir || echo file)" "$item"; _trc=$?
+        (( _trc == 2 )) && { echo "🚫 Cancelled"; break; }
+        (( _trc == 1 )) && continue
+        echo "📤 Sending $base → GCloud:$_OV_TARGET"
+        gcloud cloud-shell scp --recurse "localhost:$item" "cloudshell:$_OV_TARGET"
+        _grc=$?; _ov_done "$_grc"
+        if [ $_grc -eq 0 ] && [ "$t_op" == "move" ]; then
           _lk_load
           if _lk_is_protected "$item"; then
             echo "  🔒 Kept local (locked, or holds locked items): $item  — copied, not moved"
@@ -1002,12 +998,17 @@ MAPPER_EOF
       ;;
     5)
       echo "⛅ Transferring from GCloud Shell to local..."
+      _ov_begin                          # the destination is this device: a name already taken is answered by Settings > Others > Overrides
       for remote_item in "${gcloud_nav_selected_items[@]}"; do
-        local base
+        local base _trc _grc
         base=$(basename "$remote_item")
-        echo "📥 Pulling $base → $final_dest/"
-        gcloud cloud-shell scp --recurse "cloudshell:$remote_item" "localhost:$final_dest/"
-        if [ $? -eq 0 ] && [ "$t_op" == "move" ]; then
+        _ov_resolve "$final_dest/$base" file; _trc=$?
+        (( _trc == 2 )) && { echo "🚫 Cancelled"; break; }
+        (( _trc == 1 )) && continue
+        echo "📥 Pulling $base → $_OV_TARGET"
+        gcloud cloud-shell scp --recurse "cloudshell:$remote_item" "localhost:$_OV_TARGET"
+        _grc=$?; _ov_done "$_grc"
+        if [ $_grc -eq 0 ] && [ "$t_op" == "move" ]; then
           _gcloud_cmd "rm -rf '$remote_item'"
           echo "  🚮 Removed from GCloud: $remote_item"
         fi

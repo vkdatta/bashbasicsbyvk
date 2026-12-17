@@ -219,6 +219,41 @@ No repository was created."
         --jq '[.isEmpty, (.defaultBranchRef.name // ""), .url] | @tsv'
     }
 
+# Detached HEAD (checked out a commit/tag, or left over from a rebase): there is no branch to push, so put the work on one.
+# Never moves or deletes anything: it switches to a branch that already points at this commit, or creates a new one here.
+    ensure_on_branch() {
+    local gd at name want
+
+    [[ -n "$(git branch --show-current 2>/dev/null)" ]] && return 0
+    git rev-parse --verify -q HEAD >/dev/null 2>&1 || return 0      # no commit yet: a fresh repository, nothing detached
+
+    gd="$(git rev-parse --git-dir)"
+    if [[ -d "$gd/rebase-merge" || -d "$gd/rebase-apply" || -f "$gd/MERGE_HEAD" || -f "$gd/CHERRY_PICK_HEAD" ]]; then
+        die "A rebase, merge or cherry-pick is still in progress (HEAD is detached because of it).
+
+Finish it (git rebase --continue) or cancel it (git rebase --abort), then push again."
+    fi
+
+    _gp_info "HEAD is detached: this commit is not on any branch."
+
+    at="$(git for-each-ref --points-at HEAD --format='%(refname:short)' refs/heads 2>/dev/null | head -n1)"
+    if [[ -n "$at" ]]; then
+        _gp_info "Branch '$at' points at this commit - switching to it."
+        git switch "$at" >/dev/null 2>&1 || die "Could not switch to branch '$at'."
+        return 0
+    fi
+
+    name="$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || true)"
+    name="${name#origin/}"
+    if [[ -z "$name" ]]; then
+        if git show-ref --verify -q refs/heads/main || ! git show-ref --verify -q refs/heads/master; then name=main; else name=master; fi
+    fi
+
+    # What you have checked out right now IS the version to push: the branch is moved onto it (your uncommitted edits stay).
+    _gp_info "Putting branch '$name' on the current version."
+    git switch -C "$name" >/dev/null 2>&1 || die "Could not switch to branch '$name'."
+    }
+
 # Current branch
 
     get_current_branch() {
@@ -447,81 +482,11 @@ No force push was performed."
         if git merge-base --is-ancestor "origin/$branch" HEAD >/dev/null 2>&1; then
             die "Push failed, but the remote branch is not ahead of this local branch.
 
-The failure does not appear to be a non-fast-forward divergence.
+The failure does not look like a history difference (check the message above: login, network or permissions).
 No force push was performed."
         fi
 
-        if git merge-base --is-ancestor HEAD "origin/$branch" >/dev/null 2>&1; then
-            die "Push failed because the remote branch is ahead of the local branch.
-
-The local commit remains intact.
-No force push was performed."
-        fi
-
-        # The branches have genuinely diverged.
-        local_version="unknown"
-        remote_version="unknown"
-
-        if [[ -f package.json ]] && command -v node >/dev/null 2>&1; then
-            local_version="$(node -p "require('./package.json').version" 2>/dev/null || echo unknown)"
-        fi
-
-        if git cat-file -e "origin/$branch:package.json" 2>/dev/null; then
-            if command -v node >/dev/null 2>&1; then
-                remote_version="$(git show "origin/$branch:package.json" | node -e 'let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).version||"unknown")}catch(e){console.log("unknown")}})' 2>/dev/null || echo unknown)"
-            fi
-        fi
-
-        remote_commit="$(git log -1 --format='%h' "origin/$branch")"
-        remote_author="$(git log -1 --format='%an' "origin/$branch")"
-
-        echo
-        echo "🔴  GIT REMOTE DIVERGENCE DETECTED"
-        echo
-        echo "GitHub already has work that is not present locally."
-        echo
-        echo "Last remote commit: $remote_commit"
-        echo "Last committed by:  $remote_author"
-        echo "Remote version:      $remote_version"
-        echo "Local version:       $local_version"
-        echo
-        echo "🔴  DANGER: Overriding the remote branch will replace the"
-        echo "remote branch history with your local branch history."
-        echo "Any remote-only commits will no longer be reachable from $branch"
-        echo "unless they are preserved elsewhere."
-        echo
-        ask_yn "Do you want to override the remote with local version $local_version?"; confirmation="$ANS"
-
-        case "$confirmation" in
-            y)
-                ;;
-            *)
-                die "Override cancelled.
-
-The local commit remains intact.
-No force push was performed."
-                ;;
-        esac
-
-        if ! action_confirm_key "FINAL FORCE-PUSH CONFIRMATION" \
-            "This is a destructive operation."; then
-            die "Confirmation failed.
-
-The local commit remains intact.
-No force push was performed."
-        fi
-
-        echo
-        echo "🔴  Force-pushing local $branch to origin/$branch..."
-
-        if git push --force-with-lease origin "$branch"; then
-            ok "Force push completed."
-        else
-            die "Force push failed.
-
-The local commit remains intact.
-No further push was attempted."
-        fi
+        offer_force_push "$branch"
 
     else
 
@@ -533,13 +498,42 @@ No further push was attempted."
         if git push -u origin "$branch"; then
             ok "Push completed."
         else
-            die "Initial push failed.
+            git fetch origin "$branch" >/dev/null 2>&1 || die "Initial push failed.
 
 The local commit remains intact.
 No force push was performed."
+            offer_force_push "$branch"
         fi
     fi
     }
+# GitHub has a different history for this branch (remote ahead or diverged): ONE question, then the local version replaces it.
+    offer_force_push() {
+    local branch="$1" remote_commit remote_author
+
+    remote_commit="$(git log -1 --format='%h %s' "origin/$branch" 2>/dev/null || echo unknown)"
+    remote_author="$(git log -1 --format='%an' "origin/$branch" 2>/dev/null || echo unknown)"
+
+    echo
+    echo "🔴  GitHub has a different history on '$branch'."
+    echo "    Last commit there: $remote_commit  ($remote_author)"
+    echo "    Replacing it makes GitHub match your local version; commits that exist only on GitHub are dropped from '$branch'."
+    echo
+    ask_yn "Replace '$branch' on GitHub with your local version?"
+    [[ "$ANS" == y ]] || die "Not pushed.
+
+The local commit remains intact.
+No force push was performed."
+
+    echo "🔴  Force-pushing local $branch to origin/$branch..."
+    if git push --force-with-lease -u origin "$branch"; then
+        ok "Force push completed."
+    else
+        die "Force push failed.
+
+The local commit remains intact."
+    fi
+    }
+
 # Copy project tree excluding .git
 
     copy_project_tree() {
@@ -681,6 +675,7 @@ if git -C "$TARGET" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     ensure_git_root
     cd "$TARGET"
 
+    ensure_on_branch
     BRANCH="$(get_current_branch)"
 
     _gp_info "Current branch: $BRANCH"

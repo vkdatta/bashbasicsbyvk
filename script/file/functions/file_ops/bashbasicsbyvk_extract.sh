@@ -269,7 +269,9 @@ _xtr_s_result() {                                                     # run it, 
     case "${ans,,}" in
       c) if [ "$(wc -c < "$base.out")" -gt 10485760 ]; then echo "🔴  Too big for the clipboard (over 10 MB) — save it to a file instead."
          else bashbasicsbyvk_copy < "$base.out" && echo "💫 Copied to clipboard"; fi ;;
-      f) cp -- "$base.out" "${path%/}/extract_$stamp.$ext" && echo "💾 Saved -> ${path%/}/extract_$stamp.$ext" ;;
+      f) _ov_begin; _ov_resolve "${path%/}/extract_$stamp.$ext" file; rc=$?          # Settings > Others > Overrides
+         if (( rc == 0 )); then cp -- "$base.out" "$_OV_TARGET"; rc=$?; _ov_done "$rc"; (( rc == 0 )) && echo "💾 Saved -> $_OV_TARGET"
+         elif (( rc == 1 )); then echo "📜  Nothing saved: the existing file was kept"; fi ;;
       x) _dep_need -c "xtr- Excel file (without it a CSV is saved instead)" openpyxl || true
          local _EB_TSV _EB_HEAD _EB_SHEET="extract" _EB_NUMS="2,3" _EB_BOLDLAST=0
          _EB_TSV="$(cat "$base.tsv")"$'\n'

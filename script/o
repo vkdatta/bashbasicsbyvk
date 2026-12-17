@@ -171,6 +171,7 @@ while true; do
   shopt -s nocasematch
   case "$choice" in
     q)           _wfv_back      # leaving from the Workflows list: the shell stays where the person was
+                 [ -n "${_BVK_CD_TARGET:-}" ] && { path="$_BVK_CD_TARGET"; _sw_did_switch=true; }
                  if ${_sw_did_switch:-false}; then [ "${_GD_ACTIVE:-0}" = 1 ] && _gd_before_exec; _lt_cleanup; cd "$path" && exec "$SHELL"; else exit 0; fi ;;   # q on the main loop = leave the app
     -h)          open_help ;;
     h)           home_menu ;;

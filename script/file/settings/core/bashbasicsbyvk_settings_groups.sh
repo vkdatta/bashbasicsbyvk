@@ -325,6 +325,26 @@ _st_grp_system_act() {
 }
 system_group_settings() { _st_run "System" _st_grp_system_build _st_grp_system_act; }
 
+# ── Others > Overrides (read by _ov_resolve: what happens when the name is already taken)
+_override_label() { case "$1" in new) echo "keep new" ;; old) echo "keep old" ;; both) echo "keep both" ;; *) echo "ask every time" ;; esac; }
+_st_ov_open() {              # <file|dir> <title>
+  _st_choice_open "$2" "override_$1" "$2: when the name is already taken" "💫 Saved" \
+    new  "Keep new — remove the existing one, replace it with the new one" \
+    old  "Keep old — skip that one" \
+    both "Keep both — write the new one with a suffix" \
+    ask  "Ask every time (default)"
+}
+_st_grp_overrides_build() {
+  _st_reset
+  _st_add a "File overrides"   0 "$(_override_label "$override_file")" file
+  _st_add a "Folder overrides" 0 "$(_override_label "$override_dir")" dir
+}
+_st_grp_overrides_act() { case "${_st_tag[$1]}" in file) _st_ov_open file "File overrides" ;; dir) _st_ov_open dir "Folder overrides" ;; esac; }
+overrides_group_settings() { _st_run "Overrides" _st_grp_overrides_build _st_grp_overrides_act; }
+_st_grp_others_build() { _st_reset; _st_add a "Overrides" 0 "" overrides; }
+_st_grp_others_act() { case "${_st_tag[$1]}" in overrides) overrides_group_settings ;; esac; }
+others_group_settings() { _st_run "Others" _st_grp_others_build _st_grp_others_act; }
+
 # ── top level
 _st_top_build() {
   _st_reset
@@ -339,6 +359,7 @@ _st_top_build() {
   _st_add a "File API"            0 "" fileapi
   _st_add a "Menu specific"       0 "" menuspec
   _st_add a "System"              0 "" system
+  _st_add a "Others"              0 "" others
   _st_add a "Reset all settings"  0 "" reset
 }
 
@@ -355,6 +376,7 @@ _st_top_act() {
     fileapi) fileapi_group_settings ;;
     menuspec) menu_specific_settings ;;
     system)  system_group_settings ;;
+    others)  others_group_settings ;;
     reset)   restore_all_defaults ;;
   esac
 }

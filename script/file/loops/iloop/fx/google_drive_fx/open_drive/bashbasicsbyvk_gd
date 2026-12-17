@@ -16,7 +16,7 @@ How a Drive profile is shown
     bashbasicsbyvk_gd hydrate PATH...                download the real content of files / folders (absolute mirror paths)
     bashbasicsbyvk_gd copy   SRC DST                 server-side copy inside the Drive (no download), mirror updated
     bashbasicsbyvk_gd clean  [PATH...]               free the disk: downloaded, unchanged files become placeholders again
-    bashbasicsbyvk_gd export PATH... --to DIR [--format F]   the ONLY place a Google file becomes docx/xlsx/pptx/pdf (Google's converter)
+    bashbasicsbyvk_gd export PATH... --to DIR [--format F] [--plan | --targets FILE]   the ONLY place a Google file becomes docx/xlsx/pptx/pdf (Google's converter)
     bashbasicsbyvk_gd recover [PATH]                 read-only scan for damaged Office files + where the good copy is (Trash / versions)
     bashbasicsbyvk_gd status | about | where PATH    information
 
@@ -1306,6 +1306,13 @@ def cmd_export(ctx, args):
     """export PATH... --to DIR [--format F] [--remove-pointers]   (files and folders; only Google files are converted)"""
     db = DB(ctx)
     todo, bad = [], 0
+    targets = None
+    if args.targets:                                    # rel TAB final path, one per line (an item that is missing is skipped)
+        targets = {}
+        with open(args.targets, encoding="utf-8") as fh:
+            for l in fh.read().splitlines():
+                k, _, v = l.partition("\t")
+                if k: targets[k] = v
     for path in args.paths:
         rel = ctx.rel(path)
         row = db.get(rel)
@@ -1333,11 +1340,13 @@ def cmd_export(ctx, args):
         target_dir = os.path.join(args.to, parent_of(inner)) if parent_of(inner) else args.to
         stem = drive_name(name_of(inner))
         dest = os.path.join(target_dir, stem + "." + fmt)
-        if os.path.exists(dest):
-            n = 1
-            while os.path.exists(os.path.join(target_dir, f"{stem}{n}.{fmt}")):
-                n += 1
-            dest = os.path.join(target_dir, f"{stem}{n}.{fmt}")
+        if args.plan:                                   # the caller asks Settings > Others > Overrides about every clash, then runs again with --targets
+            print(row["rel"] + "\t" + dest)
+            continue
+        if targets is not None:
+            dest = targets.get(row["rel"])
+            if not dest:
+                continue                                # the person chose to keep the existing file
         try:
             with Bar(f"Converting {name_of(row['rel'])} with Google → .{fmt}"):
                 export_one(ctx, row, dest, fmt)
@@ -1529,6 +1538,7 @@ def main(argv=None):
     rc_ = sub.add_parser("recover"); rc_.add_argument("path", nargs="?", default=""); rc_.add_argument("--yes", action="store_true")
     ex = sub.add_parser("export"); ex.add_argument("paths", nargs="+"); ex.add_argument("--to", required=True)
     ex.add_argument("--format", default=""); ex.add_argument("--remove-pointers", action="store_true")
+    ex.add_argument("--plan", action="store_true"); ex.add_argument("--targets", default="")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "remotes":

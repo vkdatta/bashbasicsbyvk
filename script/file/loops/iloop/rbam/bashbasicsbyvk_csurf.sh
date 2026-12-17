@@ -327,7 +327,6 @@ _ct_download() {                             # d-LIST
   for r in "${_XUI_SEL[@]}"; do _xui_slot "$r"; ids+=("${_CT_IID[${_CT_ROWS[$_XUI_SLOT]}]}"); done
   local dest; dest=$(_ct_dest)
   echo "   Into: $dest"
-  _xui_yes "Download ${#ids[@]} item(s) here?" || return 1
   _ux_http POST "/ux/$_CT_ID/dl-token" "{}" || return 1
   if ! _ux_ok; then _ux_fail; echo "   (Access may have been removed or the share nuked.)"; return 1; fi
   local tok; tok=$(_ux_jget token "$_UX_BODY")
@@ -343,13 +342,16 @@ _ct_download() {                             # d-LIST
   for i in "${arc_idx[@]}"; do _ct_fetch_archive "$tok" "$i" "$dest" || rc=1; done
   if [ "${#old_ids[@]}" -gt 0 ]; then
     local out
+    local stage; stage=$(mktemp -d "$dest/.bbvk_x.XXXXXX") || { echo "❌ Could not write to $dest"; return 1; }
     out=$(printf '{"items":%s,"ids":%s}' "$_CT_ITEMS" "$(_cs_idjson "${old_ids[@]}")" \
-          | BB_DLTOKEN="$tok" BB_K="$_UX_K" BB_CONC="${_BB_MAX_PAR:-4}" _ux_core download "$WORKER_URL" "$_CT_ID" "$dest")
+          | BB_DLTOKEN="$tok" BB_K="$_UX_K" BB_CONC="${_BB_MAX_PAR:-4}" _ux_core download "$WORKER_URL" "$_CT_ID" "$stage")
     local status n bytes tops; IFS=$'\t' read -r status n bytes tops <<<"$out"
     if [ "$status" = OK ]; then
+      _place_staged "$stage" "$dest" || rc=1       # the node tool wrote into a fresh folder: names already taken go through the override matrix
       echo "💫 $n file(s), $(_xui_hsize "$bytes") decrypted into $dest"
       echo "   ${tops//|/, }"
     else
+      rm -rf -- "$stage"
       echo "❌ Download failed: ${n:-unknown error}"
       echo "   Nothing partial was left behind."
       rc=1

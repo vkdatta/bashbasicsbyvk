@@ -69,10 +69,11 @@ _arc_s_name() {
 _arc_s_over() {
   _arc_rm=0
   [ -e "$arc_path" ] || return 5
-  local ow
-  _bvk_yn ow "'${arc_path##*/}' already exists. Overwrite?" -d none || { _bvk_back && return 1; echo "🚫 Cancelled."; return 3; }
-  [[ "${ow%$'\r'}" =~ ^[Yy]$ ]] || { echo "🚫 Cancelled."; return 3; }
-  _arc_rm=1
+  _ov_begin
+  _ov_resolve "$arc_path" file; local ov=$?
+  [ $ov -eq 0 ] || { echo "🚫 Cancelled."; return 3; }
+  _ov_done 1                      # nothing written yet: put it back, the pack step removes it
+  [ "$_OV_ACT" = both ] && arc_path="$_OV_TARGET" || _arc_rm=1
   return 0
 }
 _arc_s_hidden() {                 # Settings → Zip hidden: _hidden_decide returns 6 for u
@@ -199,16 +200,11 @@ _decompress_paths() {
     # ── Tool availability check
     _arc_need extract "$fmt" || return 1
 
-    # ── Avoid clobbering an existing folder
+    # ── an existing folder of that name: the override rule decides
     local dest_dir="${dest_base}/${folder_name}"
-    if [ -e "$dest_dir" ]; then
-      local counter=1
-      while [ -e "${dest_dir}_${counter}" ]; do
-        counter=$((counter + 1))
-      done
-      echo "  📜  '${folder_name}' already exists — using '${folder_name}_${counter}' instead"
-      dest_dir="${dest_dir}_${counter}"
-    fi
+    _ov_begin
+    _ov_resolve "$dest_dir" dir "$p" || return 0
+    dest_dir="$_OV_TARGET"
 
     mkdir -p "$dest_dir"
 
@@ -216,6 +212,7 @@ _decompress_paths() {
     echo "  📂 Extracting '$bn' → $(basename "$dest_dir")/"
     _arc_extract "$fmt" "$p" "$dest_dir"
     local rc=$?
+    _ov_done "$rc"
 
     if [ $rc -eq 0 ]; then
       echo "  💫 Done"

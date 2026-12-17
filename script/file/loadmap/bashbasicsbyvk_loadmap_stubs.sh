@@ -783,6 +783,7 @@ _bb_link_store_and_explain() { _lm_stub bashbasicsbyvk_staging_upload.sh _bb_lin
 _announce_link() { _lm_stub bashbasicsbyvk_staging_upload.sh _announce_link "$@"; }
 _crypto_stream_pack() { _lm_stub bashbasicsbyvk_staging_upload.sh _crypto_stream_pack "$@"; }
 _crypto_fetch_archive() { _lm_stub bashbasicsbyvk_staging_upload.sh _crypto_fetch_archive "$@"; }
+_place_staged() { _lm_stub bashbasicsbyvk_staging_upload.sh _place_staged "$@"; }
 _unpack_targz_safe() { _lm_stub bashbasicsbyvk_staging_upload.sh _unpack_targz_safe "$@"; }
 _bb_upload_init() { _lm_stub bashbasicsbyvk_staging_upload.sh _bb_upload_init "$@"; }
 _bb_upload_commit() { _lm_stub bashbasicsbyvk_staging_upload.sh _bb_upload_commit "$@"; }

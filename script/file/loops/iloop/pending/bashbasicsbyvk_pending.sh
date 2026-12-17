@@ -129,6 +129,25 @@ _pn_item_act() {
   esac
 }
 
+# clr: stop every pending item (of the given services) for good, after one question
+_pn_clear() {
+  local k id ans; local -a all=()
+  for k in "$@"; do _pn_ids_of "$k"; all+=("${_PN_IDS[@]}"); done
+  echo
+  [ ${#all[@]} -gt 0 ] || { echo "  Nothing is pending."; _pn_pause_enter; return 0; }
+  _bvk_yn ans "Stop all ${#all[@]} pending item(s) for good and DELETE their incomplete blobs? Nothing is charged." -d none || ans=n
+  if [[ "${ans,,}" == y* ]]; then for id in "${all[@]}"; do _pn_stop "$id"; done; _pn_srv_load || true
+  else echo "  🚫 Nothing was stopped."; fi
+  _pn_pause_enter
+}
+_pn_top_cmd() {
+  case "$1" in
+    --cc) echo "clr|Stop and delete ALL pending items|0"; return 1 ;;
+    clr) _pn_clear "${_PN_KINDS[@]}"; return 0 ;;
+  esac
+  return 1
+}
+
 # ── screen 2: the items of one service
 _pn_kind_build() {
   _st_reset
@@ -150,7 +169,8 @@ _pn_kind_build() {
 # typed on the list of one service: s → Settings, where Display › Sort order is this list's own
 _pn_kind_cmd() {
   case "$1" in
-    --cc) echo "s|Settings (Display › Sort order is this list's own)|0"; return 1 ;;
+    --cc) echo "s|Settings (Display › Sort order is this list's own)|0"; echo "clr|Stop and delete everything in this list|0"; return 1 ;;
+    clr) _pn_clear "$_PN_CUR_KIND"; return 0 ;;
     s) local _MS_CTX=pending; settings_menu; return 0 ;;
   esac
   return 1
@@ -204,7 +224,7 @@ pending_menu() {
   _pn_gc
   builtin printf '\n'
   _pn_srv_load || true       # opening the menu asks the server (smartload shows the bar while it waits)
-  _st_run "Pending FileAPI actions" _pn_top_build _pn_top_act
+  _st_run "Pending FileAPI actions" _pn_top_build _pn_top_act "" _pn_top_cmd
   _st_quit=0
   _st_icon="$_icon_keep"
   builtin printf '\n'

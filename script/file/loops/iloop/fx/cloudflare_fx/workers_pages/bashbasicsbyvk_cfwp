@@ -26,7 +26,7 @@ for _d in (_HERE, os.path.join(_HERE, "..", "recover")):          # installed fl
 from bashbasicsbyvk_recover_api import ApiError
 from bashbasicsbyvk_recover_creds import credentials
 from bashbasicsbyvk_recover_project import find_project
-from bashbasicsbyvk_recover_util import NAME_OK, RecoverError, Report, run_pool
+from bashbasicsbyvk_recover_util import NAME_OK, RecoverError, Report, run_pool, override_target
 from bashbasicsbyvk_recover_worker import recover_worker
 from bashbasicsbyvk_cfwp_inventory import export_rows, list_inventory
 from bashbasicsbyvk_cfwp_pages import recover_pages
@@ -40,9 +40,12 @@ def _recover_one(nav, typ, name, token, account):
     out = nav / f"{name}{SUFFIX[typ]}"
     if not NAME_OK.fullmatch(name):
         rep.echo("ERROR: bad name"); return (typ, name, "failed", "name must be letters, digits, '-' or '_'")
+    out = override_target(typ[0], name, out)          # W / P: the answer of Settings > Others > Overrides, when the caller asked
+    if out is None:
+        rep.echo("SKIPPED: the existing folder was kept"); return (typ, name, "skipped", "kept the existing folder")
     if out.exists():
-        rep.echo(f"SKIPPED: {out} already exists. Rename or remove it first.")
-        return (typ, name, "skipped", f"{out.name} already exists (rename or remove it first)")
+        rep.echo(f"SKIPPED: {out} already exists.")
+        return (typ, name, "skipped", f"{out.name} already exists")
     try:
         if typ == "Worker":
             recover_worker(name, token, account, out, find_project(name, nav, None), rep)

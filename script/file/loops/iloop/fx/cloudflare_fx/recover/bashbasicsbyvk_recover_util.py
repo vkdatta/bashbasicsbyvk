@@ -7,6 +7,24 @@ NAME_OK = re.compile(r"[A-Za-z0-9_-]+")
 JOBS = max(1, int(os.environ.get("BVK_RECOVER_JOBS", "6") or 6))     # items recovered at the same time
 
 
+def override_target(kind, name, default):
+    """Where the caller said this item goes, after asking Settings > Others > Overrides about a folder that already exists.
+    No answers file (BVK_RECOVER_TARGETS unset) = `default`; an item missing from the file = None (the person kept the old folder).
+    Lines: KIND TAB NAME TAB FOLDER   (KIND W = worker, P = pages)."""
+    f = os.environ.get("BVK_RECOVER_TARGETS")
+    if not f:
+        return default
+    try:
+        with open(f, encoding="utf-8") as fh:
+            for ln in fh.read().splitlines():
+                k, _, rest = ln.partition("\t"); n, _, p = rest.partition("\t")
+                if k == kind and n == name and p:
+                    return Path(p)
+    except OSError:
+        return default
+    return None
+
+
 class Report:
     """Per-item report: every line is printed AND kept for RECOVERY-REPORT.txt.
     `label` (e.g. "Pages delluna") prefixes every printed line so several items can run in parallel threads and

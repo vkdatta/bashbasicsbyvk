@@ -47,6 +47,8 @@ DEFAULT_BUFFER_CONFLICT_MV="ask"
 DEFAULT_BUFFER_CONFLICT_SC="ask"
 DEFAULT_BUFFER_CONFLICT_BM="ask"
 DEFAULT_BUFFER_CONFLICT_SL="ask"
+DEFAULT_OVERRIDE_FILE="ask"
+DEFAULT_OVERRIDE_DIR="ask"
 
 # Find & replace (f): see bashbasicsbyvk_findsettings.sh
 DEFAULT_FIND_CASE_MODE="ask"
@@ -105,6 +107,8 @@ unset buffer_conflict_mv
 unset buffer_conflict_sc
 unset buffer_conflict_bm
 unset buffer_conflict_sl
+unset override_file
+unset override_dir
 unset find_case_mode
 unset find_regex_mode
 unset find_depth_mode
@@ -167,6 +171,8 @@ for _bc in cp mv sc bm sl; do
   [[ "${!_bcv}" =~ ^(add|replace|deny|ask)$ ]] || printf -v "$_bcv" '%s' "${!_bcd}"
 done
 unset _bc _bcv _bcd
+[[ "${override_file:-}" =~ ^(new|old|both|ask)$ ]] || override_file=$DEFAULT_OVERRIDE_FILE
+[[ "${override_dir:-}" =~ ^(new|old|both|ask)$ ]] || override_dir=$DEFAULT_OVERRIDE_DIR
 : "${filter_mode:=$DEFAULT_FILTER_MODE}"
 : "${filter_hidden_mode:=$DEFAULT_FILTER_HIDDEN_MODE}"
 : "${filter_recursive:=$DEFAULT_FILTER_RECURSIVE}"
@@ -349,6 +355,8 @@ save_settings() {
     echo "buffer_conflict_sc=$buffer_conflict_sc"
     echo "buffer_conflict_bm=$buffer_conflict_bm"
     echo "buffer_conflict_sl=$buffer_conflict_sl"
+    echo "override_file=$override_file"
+    echo "override_dir=$override_dir"
     echo "filter_mode=$filter_mode"
     echo "filter_hidden_mode=$filter_hidden_mode"
     echo "filter_recursive=$filter_recursive"
@@ -631,6 +639,8 @@ _st_reset_act() {
   buffer_conflict_sc=$DEFAULT_BUFFER_CONFLICT_SC
   buffer_conflict_bm=$DEFAULT_BUFFER_CONFLICT_BM
   buffer_conflict_sl=$DEFAULT_BUFFER_CONFLICT_SL
+  override_file=$DEFAULT_OVERRIDE_FILE
+  override_dir=$DEFAULT_OVERRIDE_DIR
   filter_mode=$DEFAULT_FILTER_MODE
   filter_hidden_mode=$DEFAULT_FILTER_HIDDEN_MODE
   filter_recursive=$DEFAULT_FILTER_RECURSIVE

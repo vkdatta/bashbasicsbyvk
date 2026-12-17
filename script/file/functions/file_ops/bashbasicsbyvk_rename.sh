@@ -51,14 +51,19 @@ _do_rename_mv() {
 
   # over 255 bytes: refuse (rc 3) - the caller says so
   _bvk_name_too_long "${new_path##*/}" && return 3
+  _RN_NEW_PATH="$new_path"
 
   if [ -e "$new_path" ]; then
     local real_old real_new
     real_old=$(realpath "$old_path" 2>/dev/null)
     real_new=$(realpath "$new_path" 2>/dev/null)
     if [ "$real_old" != "$real_new" ]; then
-      # A genuinely different item already occupies the destination.
-      return 2
+      # A genuinely different item already occupies the destination: the override rule decides.
+      _ov_resolve "$new_path" file "$old_path" || return 2
+      mv -- "$old_path" "$_OV_TARGET"; local _ovrc=$?; _ov_done "$_ovrc"
+      [ "$_ovrc" = 0 ] || return 1
+      _RN_NEW_PATH="$_OV_TARGET"; _lk_load; _carry_move "$old_path" "$_OV_TARGET"
+      return 0
     fi
     # Same inode — pure case change on a case-insensitive filesystem.
     # Two-step rename: old → temp → new  (avoids "same file" rejection).
@@ -99,10 +104,11 @@ rename_item() {
   fi
 
   new_path="$dir/$newname"
+  _ov_begin
   _do_rename_mv "$target" "$new_path"
   local rc=$?
   case $rc in
-    0) _RN_NEW_PATH="$new_path"; echo "💫 Renamed: $(basename "$target") → $newname" ;;
+    0) echo "💫 Renamed: $(basename "$target") → ${_RN_NEW_PATH##*/}" ;;
     2) echo "🔴  '$newname' already exists — skipped" ;;
     3) _bvk_name_refuse "$newname" "Name"; echo " Not renamed: names over 255 bytes are not accepted." ;;
   esac
@@ -208,15 +214,17 @@ _rename_single_mutation() {
       sed "s|^SHORTCUT_NAME=.*|SHORTCUT_NAME=${new_name}|" "$item" > "$tmp_file" \
         && mv "$tmp_file" "$item"
 
-      local new_sc_path count=1
+      local new_sc_path _src
       new_sc_path="$(dirname "$item")/${new_name}.shortcut"
-      while [ -e "$new_sc_path" ] && [ "$new_sc_path" != "$item" ]; do
-        new_sc_path="$(dirname "$item")/${new_name}${count}.shortcut"
-        count=$((count + 1))
-      done
+      if [ "$new_sc_path" != "$item" ]; then
+        _ov_begin; _ov_resolve "$new_sc_path" file "$item"; _src=$?          # Settings > Others > Overrides
+        if (( _src == 2 )); then echo "🚫 Skipped"; continue; fi
+        if (( _src == 1 )); then echo "📜  '${new_name}.shortcut' already exists — kept; this shortcut keeps its file name"; continue; fi
+        new_sc_path="$_OV_TARGET"
+      fi
  if [ "$new_sc_path" != "$item" ]; then
   _scr_remove "$item"
-  mv -- "$item" "$new_sc_path"
+  mv -- "$item" "$new_sc_path"; _ov_done $?
   _scr_add "$new_sc_path"
   _lk_load; _lk_move "$item" "$new_sc_path"      # a locked shortcut stays locked
 fi
@@ -232,7 +240,7 @@ echo "💫 Shortcut renamed: $cur_name → $new_name"
     _do_rename_mv "$item" "$new_path"
     local rc=$?
     case $rc in
-      0) echo "💫 Renamed: $bn → $new_name" ;;
+      0) echo "💫 Renamed: $bn → ${_RN_NEW_PATH##*/}" ;;
       2) echo "🔴  '$new_name' already exists — skipped" ;;
       3) _bvk_name_refuse "$new_name" "Name"; echo " Not renamed: names over 255 bytes are not accepted." ;;
     esac
@@ -276,6 +284,7 @@ _rename_multi_mutation() {
 
   # Registry sync is deferred and done ONCE at the end (not per rename).
   _rn_defer_begin
+  _ov_begin
 
   for row_idx in "${!rn_old[@]}"; do
     old_name="${rn_old[$row_idx]}"

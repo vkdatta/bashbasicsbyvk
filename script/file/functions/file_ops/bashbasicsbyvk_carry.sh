@@ -77,24 +77,14 @@ _carry_apply_mv_log() {            # <file>
 # shortcuts, then removes the folders that became empty (a locked empty folder stays).
 _carry_flatten_into() {
   local dest="$1" root="$2" mind="${3:-1}" f tgt
-  local -a src=() move=()
+  local -a src=()
   _carry_begin
+  _ov_begin
   while IFS= read -r -d '' f; do src+=("$f"); done < <(find "$root" -mindepth "$mind" -type f -print0 2>/dev/null)
   for f in "${src[@]}"; do
-    tgt="$dest/${f##*/}"
-    if { [ -e "$tgt" ] || [ -L "$tgt" ]; } && _lk_is_protected "$tgt"; then
-      echo "  🔒 Kept in place (a locked item of that name is in the destination): $f"
-      continue
-    fi
-    move+=("$f")
+    [ "$f" -ef "$dest/${f##*/}" ] && continue
+    _ov_put mv "$f" "$dest" && _carry_move "$f" "$_OV_TARGET"
   done
-  [ "${#move[@]}" -gt 0 ] && { _bk_clash_filter "$dest" "${move[@]}"; move=("${_BK_PASS[@]}"); }     # a file of the same name at the destination would be replaced: backed up first
-  if [ "${#move[@]}" -gt 0 ]; then
-    printf '%s\0' "${move[@]}" | xargs -0 mv -t "$dest/" --
-    for f in "${move[@]}"; do
-      [ -e "$f" ] || [ -L "$f" ] || { [ -e "$dest/${f##*/}" ] && _carry_move "$f" "$dest/${f##*/}"; }
-    done
-  fi
   _carry_end
   _lk_rmdir_empty "$root"
   if [ "$root" != "$dest" ] && [ -d "$root" ] && ! _lk_is_protected "$root"; then rmdir -- "$root" 2>/dev/null && _carry_forget "$root"; fi
