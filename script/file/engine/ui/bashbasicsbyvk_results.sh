@@ -60,12 +60,13 @@ _results_view() {
       _vp_render_from_top
     fi
     _read_choice_filtered
+    while [ "${choice,,}" = cd ] && _bvk_cd_inplace; do _read_choice_filtered; done      # cd: only the "cd path" row changes; the results stay as they are
     c="$choice"
     shopt -s nocasematch
     case "$c" in
       u)  rc=1; break ;;
       q)  _bvk_quit; rc=2; break ;;
-      cd) _bvk_cd_shell; _vp_render_from_top ;;
+      cd) _bvk_cd_shell; _vp_render_from_top ;;      # fallback only (no terminal / row not on screen)
       -u) _inner_run upg
           if [ "${_BVK_TO_MAIN:-0}" = 1 ]; then rc=2; break; fi
           _vp_render_from_top ;;

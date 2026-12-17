@@ -27,10 +27,17 @@ case "$mode" in
        esac; LIST=pty/pty.list; FMT=5 ;;
   *) echo "unknown mode $mode (default | baseline | pty fast|slow|list | list)"; exit 2 ;;
 esac
+# THE #1 GATE: undeclared commands are FATAL, never a normal finding.  Runs first, alone, uncapped; on failure nothing else runs.
+if [ "$mode" = default ] && [ $# -eq 0 ]; then
+  UD_LOG="$OUT/undeclared.log"; python3 -I tests/static/t_undeclared.py >"$UD_LOG" 2>&1; UD_RC=$?
+  if [ $UD_RC != 0 ]; then cat "$UD_LOG"; echo; echo "  FATAL: undeclared commands (suite #1) - nothing else was run.  RESULT: FATAL   ($(secs)s)"; exit 3; fi
+  UD_LINE="$(grep -a '^undeclared: ' "$UD_LOG" | head -1)"
+fi
 declare -a NAMES CMDS CAPS; declare -A WANT; for n in "$@"; do WANT[$n]=1; done
 while IFS= read -r r; do
   n="${r%%|*}"; if [ -n "$PTYTIER" ]; then f="${r#*|}"; f="${f%%|*}"; [ "$f" = "$PTYTIER" ] || continue; fi; [ $# -gt 0 ] && [ -z "${WANT[$n]:-}" ] && continue
   if [ $FMT = 2 ]; then c="${r#*|}"; to=$CAP; nd=""; else IFS='|' read -r _ _ to c nd _ <<<"$r"; [ "${to:-0}" -gt "$CAP" ] && to=$CAP; fi
+  [ "$n" = undeclared ] && [ "$mode" = default ] && [ -n "${UD_LINE:-}" ] && continue
   NAMES+=("$n"); CMDS+=("$c"); CAPS+=("$to"); echo "$nd" >"$OUT/$n.need"
 done < <(rows_of "$LIST")
 [ ${#NAMES[@]} -gt 0 ] || { echo "nothing selected"; exit 2; }
@@ -42,7 +49,7 @@ run_one() { local i="$1" n="${NAMES[$1]}" miss; miss="$(need_missing "$(<"$OUT/$
 running=0
 for i in "${!NAMES[@]}"; do run_one "$i" & running=$((running+1)); [ "$running" -ge "$JOBS" ] && { wait -n; running=$((running-1)); }; done; wait
 declare -A KNOWN; while IFS=$'\t' read -r n why; do [ -n "$n" ] && KNOWN[$n]="$why"; done < <(grep -vE '^[[:space:]]*(#|$)' tests/pty/known_failing.txt 2>/dev/null)
-bad=0; pass=0; skip=0; { for n in "${NAMES[@]}"; do st="$(<"$OUT/$n.rc")"
+bad=0; pass=0; skip=0; { [ -n "${UD_LINE:-}" ] && { pass=$((pass+1)); echo "  $UD_LINE"; }; for n in "${NAMES[@]}"; do st="$(<"$OUT/$n.rc")"
   case "$st" in
     PASS) pass=$((pass+1)); [ $mode = default ] && grep -a '^[a-z]*: ' "$OUT/$n.log" | head -1 | sed 's/^/  /' ;;
     SKIP) skip=$((skip+1)); echo "  SKIP  $n: $(<"$OUT/$n.log")" ;;

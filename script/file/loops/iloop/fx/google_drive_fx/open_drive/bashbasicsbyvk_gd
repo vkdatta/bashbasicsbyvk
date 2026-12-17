@@ -51,6 +51,16 @@ class GdError(Exception):
     pass
 
 
+class GdAuthError(GdError):
+    """Google refused the saved login (expired / revoked token).  The app does not print a recipe: main() exits EX_AUTH and the
+    bash side (_gd_py in bashbasicsbyvk_gdrive.sh) offers to sign in again right there, then runs the same command once more."""
+
+
+EX_AUTH = 77
+_AUTH_RE = re.compile(r"invalid_grant|token (has been )?expired|expired or revoked|couldn'?t fetch token|cannot fetch token|"
+                      r"unauthorized_client|invalid_client|failed to get token|Token has been", re.I)
+
+
 #  Google-native files (Docs, Sheets, Slides, Forms, Drawings ...)
 #    They are NOT Office files.  They have no bytes of their own, so they are never downloaded, never exported and
 #    never uploaded as a conversion.  The mirror shows each one as a tiny pointer file (like Google Drive for desktop):
@@ -249,6 +259,19 @@ def say(msg):
     print(msg, file=sys.stderr, flush=True)
 
 
+def _install_rclone():
+    """rclone missing at run time: ask THE dependency engine (AGENTS.md rule 12) instead of telling the person to install it."""
+    global RCLONE
+    try:
+        import bashbasicsbyvk_deps as _deps
+        if not _deps.ensure("rclone", context="Google Drive"):
+            return False
+    except ImportError:
+        return False
+    RCLONE = shutil.which("rclone") or RCLONE
+    return bool(shutil.which("rclone"))
+
+
 def ask_yes(prompt):
     """y/n: THE native yes/no menu (bashbasicsbyvk_yn), drawn on the terminal even while stdin/stdout are pipes.  No default.  No answer / no terminal -> no.
     Only when the menu is not installed: one plain y/n line on the terminal that asks again until y or n."""
@@ -374,7 +397,11 @@ def rclone(ctx, args, check=True, passthrough=False, quiet_ok=(), export=None):
                                    errors="replace")
                 out, err = p.stdout, p.stderr
     except FileNotFoundError:
-        raise GdError("rclone is not installed (see README → Rclone).")
+        if _install_rclone():                                   # THE installer (registry + Installer menu), then the same call again
+            return rclone(ctx, args, check=check, passthrough=passthrough, quiet_ok=quiet_ok, export=export)
+        raise GdError("rclone is not installed.")
+    if p.returncode != 0 and not passthrough and _AUTH_RE.search(err or ""):
+        raise GdAuthError(f"the Google sign-in for '{ctx.remote}' has expired or was revoked")
     if check and p.returncode != 0 and p.returncode not in quiet_ok:
         tail = [l for l in (err or "").strip().splitlines() if l.strip()][-3:]
         raise GdError(f"rclone {args[0]} failed (exit {p.returncode}): " + " | ".join(tail))
@@ -700,8 +727,7 @@ def sync_dir(ctx, db, rel, force=False, recursive=False):
     except GdError as ex:
         if str(ex).startswith("__notfound__:"):
             if not rel:
-                raise GdError(f"the top of '{ctx.remote}:' could not be listed — is the remote reachable and logged in? "
-                              f"(try: rclone lsd {ctx.remote}:)")
+                raise GdError(f"the top of '{ctx.remote}:' could not be listed — is the remote reachable (network) and logged in?")
             prune_known(ctx, db, rel)
             db.commit()
             raise GdError(f"'{rel}' no longer exists in Google Drive")
@@ -974,6 +1000,8 @@ def run_levels(items, depth_of, fn, workers=4):
                 try:
                     f.result()
                     res.append((i, None))
+                except GdAuthError:
+                    raise
                 except GdError as e:
                     res.append((i, str(e)))
     return res
@@ -1163,6 +1191,8 @@ def push_round(ctx, db, bar, news, gone, modified, scanned, total):
             did = True
             db.put(rel=n.rel, kind="f", size=n.st.st_size, mtime=n.st.st_mtime, hyd=1, gdoc=1, did="", **row_local_state(n.st))
             db.put(rel=parent_of(n.rel), listed=0)                       # the next listing gives the copy its own ID
+        except GdAuthError:
+            raise
         except GdError as e:
             fail(n.rel, str(e))
     if uploads:
@@ -1350,6 +1380,8 @@ def cmd_export(ctx, args):
         try:
             with Bar(f"Converting {name_of(row['rel'])} with Google → .{fmt}"):
                 export_one(ctx, row, dest, fmt)
+        except GdAuthError:
+            raise
         except GdError as e:
             say(f"❌ {e}")
             bad += 1
@@ -1465,8 +1497,10 @@ def cmd_remotes(args):
     try:
         p = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     except FileNotFoundError:
-        say("rclone is not installed")
-        return 2
+        if not _install_rclone():
+            say("rclone is not installed")
+            return 2
+        return cmd_remotes(args)
     if p.returncode != 0:
         say("rclone config could not be read: " + ((p.stderr or "").strip().splitlines() or ["?"])[-1])
         return 2
@@ -1546,6 +1580,9 @@ def main(argv=None):
         ctx = Ctx()
         return {"sync": cmd_sync, "push": cmd_push, "hydrate": cmd_hydrate, "copy": cmd_copy, "clean": cmd_clean,
                 "status": cmd_status, "about": cmd_about, "where": cmd_where, "export": cmd_export, "recover": cmd_recover}[args.cmd](ctx, args)
+    except GdAuthError as e:
+        say(f"🔑 {e}")
+        return EX_AUTH
     except GdError as e:
         msg = str(e)
         if msg.startswith("__notfound__:"):

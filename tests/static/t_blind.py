@@ -1,9 +1,9 @@
-"""BLIND SPOTS — the two ways a footer can lie that the map-driven suites (footer, arms, advert) cannot see.
+"""BLIND SPOTS — the two ways a footer can lie that the map-driven suites (footer, advert) cannot see.
   blind:flag:<file>:<line>     a footer call is handed a bare flag (_mc_footer_std -b).  _mc_footer_std takes ONLY  -T ID  and  "key:Label"  items,
                                so anything else is printed as a footer item: that was the "-b" in the v- buffer footer (the flag belongs to _mc_select).
   blind:fn:<func>:<key>        a function that draws a footer and reads a typed key (a `case` arm) takes <key>, but its footer does not print it, and the function
                                owns no map (menus.list), so cc cannot list it either.  Register the menu in menus.list (mapgen) or print the key in its footer.
-The arms / footer / advert suites only walk functions listed in cmdmap/bashbasicsbyvk_menus.list: a screen that is not listed is invisible to them."""
+The footer / advert suites only walk functions listed in cmdmap/bashbasicsbyvk_menus.list: a screen that is not listed is invisible to them."""
 import os, re, sys, glob
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib')); import bvk
 R = bvk.Report('blind')

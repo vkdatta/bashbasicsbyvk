@@ -47,15 +47,13 @@ gdp_header() {                                     # template 7P68NA
 }
 
 gdp_footer() {
-  _mc_footer_std -T 7P68NA "#Select a number to open that Google Drive" "np:New profile (rclone config)"
+  _mc_footer_std -T 7P68NA "#Select a number to open that Google Drive" "np:New profile"
 }
 
 _gdp_cmd() {
   case "$1" in
     rf) _gdp_fetch || echo "❌ Reload failed."; return 0 ;;
-    np) echo; echo "📜  rclone config → n (new remote) → name → Google Drive → scope 1 → auto config y"
-        command rclone config
-        _gdp_fetch; return 0 ;;
+    np) _gd_remote_new; _gdp_fetch; return 0 ;;
     [0-9]*)
       _xui_row "$1" || { _bvk_invalid; return 1; }
       if _gd_enter "${_GDP_NAME[$_XUI_SLOT]}"; then return 2; fi
@@ -75,9 +73,8 @@ _fx_adf_gdrive() {
   fi
   if [ "${#_GDP_NAME[@]}" -eq 0 ]; then
     echo "📜  rclone has no Google Drive profile yet."
-    echo "   Create one:  rclone config → n (new remote) → name → Google Drive → scope 1 (full access) → auto config y"
-    _xui_yes "Run 'rclone config' now?" || return 1
-    command rclone config
+    _xui_yes "Create one now (Google sign-in)?" || return 1
+    _gd_remote_new || return 1
     _gdp_fetch
     [ "${#_GDP_NAME[@]}" -gt 0 ] || { echo "❌ Still no Google Drive profile."; return 1; }
   fi

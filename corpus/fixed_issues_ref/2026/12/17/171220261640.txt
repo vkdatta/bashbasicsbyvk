@@ -1,0 +1,52 @@
+=== BB-171220261640-1
+ISSUE IN BRIEF
+The clr command of the Notifications screen worked but was not listed in cc: the screen's handler and footer used it and no cmd_def declared it. A new static suite (xuikeys) now fails when any key a hand-kept screen handles or prints has no cmd_def.
+
+HOW DID YOU DEBUG
+Opened Notifications and cc. Ran the real app in a pty (map-show xui_nf) before and after. Wrote the suite and ran it on the untouched tree: it reported nf:clr and nothing else.
+
+CAUSE
+A screen that runs _xui_loop is hand-kept, so its keys are declared by hand. clr was added to the handler and footer and never to xui_nfmenucommands.sh / xui_nf.map. No test asked whether a key is DECLARED: arms reads harvested loops only (not xui screens), subcmds reads STEM.verb words of declared families, footer only checks the key is accepted (undeclared falls through to the generic map), and xui_wiring (pty) counted a key that resolves to none (text reaches the handler) as fine. Earlier notes (BB-201020260325-1, BB-171120262330-1) fixed the drift for the harvested menus and for single families; none guarded the rule itself for the hand-kept screens.
+
+FIX
+cmdmap/xui_nf: cmd_def clr + the .map line. tests/static/t_xuikeys.py (suites.list: xuikeys): every case label of an xui handler and every footer key must have a cmd_def in the screen's own commands file (the generic xui words fx sw api .r -u count as inherited). Only xui screens are covered; other hand-kept handlers (Pending --cc functions, Settings) are not scanned by it.
+
+=== BB-171220261640-2
+ISSUE IN BRIEF
+cd no longer prints 'Shell location set' and redraws the menu. It rewrites only the cd path row of the header, in place (main list, Find results, Switch).
+
+HOW DID YOU DEBUG
+Drove the real app in a pty: cd in a sub folder changed the cd path row, drew no new menu block (Select: appeared the same number of times), a second cd and then u still worked. Not tested: the Find results and Switch screens (same helper, no pty run).
+
+CAUSE
+The main loop rebuilds and repaints the whole list after every word, and cd printed a line first.
+
+FIX
+bashbasicsbyvk_browse.sh: _bvk_cd_shell prints nothing (except the Drive refusal); new _bvk_cd_inplace repaints the header row _blk_h - k lines up and puts the cursor back on the Select row. o, results.sh and switch.sh call it right after the read; when it cannot (no terminal, no cd row on the screen, row scrolled off, Drive open) the old path runs without the message.
+
+=== BB-171220261640-3
+ISSUE IN BRIEF
+Text color has a new preset: Electric blue (62C2FC), with its description.
+
+HOW DID YOU DEBUG
+Read the colour screen; opened it in the app only through the code path (no pty run of the screen).
+
+CAUSE
+New request.
+
+FIX
+settings.sh DEFAULT_TERMINAL_TEXT_COLOR_ELECTRIC, colors.sh row + action, settings_desc.sh description.
+
+=== BB-171220261640-4
+ISSUE IN BRIEF
+An expired Google login ended in a raw rclone error and a recipe to type by hand. The app now asks once, runs rclone's sign-in on the terminal and retries. The same change replaces other 'do this yourself' messages.
+
+HOW DID YOU DEBUG
+Read every message that tells the person to run or install something. Changed what a failing run reaches; did NOT sign in to a real Google account, so rclone config reconnect / config create are untested here. py_compile and bash -n only for the touched files.
+
+CAUSE
+rclone, git, gcloud and tar were installed by the dependency engine, but logins and set-up (Google sign-in, GitHub sign-in, git name and email, a new Drive profile) were only described.
+
+FIX
+gd: GdAuthError + exit 77 for invalid_grant / expired token, rclone() installs a missing rclone through the engine. gdrive.sh: _gd_py offers _gd_reauth (rclone config reconnect) and runs the command again once; _gd_remote_new (rclone config create drive); adf_gdrive.sh np and the empty list use it. gitpush.sh: asks and runs gh auth login --web, asks for the git name and email. cslib gcloud, staging_upload tar, upgrade git: the engine asks. Not changed: health screen hints (a report), openpyxl fallbacks (already ask first), 'cannot be installed here' in the engine. Load map stubs for _gd_reauth and _gd_remote_new added by hand: the generator refuses to write (same findings exist in the untouched tree).
+

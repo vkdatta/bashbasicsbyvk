@@ -155,7 +155,7 @@ _cs_term_reset() {
 # ── the session
 _cs_launch() {
   local d ok pidf bar_pid="" bar=1 rc=0 keyfile="$HOME/.ssh/google_compute_engine"
-  _cs_locate || { echo "❌ gcloud is not installed."; return 127; }
+  _cs_locate || { _dep_need -c "Cloud Shell" cloudshell && _cs_locate; } || return 127      # not there: THE installer (rule 12) asks and installs; a "no" ends here
   d="$(mktemp -d "${TMPDIR:-${PREFIX:-}/tmp}/bvk-cloudshell.XXXXXX" 2>/dev/null)" || d=""
   [ -n "$d" ] || { d="${TMPDIR:-/tmp}/bvk-cloudshell.$$"; mkdir -p "$d" 2>/dev/null; }
   ok="$d/ok"; pidf="$d/pid"
@@ -185,7 +185,7 @@ _cs_launch() {
 
 # switch Cloud Shell off: tmux first, else every process of the user.  The connection closing under it is the expected end.
 _cs_kill() {
-  _cs_locate || { echo "❌ gcloud is not installed."; return 127; }
+  _cs_locate || { _dep_need -c "Cloud Shell" cloudshell && _cs_locate; } || return 127      # not there: THE installer (rule 12) asks and installs; a "no" ends here
   _bb_progress_begin
   "$_CS_BIN" cloud-shell ssh --authorize-session \
     "${_CS_SSH_OPTS[@]/#/--ssh-flag=}" \

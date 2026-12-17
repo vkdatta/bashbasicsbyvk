@@ -17,7 +17,7 @@
 #              budget of every menu = 50  (_AD_BUDGET)  → five paid commands, highest PRIO first; free keys come on top
 #
 #  So the footer is always a subset of cc, and cc is always everything the menu declared.  Declaring is the ONLY way to be advertised.
-#  The tests that keep a declaration honest: tests/static (footer, arms, intent, advert). They read the real declarations and score every menu without a terminal;
+#  The tests that keep a declaration honest: tests/static (undeclared, footer, intent, advert). They read the real declarations and score every menu without a terminal;
 #      coverage = accepted ∩ cc / accepted × 100        (< 100  → that menu needs an urgent fix)
 #      phantom in cc      = −100 each      phantom in footer = −1000 each      (advertised, but the menu does not take it)
 #

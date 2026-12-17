@@ -77,6 +77,7 @@ ASSIGN = re.compile(r'(?:^|[;&|({\s])((?:declare|typeset|export|readonly)\s+(?:-
 DECLARE = re.compile(r'^\s*(?:declare|typeset|export|readonly)\s+((?:-\S+\s+)*)(.*)')
 BUILTINS = {'read', 'printf', 'echo', 'cd', 'test', 'true', 'false', 'exit', 'return', 'eval', 'set', 'unset', 'shift', 'trap', 'kill', 'wait', 'type', 'command', 'declare', 'local', 'export'}
 DEFS_OF = {}
+LITERAL_ASSIGN = re.compile(r'^\s*(?:declare\s+(?:-\S+\s+)*|local\s+)?[A-Za-z_]\w*=("[^"$`\\]*"|\'[^\']*\')\s*(?:#.*)?$')
 TOKEN = re.compile(r'[A-Za-z_][\w:.\-]*')
 
 _STATE_RX = {}
@@ -253,6 +254,7 @@ def main():
             if rx_local.search(d['text']): continue
             for i, l in lines:
                 if not rx.search(l): continue
+                if LITERAL_ASSIGN.match(l): continue                  # NAME="a b c": a literal with no $ cannot read anything, it only names variables
                 rest = safe.sub(' ', l)
                 if rx.search(rest):
                     if guarded(d, lines, i, owners): continue

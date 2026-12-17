@@ -1,10 +1,10 @@
 # The DEFAULT suites: static, no terminal, no app start, no sleeps.  name|command (run from the repo root)
+undeclared|python3 -I tests/static/t_undeclared.py
 structure|python3 -I tests/static/t_structure.py
 lint|python3 -I tests/static/t_lint.py
 footer|python3 -I tests/static/t_footer.py
 intent|python3 -I tests/static/t_intent.py
 advert|bash tests/static/t_advert.sh
-arms|python3 -I tests/static/t_arms.py
 readloop|python3 -I tests/static/t_readloop.py
 shell|python3 -I tests/static/t_shell.py
 blind|python3 -I tests/static/t_blind.py
@@ -15,4 +15,3 @@ rows|python3 -I tests/static/t_rows.py
 icons|python3 -I tests/static/t_icons.py
 notice|python3 -I tests/static/t_notice.py
 platform_msgs|python3 -I tests/static/t_platform_msgs.py
-subcmds|python3 -I tests/static/t_subcmds.py

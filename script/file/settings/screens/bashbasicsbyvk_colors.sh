@@ -126,12 +126,14 @@ terminal_bg_color_settings() { _st_run "Background color" _st_bg_build _st_bg_ac
 
 _st_fg_build() {
   _st_reset
-  local n=0 c=0
-  _st_eq "$terminal_text_color" "$DEFAULT_TERMINAL_TEXT_COLOR_NORMAL"; n=$_o
-  _st_eq "$terminal_text_color" "$DEFAULT_TERMINAL_TEXT_COLOR_CODER";  c=$_o
+  local n=0 c=0 e=0
+  _st_eq "$terminal_text_color" "$DEFAULT_TERMINAL_TEXT_COLOR_NORMAL";   n=$_o
+  _st_eq "$terminal_text_color" "$DEFAULT_TERMINAL_TEXT_COLOR_CODER";    c=$_o
+  _st_eq "$terminal_text_color" "$DEFAULT_TERMINAL_TEXT_COLOR_ELECTRIC"; e=$_o
   _st_add r "White (normal)" "$n" "#$DEFAULT_TERMINAL_TEXT_COLOR_NORMAL" normal
   _st_add r "Green (coder)"  "$c" "#$DEFAULT_TERMINAL_TEXT_COLOR_CODER"  coder
-  local cu=0; (( n || c )) || cu=1
+  _st_add r "Electric blue"  "$e" "#$DEFAULT_TERMINAL_TEXT_COLOR_ELECTRIC" electric
+  local cu=0; (( n || c || e )) || cu=1
   _st_add r "Custom…" "$cu" "$( (( cu )) && echo "#$terminal_text_color" )" custom
 }
 _st_fg_act() {
@@ -139,6 +141,7 @@ _st_fg_act() {
   case "${_st_tag[$1]}" in
     normal) _apply_text_color "$DEFAULT_TERMINAL_TEXT_COLOR_NORMAL" ;;
     coder)  _apply_text_color "$DEFAULT_TERMINAL_TEXT_COLOR_CODER" ;;
+    electric) _apply_text_color "$DEFAULT_TERMINAL_TEXT_COLOR_ELECTRIC" ;;
     custom)
       if _st_ask "Hex color (e.g. cdd6f4)"; then
         if _valid_hex "$_st_in"; then _apply_text_color "$_st_in"; else _st_note "🔴  Needs 6 hex digits"; fi

@@ -165,6 +165,7 @@ while true; do
 
   _lm_idle      # [bg] of the load mapper: one file at a time, only while no key is waiting
   _read_choice_filtered
+  while [ "${choice,,}" = cd ] && _bvk_cd_inplace; do _read_choice_filtered; done      # cd: only the "cd path" header row changes, no redraw (browse.sh)
   [ -z "$choice" ] && [ ! -t 0 ] && choice=q     # stdin is not a terminal and gave nothing: it is closed (EOF) → leave, never loop on "Invalid selection"
   _lt_mark "dispatch: ${choice:-?}"
 

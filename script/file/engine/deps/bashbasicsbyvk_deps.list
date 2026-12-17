@@ -45,7 +45,7 @@ D|nodejs|cmd|node|termux=nodejs;apt=nodejs;dnf=nodejs;yum=nodejs;pacman=nodejs;a
 D|curl|cmd|curl|*=curl|curl|talks to the web (sign-in, uploads, updates, telemetry)|||
 D|git|cmd|git|*=git|git|reads and writes repositories (GitHub screens, upgrade, push)|||
 D|gh|cmd|gh|termux=gh;apt=@gh-apt+curl;dnf=@gh-dnf;yum=@gh-dnf;pacman=github-cli;apk=github-cli;zypper=gh;brew=gh|GitHub CLI (gh)|signs in to GitHub and creates / pushes repositories|git||
-D|rclone|cmd|rclone|dev:termux=rclone;brew=rclone;*=@rclone+curl|rclone|talks to Google Drive and other clouds|||Termux: pkg install rclone.  Linux / VM / cloud shell / WSL / container: the official build from downloads.rclone.org goes to ~/bin (no root).  Then run: rclone config
+D|rclone|cmd|rclone|dev:termux=rclone;brew=rclone;*=@rclone+curl|rclone|talks to Google Drive and other clouds|||Termux: pkg install rclone.  Linux / VM / cloud shell / WSL / container: the official build from downloads.rclone.org goes to ~/bin (no root).  The Google sign-in is offered by the Drive screen itself.
 D|sqlite3|cmd|sqlite3|termux=sqlite;apt=sqlite3;dnf=sqlite;yum=sqlite;pacman=sqlite;apk=sqlite;zypper=sqlite3;brew=sqlite|SQLite|reads the browser / app databases for the load-time report|||
 D|openssl|cmd|openssl|*=openssl|OpenSSL|the crypto library gcloud's Python needs (Termux does not ship it by default)|||
 D|ssh|cmd|ssh|termux=openssh;apt=openssh-client;dnf=openssh-clients;yum=openssh-clients;pacman=openssh;apk=openssh-client;zypper=openssh;brew=openssh|OpenSSH client|connects to Cloud Shell (gcloud cloud-shell ssh)|||
@@ -67,7 +67,7 @@ D|zsh|cmd|zsh|*=zsh|zsh|runs .zsh files|||
 D|php|cmd|php|termux=php;apt=php-cli;dnf=php-cli;yum=php-cli;pacman=php;apk=php;zypper=php;brew=php|PHP|runs .php files|||
 D|perl|cmd|perl|*=perl|Perl|runs .pl files|||
 D|ruby|cmd|ruby|*=ruby|Ruby|runs .rb files|||
-D|gcloud|cmd|gcloud|*=@gcloud+curl+tar+python3+openssl|Google Cloud CLI (gcloud)|opens Cloud Shell (fx > cloudshell) and copies to and from Google Cloud Storage|||Official build from dl.google.com, unpacked to ~/google-cloud-sdk (no root) and linked onto PATH. Then run: gcloud auth login
+D|gcloud|cmd|gcloud|*=@gcloud+curl+tar+python3+openssl|Google Cloud CLI (gcloud)|opens Cloud Shell (fx > cloudshell) and copies to and from Google Cloud Storage|||Official build from dl.google.com, unpacked to ~/google-cloud-sdk (no root) and linked onto PATH. The Cloud Shell screen signs in each profile itself.
 
 # ── Termux only (not installable elsewhere: skipped on a normal Linux / macOS) ──
 D|termux-tools|cmd|termux-open-url|termux=termux-tools|Termux tools (termux-open, termux-open-url, termux-share)|opens links and files and shares them with other Android apps|||

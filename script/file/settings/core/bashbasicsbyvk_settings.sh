@@ -11,6 +11,7 @@ DEFAULT_NANO_WRAP="nowrap"         # nano long lines:  wrap (soft-wrap on screen
 DEFAULT_TERMINAL_BG_COLOR="000000"
 DEFAULT_TERMINAL_TEXT_COLOR_NORMAL="FFFFFF"
 DEFAULT_TERMINAL_TEXT_COLOR_CODER="00D000"
+DEFAULT_TERMINAL_TEXT_COLOR_ELECTRIC="62C2FC"
 
 DEFAULT_SORT_MODE="az"
 DEFAULT_MENU_SORT_STR=""          # menu-specific sort orders ("links=az backup=exp_long"); see bashbasicsbyvk_menu_sort.sh

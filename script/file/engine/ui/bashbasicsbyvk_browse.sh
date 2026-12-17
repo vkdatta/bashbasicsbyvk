@@ -826,12 +826,32 @@ _pick_groups() {
   done
 }
 
-# cd: remember the folder being browsed as the shell's location and STAY in the app; quitting from the main list lands there
+# cd: remember the folder being browsed as the shell's location and STAY in the app; quitting from the main list lands there.
+# No message and no redraw (owner's rule, 2026-12-17): the "📂 cd path:" row in the header IS the answer. A screen that stays on display
+# calls _bvk_cd_inplace (repaints that ONE row); everything else falls back to _bvk_cd_shell + the screen's own fresh draw.
 declare -g _BVK_CD_TARGET=""
 _bvk_cd_shell() {
   if [ "${_GD_ACTIVE:-0}" = 1 ]; then echo "⛅ A shell inside the Drive mirror would see empty placeholders — leave with gdx first (or use t to copy out)"; return 0; fi
   _rc_record "$path"; _BVK_CD_TARGET="$path"      # the in-app cd: the folder joins Recents
-  echo "📂 Shell location set: $path   (the app stays open; q takes you there)"
+}
+# _bvk_cd_inplace: the typed `cd` on a screen that stays on display. Sets the shell location and rewrites only the cd path row of the header
+# (the cursor sits one row below the block after Enter, so the row is _blk_h - k rows up). rc 0 = done, the cursor is back on the Select row
+# and the caller just reads the next word; rc 1 = not possible here (no terminal, no cd row on this screen, row scrolled off, Drive open):
+# nothing was changed, the caller runs _bvk_cd_shell and redraws as before.
+_bvk_cd_inplace() {
+  [ -t 1 ] && [ -t 0 ] || return 1
+  [ "${_GD_ACTIVE:-0}" = 1 ] && return 1
+  local k=-1 i
+  for i in "${!_vp_hdr_out[@]}"; do [[ "${_vp_hdr_out[$i]}" == *"cd path:"* ]] && { k=$i; break; }; done
+  (( k >= 0 )) || return 1
+  local dist=$(( ${_blk_h:-0} - k ))
+  (( dist >= 1 )) && [ "$dist" -le "${_available_above:-0}" ] || return 1
+  _rc_record "$path"; _BVK_CD_TARGET="$path"
+  _vp_fit "$(_loc_cd_row)"
+  _vp_hdr_out[$k]="$_vp_line"
+  _repaint_line_above "$dist" "$_vp_line" || return 1
+  builtin printf '\033[A'                         # back onto the Select row: the next read draws its prompt there
+  return 0
 }
 
 # the notice rows under the location rows: the flat view, then the grouped (imaginary) view

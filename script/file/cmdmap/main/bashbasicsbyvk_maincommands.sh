@@ -37,7 +37,7 @@ cmd_def cs       exact  -              act    "Cloud surf"
 cmd_def gd       word   -              act    "Google Drive — the Drive menu: status, quota, commands"
 cmd_def gdx      exact  -              act    "Leave Google Drive"
 #   gd.*  — every word handle_gd_cmd (gdrive.sh) takes is declared here, aliases too: a sub-command that is only a `case` label is invisible to cc
-#   (BB-091220260701-1; tests/static/t_subcmds.py fails on one).  They exist only while a Drive is open: _dp_when at the end of this file.
+#   (BB-091220260701-1; tests/static/t_undeclared.py fails on one).  They exist only while a Drive is open: _dp_when at the end of this file.
 cmd_def gd.info      exact  -   act    "Same as gd (the Drive menu)"
 cmd_def gd.i         exact  -   act    "Same as gd.info"
 cmd_def gd.rf        exact  -   act    "Drive: list this folder again from Google"

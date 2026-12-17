@@ -6,7 +6,7 @@ Two folders. Nothing else lives here except this file, `CHANGES.md` and the runn
 tests/
   run.sh          the one runner
   static/         THE DEFAULT. Reads code and command maps. No terminal, no app start, no sleeps.   bash tests/run.sh
-    t_*.py        one suite per kind of bug (structure, lint, footer, intent, arms, readloop, shell, replay) + t_advert.sh
+    t_*.py        one suite per kind of bug (structure, lint, undeclared (FATAL, #1), footer, intent, readloop, shell, replay) + t_advert.sh
     suites.list   the suites the default run executes
     baseline/     findings the owner accepted as known drift (one file per suite); agents never edit them
     lib/          loader, resolver dump, report library

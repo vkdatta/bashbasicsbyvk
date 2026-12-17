@@ -98,7 +98,10 @@ _upg_load_tags() {
   _UPG_T_TAG=(); _UPG_T_ERR=""; _UPG_T_LOADED=1
   local raw rc
   raw="$(_upg_ls_remote_tags)"; rc=$?
-  if [ $rc -eq 2 ]; then _UPG_T_ERR="git is not installed (pip needs it for this too)"; return 1; fi
+  if [ $rc -eq 2 ]; then                                  # git missing: THE installer asks (rule 12), then the same look again
+    if _dep_need -c "Checking for updates" git; then raw="$(_upg_ls_remote_tags)"; rc=$?; fi
+    [ $rc -eq 2 ] && { _UPG_T_ERR="git is not installed"; return 1; }
+  fi
   if [ $rc -ne 0 ] || [ -z "$raw" ]; then
     _UPG_T_ERR="could not list tags (offline, or the repo has none)"; return 1
   fi

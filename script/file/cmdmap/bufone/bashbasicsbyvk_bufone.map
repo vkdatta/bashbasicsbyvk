@@ -7,6 +7,9 @@
 
 q          .mapto()  q          from bashbasicsbyvk_maincommands.sh
 u          .mapto()  back()
+x          .mapto()  x          from bashbasicsbyvk_bufonemenucommands.sh
+n          .mapto()  n          from bashbasicsbyvk_bufonemenucommands.sh
+clr        .mapto()  clr        from bashbasicsbyvk_bufonemenucommands.sh
 h          .mapto()  h          from bashbasicsbyvk_maincommands.sh
 s          .mapto()  s          from bashbasicsbyvk_maincommands.sh
 i          .mapto()  i          from bashbasicsbyvk_maincommands.sh

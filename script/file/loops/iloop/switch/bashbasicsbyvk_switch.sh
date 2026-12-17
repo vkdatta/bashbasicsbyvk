@@ -338,6 +338,7 @@ _sw_menu_body() {
   while true; do
 
     _read_choice_filtered
+    while [ "${choice,,}" = cd ] && ! _sw_is_ro && _bvk_cd_inplace; do _read_choice_filtered; done      # cd: only the "cd path" row changes, no redraw
     _sw_choice="$choice"
 
     shopt -s nocasematch

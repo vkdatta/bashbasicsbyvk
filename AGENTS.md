@@ -310,10 +310,10 @@ Question: can I find the cause or confirm the fix by READING the scripts and sta
 - Check: `tests/static/t_notice.py` (suite `notice`).
 
 **R22 · Every word a person can type has its OWN `cmd_def`: sub-commands and aliases too. A `case` label is never the only place a command exists.** (BB-091220260701-1: 26 sub-commands + 8 aliases of `gd .dm .s .us .d` ran, yet cc and docs never showed them and every test passed.)
-- Hides because a `word` command matches `STEM`, `STEM args`, `STEM.anything` (`_cm_match`): the loop hands every `STEM.x` to ONE handler, maybe in another file. cc, hint, footer and docs are built from `cmd_def`; `arms` reads only the loop's file. Agreeing registries prove consistency, not completeness.
-- Forbidden: a word with no `cmd_def`; `STEM.*) handler` + private undeclared verbs; hand-typed sub-command lists; an allowlist or baseline entry for `subcmds`.
+- Hides because a `word` command matches `STEM`, `STEM args`, `STEM.anything` (`_cm_match`): the loop hands every `STEM.x` to ONE handler, maybe in another file. cc, hint, footer and docs are built from `cmd_def`; no registry proves completeness, so `t_undeclared.py` reads the real handlers (loops, sub-command case labels, xui screens, footers) and compares them with the `cmd_def`s.
+- Forbidden: a word with no `cmd_def`; `STEM.*) handler` + private undeclared verbs; hand-typed sub-command lists; an allowlist or baseline entry for `undeclared` (it has none).
 - Audit from what the CODE accepts (every `case` label of every handler), then compare with cc. Before delivering: every non-glob label is a `cmd_def` id.
-- Check: `t_subcmds.py` (suite `subcmds`). Steps → R22a.
+- Check: `t_undeclared.py` (suite `undeclared`, #1, FATAL: no normal findings, uncapped report, `run.sh` stops and exits 3). Steps → R22a.
 
 **R22a · New command, sub-command or alias: all steps, same change.**
 - 1. DECLARE one `cmd_def` per typed word in the menu's `*commands.sh` (main: `bashbasicsbyvk_maincommands.sh`): the command, each `STEM.verb`, each alias (description `"Same as X"`). Kind: `exact` bare · `word` takes arguments (`gd.export NAME`) · `prefix` `x-N`. Description starts with the family (`"Drive: ..."`); add an example for arguments.
@@ -341,7 +341,7 @@ Question: can I find the cause or confirm the fix by READING the scripts and sta
 ## T — Tests: seconds, not half an hour
 
 **T1 · Running tests.** Static suites are the way: read code, no terminal, no sleep. pty only for what a live terminal alone shows (→M).
-- `bash tests/run.sh` = static: `structure` · `lint` · `footer` · `intent` · `arms` · `subcmds` (→R22) · `readloop` · `shell` · `advert` · `replay` (real app, stdin from a pipe) · `icons` (→R20) · `notice` (→R21) + more (`run.sh list`). Each suite's header says what it checks.
+- `bash tests/run.sh` = static: `undeclared` (#1, FATAL; →R22) · `structure` · `lint` · `footer` · `intent` · `readloop` · `shell` · `advert` · `replay` (real app, stdin from a pipe) · `icons` (→R20) · `notice` (→R21) + more (`run.sh list`). Each suite's header says what it checks.
 - Findings have stable ids; those in `tests/static/baseline/<suite>.txt` are `known` (the owner's); the rest are `NEW` and yours.
 - `bash tests/run.sh pty fast|slow [name..]` runs `tests/pty/pty.list`. A pty test that cannot run here (needs `tmux`, node, `../fileapi`) is **SKIP = NOT verified**, never a pass. `tests/pty/known_failing.txt` = already red; other failures are yours.
 - Long commands: never `sleep` over 30 s; use `tests/pty/lib/bg.sh start <name> <cmd>` then `bg.sh wait <name> [max-secs]`.
@@ -350,7 +350,7 @@ Question: can I find the cause or confirm the fix by READING the scripts and sta
 - File `tests/static/t_<name>.py`; report with `lib/bvk.py` `Report`: stable ids `kind:where:what`, `R.check()` per thing checked, `R.add(id, text)` per finding, `sys.exit(R.finish())`. Register it in `tests/static/suites.list`.
 - Read data, never start the app per check. Resolver answers: `lib/dump_resolve.sh` via `bvk.dump_all` (cached per map hash). A scripted app run: `t_replay.py` (one stdin line per prompt, EOF = `q`).
 - Budget: under 1 s warm, under 10 s cold. A false positive means the suite is wrong: fix the suite, never the baseline.
-- A test must be able to FAIL: break the code on purpose, see red, restore; state in HOW DID YOU DEBUG that you did (example: `t_subcmds.py` on the old code = 37 findings, on the fix = 0).
+- A test must be able to FAIL: break the code on purpose, see red, restore; state in HOW DID YOU DEBUG that you did (example: `t_undeclared.py` on the old code reports `clr` of nf and exits 3, on the fix = 0).
 - A new guard needs NO allowlist (→R10, R22).
 
 **T3 · Writing a PTY test (only when M says so).**
@@ -437,5 +437,5 @@ EOF
 **A2 · Dispatcher acceptor and tests.**
 - `_dp_accept MENU KEY HANDLER "desc" [FOOT_PRIO] [SHOWN] [WHEN_FN]` tells the dispatcher what a menu accepts (FOOT_PRIO > 0 = show in footer); `_dp_when MENU WHEN_FN KEY...` marks keys that exist only while WHEN_FN is true (a tab, a mode, an open Drive); `_dp_accepts` judges, `_dp_run` runs. cc and footers pick these up through `_ad_from_dispatcher`.
 - A state-dependent command MUST use `_dp_when`, or cc advertises it where the menu refuses it (→R22a step 3).
-- Tests (static, no terminal): `advert` (registry unit) · `footer` (every footer key accepted and in cc) · `arms` (declared vs handled vs footer) · `intent` (every word through the real resolver) · `subcmds` (→R22).
+- Tests (static, no terminal): `advert` (registry unit) · `footer` (every footer key accepted and in cc) · `undeclared` (handled or printed vs declared, FATAL; →R22) · `intent` (every word through the real resolver).
 - The live typing cross-check (`advert_pty.py`, about an hour) is retired to `tests/pty/retired/`. A test never types `kl` (`kill -9 -1`).

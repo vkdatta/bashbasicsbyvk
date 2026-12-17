@@ -102,14 +102,55 @@ _gd_locate() {
 
 _gd_need_rclone() {
   command -v rclone >/dev/null 2>&1 && return 0
-  _dep_need -c "Google Drive" rclone && return 0
-  echo "   After rclone is installed, run  rclone config  and create a Google Drive remote (README → Rclone)."
-  return 1
+  _dep_need -c "Google Drive" rclone        # THE installer (AGENTS.md rule 12): it asks, installs, re-checks; a "no" is the person's answer
+}
+
+# A Google sign-in that expired or was revoked (the engine answers exit 77, see GdAuthError in bashbasicsbyvk_gd) is mended HERE, not explained:
+# one question, then rclone's own sign-in runs on this terminal and the command that failed runs once more.
+_gd_reauth() {                       # _gd_reauth [REMOTE]  rc 0 = signed in again
+  local r="${1:-$_GD_REMOTE}" ans
+  [ -n "$r" ] || return 1
+  _gd_need_rclone || return 1
+  _bvk_yn ans "The Google sign-in for '$r' has expired. Sign in again now?" -t "Google Drive" -i "🔑" || return 1
+  [ "$ans" = y ] || return 1
+  command rclone config reconnect "$r:" || return 1
+  echo "💫 Signed in again."
+  return 0
+}
+
+# A new Google Drive profile: ask the name, let rclone create the remote and run Google's sign-in. No wizard steps for the person to remember.
+_gd_remote_new() {                   # rc 0 = the remote exists now; sets _GD_NEW_REMOTE
+  local name="" have cand="gdrive" n=1
+  _GD_NEW_REMOTE=""
+  _gd_need_rclone || return 1
+  have="$(command rclone listremotes 2>/dev/null)"
+  while grep -qxF "$cand:" <<<"$have"; do n=$(( n + 1 )); cand="gdrive$n"; done
+  _bvk_read name "Name for this Google Drive profile: " -i "$cand" || return 1
+  name="${name//[[:space:]]/}"
+  [[ "$name" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "❌ A profile name uses letters, digits, . _ - only."; return 1; }
+  grep -qxF "$name:" <<<"$have" && { echo "❌ A remote called '$name' exists already."; return 1; }
+  command rclone config create "$name" drive scope=drive || { echo "❌ Google sign-in did not finish."; return 1; }
+  _GD_NEW_REMOTE="$name"
+  echo "💫 Google Drive profile '$name' created."
+  return 0
 }
 
 # the python engine for the OPEN profile
 # the tool draws its own progress bar; smartload stays out of its way by itself (_sl_owned)
-_gd_py() { BVK_GD_PROFILE_DIR="$_GD_HOME" BVK_GD_REMOTE="$_GD_REMOTE" "$_GD_PY" "$_GD_MAIN" "$@"; }
+# exit 77 = Google refused the saved login: on a terminal, mend it (_gd_reauth) and run the same command once more. Inside $( ) there is no
+# terminal for the question: the engine's own one-line reason stays, and the next command typed at the terminal mends it.
+_gd_py() {
+  local rc
+  BVK_GD_PROFILE_DIR="$_GD_HOME" BVK_GD_REMOTE="$_GD_REMOTE" "$_GD_PY" "$_GD_MAIN" "$@"; rc=$?
+  if [ $rc -eq 77 ] && [ -t 0 ] && [ -t 1 ] && [ "${_GD_REAUTH_BUSY:-0}" != 1 ]; then
+    _GD_REAUTH_BUSY=1
+    if _gd_reauth; then
+      BVK_GD_PROFILE_DIR="$_GD_HOME" BVK_GD_REMOTE="$_GD_REMOTE" "$_GD_PY" "$_GD_MAIN" "$@"; rc=$?
+    fi
+    _GD_REAUTH_BUSY=0
+  fi
+  return $rc
+}
 
 _gd_now() { printf '%(%s)T' -1; }
 
@@ -208,8 +249,7 @@ _gd_enter() {
   _gd_settings_enter "$ph"
   _GD_ACTIVE=1
   if ! _gd_py sync "$_GD_ROOT" --force; then
-    echo "❌ Could not open Google Drive '$remote' (see message above)."
-    echo "   Check it with:  rclone lsd $remote:   — if the login expired:  rclone config reconnect $remote:"
+    echo "❌ Could not open Google Drive '$remote' (reason above)."
     _gd_leave --quiet
     return 1
   fi

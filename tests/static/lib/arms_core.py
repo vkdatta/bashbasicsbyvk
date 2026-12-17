@@ -11,6 +11,7 @@
 """
 import os, re, sys, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..')); F = os.path.join(ROOT, 'script', 'file')
+BODY_ONLY = os.environ.get('ARMS_WHOLE_FILE') != '1'          # the loop's OWN function: the whole file mixes in the arms of every other prompt of that file (auth JSON, the folder picker's n c v ...)
 only = sys.argv[1] if len(sys.argv) > 1 else ''
 
 # the harvester of mapgen (it reads menus.list and every source file once)
@@ -23,6 +24,7 @@ def find_function(name):                       # the REAL definition: the loader
     best = (None, None)
     rx = re.compile(r'^' + re.escape(name) + r'\(\)\s*\{')
     for f, lines in sources.items():
+        if f.endswith('loadmap_stubs.sh'): continue            # one-line lazy-load stubs: their "body" ran to the end of the file and WON "the longest", so every lazily loaded loop was never scanned
         for i, l in enumerate(lines):
             if rx.match(l):
                 j = i + 1
@@ -94,15 +96,16 @@ for _f, _ls in sources.items():
         for _r in re.findall(r'=~\s*\^\(?([A-Za-z]{1,3})-', _l): GLOBAL.add(_r.lower() + '-')
 
 def accepted_of(m, fn, kind):
-    if fn == '-': return None
-    f, body = find_function(fn)
+    if fn == '-' and m == 'main': f = next((k for k in sources if k.endswith(os.sep + 'script' + os.sep + 'o')), None); body = sources.get(f)          # the main loop is the script itself
+    elif fn == '-': return None
+    else: f, body = find_function(fn)
     if not body: return None
     # a loop hands words to helper functions in its own file: the whole file is searched, with [eE]- read as e-
-    lines = [re.sub(r'\[([A-Za-z])([A-Za-z])\]', lambda m_: m_.group(1).lower() if m_.group(1).lower() == m_.group(2).lower() else m_.group(0), l) for l in sources.get(f, body)]
+    lines = [re.sub(r'\[([A-Za-z])([A-Za-z])\]', lambda m_: m_.group(1).lower() if m_.group(1).lower() == m_.group(2).lower() else m_.group(0), l) for l in (body if BODY_ONLY else sources.get(f, body))]
     A = set()                                                    # strict: the arms of `case "$…choice…"` — what coverage is measured against
     for k, kd in harvest(lines):
         if k.lower() in IGNORE: continue
-        A.add(k.lower() + ('-' if kd == 'prefix' and not k.endswith('-') else ''))
+        A.add(k.lower() + ('-' if kd == 'prefix' and not k.endswith(('-', '=')) else ''))
     L = set(A)                                                   # loose: every case arm and every =~ ^x- in the file — a phantom needs NO arm anywhere
     for l in lines:
         mm = ARM.match(l)
@@ -110,7 +113,7 @@ def accepted_of(m, fn, kind):
         for r in re.findall(r'=~\s*\^\(?([A-Za-z]{1,3})-', l): A.add(r.lower() + '-'); L.add(r.lower() + '-')
     return f, body, A, L
 
-tot_bad = 0; rows_out = []
+tot_bad = 0; rows_out = []; FILE_OF = {}
 for m, fn, kind in menus:
     if only and only not in m: continue
     d = D.get(m, set())
@@ -118,6 +121,7 @@ for m, fn, kind in menus:
     if r is None:
         rows_out.append((m, None, None, None, None, None)); continue
     f, body, A, L = r
+    FILE_OF[m] = os.path.relpath(f, os.path.join(ROOT, 'script'))
     # the dispatcher accepts for a menu: tools + every wired / inherited key the resolver runs (it is in D by construction)
     Aall = L | GLOBAL | TOOLS
     cov_set = A & d
@@ -126,7 +130,11 @@ for m, fn, kind in menus:
     # inherited main words are accepted by the dispatcher itself: not phantoms
     main_words = D.get('main', set())
     ph_cc = [k for k in ph_cc if k not in main_words]
-    fk = footer_keys(sources.get(f, []))
+    fl = list(body)                                                   # the menu's OWN footer: its function body + the *footer* functions that body calls (a file holds the footers of other screens too)
+    for fnn in set(re.findall(r'\b([A-Za-z_][A-Za-z0-9_]*footer[A-Za-z0-9_]*)\b', '\n'.join(body))):
+        ff, fbody = find_function(fnn)
+        if fbody: fl += fbody
+    fk = footer_keys(fl if BODY_ONLY else sources.get(f, []))
     ph_ft = sorted(k for k in fk - d - TOOLS if k not in ('u', 'q', 'z', 'rf', 'h', 'cc'))
     dead = sorted(k for k, h in H.get(m, {}).items() if h not in BUILTIN and h not in FUNCS and not h.startswith('_cm_'))   # declared with a handler that does not exist
     ph_cc = sorted(set(ph_cc) | set(dead))
@@ -137,6 +145,7 @@ for m, fn, kind in menus:
 for m, cov, ph_cc, ph_ft, miss, score in rows_out:
     if cov is None: print('%-10s (no loop function to scan: a shared prompt, judged by its callers)' % m); continue
     print('%-10s coverage %5.1f   phantom cc %d   phantom footer %d   SCORE %.0f' % (m, cov, len(ph_cc), len(ph_ft), score))
+    print('    loop file:', FILE_OF.get(m, '-'))
     if miss: print('    loop handles but not declared (not in cc):', ' '.join(miss))
     if ph_cc: print('    declared (cc) but the loop does not handle:', ' '.join(ph_cc))
     if ph_ft: print('    footer prints but not declared:', ' '.join(ph_ft))

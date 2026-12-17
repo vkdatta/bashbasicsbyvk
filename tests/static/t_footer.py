@@ -35,7 +35,7 @@ for f, ms in sorted(by_file.items()):
         for m in ms:
             a = act.get((m, 'menu', kl)) or act.get((m, 'text', kl))
             if a in ('run', 'local', 'back') and kl in cc.get((m, 'menu'), set()) | cc.get((m, 'text'), set()): ok_any = True
-            elif a in ('run', 'local', 'back'): best = (m, 'accepted, but cc does not list it', 'footer-cc')
+            elif a in ('run', 'local', 'back'): ok_any = True   # accepted but not in cc: that is t_undeclared's FATAL, not a finding here
             elif a in ('block', 'none', None): ok_any = True   # BY DESIGN: a key the footer prints is the prompt's own at run time (cmdmap _MC_UNDER_FOOTER -> _CM_LOCAL), it beats a block() in the map
             else: best = best or (m, 'the map answers %s' % a, 'footer')
         if not ok_any and best: R.add('%s:%s:%s' % (best[2], best[0], k), 'footer of %s advertises %r, but %s' % (bvk.rel(f), k, best[1]))

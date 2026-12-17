@@ -62,11 +62,13 @@ TARGET="$(cd "$TARGET" && pwd -P)"
 # GitHub authentication
 
 if ! gh auth status --active --hostname github.com >/dev/null 2>&1; then
-    die "GitHub CLI is not authenticated.
-
-Run:
-
-  gh auth login"
+    # not signed in: the tool signs in HERE (gh's browser / one-time-code sign-in on this terminal), it does not hand the person a recipe
+    _bvk_yn _gp_a "GitHub sign-in is missing. Sign in now?" -t "Git push" -i "🚀" && [[ "$_gp_a" = y ]] ||
+        die "No GitHub sign-in: nothing was pushed."
+    gh auth login --hostname github.com --git-protocol https --web ||
+        die "GitHub sign-in did not finish."
+    gh auth status --active --hostname github.com >/dev/null 2>&1 ||
+        die "GitHub sign-in did not finish."
 fi
 
 gh auth setup-git --hostname github.com >/dev/null 2>&1 ||
@@ -98,19 +100,24 @@ update_repo_identity
 # Git identity
 
     check_git_identity() {
-    local name
-    local email
-
+    local name email dflt
     name="$(git config user.name 2>/dev/null || true)"
     email="$(git config user.email 2>/dev/null || true)"
 
-    [[ -n "$name" && -n "$email" ]] ||
-        die "Git user.name and user.email must be configured.
+    # missing: ask for it here and set it (git --global), never "run git config yourself"
+    if [[ -z "$name" ]]; then
+        dflt="$(gh api user --jq '.name // .login' 2>/dev/null || true)"
+        _bvk_read name "Name for your commits: " -i "$dflt" || die "No answer."
+        [[ -n "$name" ]] && git config --global user.name "$name"
+    fi
+    if [[ -z "$email" ]]; then
+        dflt="${GH_USER:-}"; [[ -n "$dflt" ]] && dflt="$dflt@users.noreply.github.com"
+        _bvk_read email "Email for your commits: " -i "$dflt" || die "No answer."
+        [[ -n "$email" ]] && git config --global user.email "$email"
+    fi
 
-Run:
-
-  git config --global user.name \"Your Name\"
-  git config --global user.email \"you@example.com\""
+    [[ -n "$(git config user.name 2>/dev/null)" && -n "$(git config user.email 2>/dev/null)" ]] ||
+        die "Git needs a name and an email for the commits."
     }
 
 # Confirmation

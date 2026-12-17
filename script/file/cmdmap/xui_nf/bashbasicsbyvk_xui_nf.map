@@ -8,3 +8,4 @@
 nf         .mapto()  nf         from bashbasicsbyvk_xui_nfmenucommands.sh
 rf         .mapto()  rf         from bashbasicsbyvk_xui_nfmenucommands.sh
 r-         .mapto()  r-         from bashbasicsbyvk_xui_nfmenucommands.sh
+clr        .mapto()  clr        from bashbasicsbyvk_xui_nfmenucommands.sh

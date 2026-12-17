@@ -132,9 +132,10 @@ Colors|fg	Pick the colour of the letters. White is the standard, green gives the
 Background color|*	Set the colour behind the text. Pick black for the standard look or choose Custom to type any colour as a six-character code such as 1E1E1E.
 Background color|default	Return to the standard pure black background. A safe choice with good contrast for almost any text colour.
 Background color|custom	Type your own colour as a six-character hex code, for example 202020 for dark grey. If the code is not valid the old colour stays. Make sure the text colour is still easy to read on it.
-Text color|*	Set the colour of the letters. White is normal, green is the coder look, or choose Custom to type any six-character colour code.
+Text color|*	Set the colour of the letters. White is normal, green is the coder look, electric blue is a bright sky blue, or choose Custom to type any six-character colour code.
 Text color|normal	Use plain white text, the standard. Very readable on dark backgrounds.
 Text color|coder	Use green text, the classic coder look. Pleasant at night and recognisable, but make sure the background stays dark.
+Text color|electric	Use electric blue text (62C2FC), a bright sky blue that stays easy to read on a black or dark background. Pleasant at night; keep the background dark so the letters stand out.
 Text color|custom	Type your own text colour as a six-character hex code, such as FFD700 for gold. If it is invalid the old colour stays. Pick something that contrasts well with your background.
 Files & archives|*	Settings for compressed files: which kind the program creates and what it does with hidden files when it packs a folder.
 Files & archives|compress	Decide which kind of compressed file is created when you pack items with z-. A zip opens everywhere, including on Windows and phones; tar.gz is common on Linux; tar.xz, 7z and tar.zst squeeze harder or faster; .skill is a zip for AI assistants. You can also be asked every time.

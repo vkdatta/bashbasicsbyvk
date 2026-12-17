@@ -1,0 +1,25 @@
+=== BB-181220260300-1
+ISSUE IN BRIEF
+A command that works on a menu but is declared nowhere (not in cc, not in suggestions) could pass every test (clr of Notifications). One FATAL suite now finds them all: tests/static/t_undeclared.py, suite #1, no baseline, no allowlist.
+
+HOW DID YOU DEBUG
+Ran the new suite on the untouched tree: it named clr of nf. Then broke code on purpose in a scratch copy: deleted the gd.ex cmd_def, added a case arm zzq to script/o, and removed cmd_defs / map wires. Each was reported, exit 3, and tests/run.sh stopped with FATAL before any other suite. Restored: 0 undeclared.
+
+CAUSE
+Five partial tests (arms, subcmds, xuikeys, the footer-cc branch, pty xui_wiring) each saw one slice. The arms scan was also blind to every lazily loaded menu: find_function picked the one-line stub in loadmap_stubs.sh (its body ran to end of file) instead of the real loop. The main loop (script/o) was never scanned.
+
+FIX
+t_undeclared.py = menu loops (lib/arms_core.py, now skipping stubs, scanning only the loop body plus its footer functions, and including main), sub-command case labels (STEM.verb, STEM verb, P-verb), xui screens (handler labels and footer keys against the screen's commands file) and footers. Output is uncapped FATAL + report grouped by script. tests/run.sh runs it first, alone, and exits 3 on failure. Removed t_arms.py, t_subcmds.py, t_xuikeys.py, baseline/arms.txt, the footer-cc branch of t_footer.py. The fixed scanner found a real gap: Buffers, bufone and bufset handled clr (n, x too) with no map wire; wired in their .map files.
+
+=== BB-181220260300-2
+ISSUE IN BRIEF
+Two checks that were already red on the delivered tree are green: the loadmap generator (--check failed, so stubs had to be hand-added) and the pty results_screen test.
+
+HOW DID YOU DEBUG
+Ran loadmap_gen --check on the untouched tree (6 failures), fixed, then --write and --check: ok. Ran the pty test before (FAIL cc on a plain find screen does not list a) and after (pass). Dumped the real cc page to see what it prints.
+
+CAUSE
+Loadmap: a literal name list (_FK_WHERE="path ... _XUI_DEPTH") in the filter file was read as a use of those variables, which made a foreground file depend on lazy ones; it reads nothing, the real reads use ${!v:-0}. The stubs file was stale as well. Pty: the test waited for the label 'Go back', which no cmd_def has any more, so it checked an empty page.
+
+FIX
+loadmap_gen: a quoted literal assignment without $ is not a state read; stubs regenerated with --write. results pty_test: wait for 'Cheat codes' and check the cc page of this screen (lists 'Open a shell in this folder', not the preview-only a).

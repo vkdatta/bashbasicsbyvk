@@ -360,7 +360,7 @@ _unpack_targz_safe() {
     esac
   fi
   if [ $go_ok = 0 ]; then
-  command -v tar &>/dev/null || { echo "❌ 'tar' not found — install it first."; return 1; }
+  command -v tar &>/dev/null || _dep_need -c "Unpacking the archive" tar || return 1
 
   local ls_tmp; ls_tmp=$(mktemp "$dest/.bbvk_ls.XXXXXX") || { echo "❌ Could not write to $dest"; return 1; }
   if ! tar -tzvf "$arc" --numeric-owner > "$ls_tmp" 2>/dev/null; then

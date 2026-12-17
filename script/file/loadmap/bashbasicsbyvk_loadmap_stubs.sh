@@ -198,6 +198,7 @@ _fr_cleanup() { _lm_stub bashbasicsbyvk_findrun.sh _fr_cleanup "$@"; }
 _fr_stats_read() { _lm_stub bashbasicsbyvk_findrun.sh _fr_stats_read "$@"; }
 _fr_exec() { _lm_stub bashbasicsbyvk_findrun.sh _fr_exec "$@"; }
 _fr_apply() { _lm_stub bashbasicsbyvk_findrun.sh _fr_apply "$@"; }
+_fr_resolve_clashes() { _lm_stub bashbasicsbyvk_findrun.sh _fr_resolve_clashes "$@"; }
 _fr_results_fill() { _lm_stub bashbasicsbyvk_findrun.sh _fr_results_fill "$@"; }
 _fr_problems() { _lm_stub bashbasicsbyvk_findrun.sh _fr_problems "$@"; }
 _fr_notes() { _lm_stub bashbasicsbyvk_findrun.sh _fr_notes "$@"; }
@@ -234,6 +235,14 @@ _nav_mode_cmd() { _lm_stub bashbasicsbyvk_transfer.sh _nav_mode_cmd "$@"; }
 _local_navigator_run() { _lm_stub bashbasicsbyvk_transfer.sh _local_navigator_run "$@"; }
 gcloud_navigator() { _lm_stub bashbasicsbyvk_transfer.sh gcloud_navigator "$@"; }
 _transfer_report() { _lm_stub bashbasicsbyvk_transfer.sh _transfer_report "$@"; }
+_ovg_exists() { _lm_stub bashbasicsbyvk_transfer.sh _ovg_exists "$@"; }
+_ovg_aside() { _lm_stub bashbasicsbyvk_transfer.sh _ovg_aside "$@"; }
+_ovg_drop() { _lm_stub bashbasicsbyvk_transfer.sh _ovg_drop "$@"; }
+_ovg_back() { _lm_stub bashbasicsbyvk_transfer.sh _ovg_back "$@"; }
+_ovr_exists() { _lm_stub bashbasicsbyvk_transfer.sh _ovr_exists "$@"; }
+_ovr_aside() { _lm_stub bashbasicsbyvk_transfer.sh _ovr_aside "$@"; }
+_ovr_drop() { _lm_stub bashbasicsbyvk_transfer.sh _ovr_drop "$@"; }
+_ovr_back() { _lm_stub bashbasicsbyvk_transfer.sh _ovr_back "$@"; }
 perform_copy() { _lm_stub bashbasicsbyvk_transfer.sh perform_copy "$@"; }
 perform_move() { _lm_stub bashbasicsbyvk_transfer.sh perform_move "$@"; }
 _shortcut_read_field() { _lm_stub bashbasicsbyvk_transfer.sh _shortcut_read_field "$@"; }
@@ -392,6 +401,7 @@ handle_decompress_items() { _lm_stub bashbasicsbyvk_staging_archive.sh handle_de
 _decompress_paths() { _lm_stub bashbasicsbyvk_staging_archive.sh _decompress_paths "$@"; }
 handle_staging_map() { _lm_stub bashbasicsbyvk_staging_map.sh handle_staging_map "$@"; }
 _map_deliver() { _lm_stub bashbasicsbyvk_staging_map.sh _map_deliver "$@"; }
+_map_put() { _lm_stub bashbasicsbyvk_staging_map.sh _map_put "$@"; }
 _map_generate_for_paths() { _lm_stub bashbasicsbyvk_staging_map.sh _map_generate_for_paths "$@"; }
 staging_move_apply() { _lm_stub bashbasicsbyvk_staging_move.sh staging_move_apply "$@"; }
 staging_copy_apply() { _lm_stub bashbasicsbyvk_staging_copy.sh staging_copy_apply "$@"; }
@@ -513,6 +523,14 @@ _st_grp_system_build() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_grp_syst
 _nano_wrap_label() { _lm_stub bashbasicsbyvk_settings_groups.sh _nano_wrap_label "$@"; }
 _st_grp_system_act() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_grp_system_act "$@"; }
 system_group_settings() { _lm_stub bashbasicsbyvk_settings_groups.sh system_group_settings "$@"; }
+_override_label() { _lm_stub bashbasicsbyvk_settings_groups.sh _override_label "$@"; }
+_st_ov_open() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_ov_open "$@"; }
+_st_grp_overrides_build() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_grp_overrides_build "$@"; }
+_st_grp_overrides_act() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_grp_overrides_act "$@"; }
+overrides_group_settings() { _lm_stub bashbasicsbyvk_settings_groups.sh overrides_group_settings "$@"; }
+_st_grp_others_build() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_grp_others_build "$@"; }
+_st_grp_others_act() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_grp_others_act "$@"; }
+others_group_settings() { _lm_stub bashbasicsbyvk_settings_groups.sh others_group_settings "$@"; }
 _st_top_build() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_top_build "$@"; }
 _st_top_act() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_top_act "$@"; }
 _st_desc_load() { _lm_stub bashbasicsbyvk_settings_desc.sh _st_desc_load "$@"; }
@@ -980,6 +998,8 @@ _pn_state_word() { _lm_stub bashbasicsbyvk_pending.sh _pn_state_word "$@"; }
 _pn_pause_enter() { _lm_stub bashbasicsbyvk_pending.sh _pn_pause_enter "$@"; }
 _pn_item_build() { _lm_stub bashbasicsbyvk_pending.sh _pn_item_build "$@"; }
 _pn_item_act() { _lm_stub bashbasicsbyvk_pending.sh _pn_item_act "$@"; }
+_pn_clear() { _lm_stub bashbasicsbyvk_pending.sh _pn_clear "$@"; }
+_pn_top_cmd() { _lm_stub bashbasicsbyvk_pending.sh _pn_top_cmd "$@"; }
 _pn_kind_build() { _lm_stub bashbasicsbyvk_pending.sh _pn_kind_build "$@"; }
 _pn_kind_cmd() { _lm_stub bashbasicsbyvk_pending.sh _pn_kind_cmd "$@"; }
 _pn_kind_act() { _lm_stub bashbasicsbyvk_pending.sh _pn_kind_act "$@"; }
@@ -1090,6 +1110,7 @@ _ghx_pick_names() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_pick_names "$@"; 
 _ghx_show_picked() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_show_picked "$@"; }
 _ghx_job_new() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_job_new "$@"; }
 _ghx_job_tags() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_job_tags "$@"; }
+_ghx_job_run_keep() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_job_run_keep "$@"; }
 _ghx_job_run() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_job_run "$@"; }
 _ghx_editor() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_editor "$@"; }
 _ghx_current() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_current "$@"; }
@@ -1115,7 +1136,8 @@ _ghx_s_dl_how() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_s_dl_how "$@"; }
 _ghx_s_dl_depth() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_s_dl_depth "$@"; }
 _ghx_s_dl_rel() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_s_dl_rel "$@"; }
 _ghx_s_dl_dest() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_s_dl_dest "$@"; }
-_ghx_s_dl_go() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_s_dl_go "$@"; }
+_ghx_dl_plan() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_dl_plan "$@"; }
+_ghx_dl_finish() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_dl_finish "$@"; }
 _ghx_download() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_download "$@"; }
 _ghx_s_cr_tag() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_s_cr_tag "$@"; }
 _ghx_s_cr_target() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_s_cr_target "$@"; }
@@ -1149,6 +1171,7 @@ ghq_row() { _lm_stub bashbasicsbyvk_adf_github.sh ghq_row "$@"; }
 ghq_header() { _lm_stub bashbasicsbyvk_adf_github.sh ghq_header "$@"; }
 ghq_footer() { _lm_stub bashbasicsbyvk_adf_github.sh ghq_footer "$@"; }
 _ghq_cmd() { _lm_stub bashbasicsbyvk_adf_github.sh _ghq_cmd "$@"; }
+_ghx_prepare() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_prepare "$@"; }
 _ghx_start() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_start "$@"; }
 _fx_adf_github_self() { _lm_stub bashbasicsbyvk_adf_github.sh _fx_adf_github_self "$@"; }
 _fx_adf_github_others() { _lm_stub bashbasicsbyvk_adf_github.sh _fx_adf_github_others "$@"; }
@@ -1364,6 +1387,8 @@ _gd_at_root() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_at_root "$@"; }
 _gd_view_path() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_view_path "$@"; }
 _gd_locate() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_locate "$@"; }
 _gd_need_rclone() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_need_rclone "$@"; }
+_gd_reauth() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_reauth "$@"; }
+_gd_remote_new() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_remote_new "$@"; }
 _gd_py() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_py "$@"; }
 _gd_now() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_now "$@"; }
 _gd_state_enter() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_state_enter "$@"; }
@@ -1383,6 +1408,11 @@ _gd_refresh() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_refresh "$@"; }
 _gd_hydrate() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_hydrate "$@"; }
 _gd_order_items() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_order_items "$@"; }
 _gd_rename_fn() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_rename_fn "$@"; }
+_ovd_exists() { _lm_stub bashbasicsbyvk_gdrive.sh _ovd_exists "$@"; }
+_ovd_aside() { _lm_stub bashbasicsbyvk_gdrive.sh _ovd_aside "$@"; }
+_ovd_drop() { _lm_stub bashbasicsbyvk_gdrive.sh _ovd_drop "$@"; }
+_ovd_back() { _lm_stub bashbasicsbyvk_gdrive.sh _ovd_back "$@"; }
+_gd_export_run() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_export_run "$@"; }
 _gd_copy_inside() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_copy_inside "$@"; }
 _gd_dispatch() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_dispatch "$@"; }
 _gd_install_wrappers() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_install_wrappers "$@"; }
