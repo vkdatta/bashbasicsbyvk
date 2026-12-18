@@ -592,7 +592,7 @@ _bvk_hdr_status() {
 #
 #   [🔔 Notifications 0]  [🐌 Pending 1]
 #
-#   📂 cd path: /data/data/com.termux/files/home          <- where the CURRENT SHELL is cd'ed ($PWD: it does not move while you browse)
+#   📂 cd path: /data/data/com.termux/files/home          <- the app's real working directory ($PWD: moves when you type cd, not while you browse)
 #   ⛅ nav path: /data/data/com.termux/files/home         <- where you are browsing (Drive / group / filter marks go here)
 # The layout is the template JR9TZ5 (templates/bashbasicsbyvk_JR9TZ5.sh.tpl); $1 = the function that prints the notice rows under the location rows.
 _menu_header() {
@@ -832,7 +832,14 @@ _pick_groups() {
 declare -g _BVK_CD_TARGET=""
 _bvk_cd_shell() {
   if [ "${_GD_ACTIVE:-0}" = 1 ]; then echo "⛅ A shell inside the Drive mirror would see empty placeholders — leave with gdx first (or use t to copy out)"; return 0; fi
-  _rc_record "$path"; _BVK_CD_TARGET="$path"      # the in-app cd: the folder joins Recents
+  _bvk_cd_apply
+}
+# _bvk_cd_apply: the folder being browsed becomes the app's REAL working directory at once (Run, scripts, "current folder" all see it), joins
+# Recents, and is where q lands.  Not only a label: the old cd moved the "cd path" row and nothing else until q (owner, 2026-12-18).
+_bvk_cd_apply() {
+  _rc_record "$path"; _BVK_CD_TARGET="$path"
+  [ -d "$path" ] && builtin cd -- "$path" 2>/dev/null
+  return 0
 }
 # _bvk_cd_inplace: the typed `cd` on a screen that stays on display. Sets the shell location and rewrites only the cd path row of the header
 # (the cursor sits one row below the block after Enter, so the row is _blk_h - k rows up). rc 0 = done, the cursor is back on the Select row
@@ -846,7 +853,7 @@ _bvk_cd_inplace() {
   (( k >= 0 )) || return 1
   local dist=$(( ${_blk_h:-0} - k ))
   (( dist >= 1 )) && [ "$dist" -le "${_available_above:-0}" ] || return 1
-  _rc_record "$path"; _BVK_CD_TARGET="$path"
+  _bvk_cd_apply
   _vp_fit "$(_loc_cd_row)"
   _vp_hdr_out[$k]="$_vp_line"
   _repaint_line_above "$dist" "$_vp_line" || return 1

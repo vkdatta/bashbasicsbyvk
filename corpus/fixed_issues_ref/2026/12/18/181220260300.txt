@@ -23,3 +23,16 @@ Loadmap: a literal name list (_FK_WHERE="path ... _XUI_DEPTH") in the filter fil
 
 FIX
 loadmap_gen: a quoted literal assignment without $ is not a state read; stubs regenerated with --write. results pty_test: wait for 'Cheat codes' and check the cc page of this screen (lists 'Open a shell in this folder', not the preview-only a).
+
+=== BB-181220260300-3
+ISSUE IN BRIEF
+(a) The file menu (What would you like to do with the file?) numbered every row twice: "1)   0) Run". (b) cd only moved the "cd path" row; the app's real folder changed only on q, so Run of a script in the cd'd folder said "No Excel files found in the current folder" while 1.xlsx sat beside it.
+
+HOW DID YOU DEBUG
+Both reproduced in a pty on the UNTOUCHED tree and on mine (same output, so old bugs). (a) printed the registry: viewport.sh line 405 declared _VP_NUMBERED=() AFTER smartmenu.sh had registered its row functions, so the viewport added its own gutter on top. Removed the reset: "0) Run". (b) a script that prints os.getcwd() and the listing: old code CWD=.../work HAS=[sub]; fixed CWD=.../work/sub HAS=[1.xlsx, x.py]. Both are now asserted in pty cd_inplace.
+
+CAUSE
+(a) initialisation order: a declaration with =() wiped entries added earlier. (b) cd only set _BVK_CD_TARGET (read by the header row and by q); nothing changed the process directory.
+
+FIX
+viewport.sh: declare -gA _VP_NUMBERED (no reset). browse.sh: new _bvk_cd_apply (record in Recents, set the target, builtin cd into the folder) used by _bvk_cd_shell and _bvk_cd_inplace. The cd path row stays the same; q still lands there.

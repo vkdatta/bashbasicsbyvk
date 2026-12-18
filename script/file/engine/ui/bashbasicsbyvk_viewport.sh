@@ -402,7 +402,7 @@ _vp_gv_hidden() {
 # THE one call of a screen's row function (the viewport, the print and workflow captures all go through it).  A row function builds the CONTENT of
 # its row in _vp_line (icon + text); the number gutter is added HERE, from the template engine (_tpl_row_prefix).  A function whose text already
 # carries its gutter (the smart-menu rows are parsed from rows a creator printed) is listed in _VP_NUMBERED.
-declare -gA _VP_NUMBERED=()
+declare -gA _VP_NUMBERED
 _vp_rowtext_run() {
   "$_vp_rowtext_fn" "$1"
   [ -n "${_VP_NUMBERED[$_vp_rowtext_fn]+x}" ] && return 0
