@@ -82,6 +82,7 @@ while true; do
   declare -F _cm_abort_clear >/dev/null 2>&1 && _cm_abort_clear
   [ "${_GD_ACTIVE:-0}" = 1 ] && { _lt_b "gdrive: sync cycle"; _gd_cycle; _lt_e; }     # Google Drive open: push what the last command changed, list this folder
   declare -F _sm_reset >/dev/null 2>&1 && _sm_reset
+  _bvk_cd_heal                                   # the cd path folder was deleted: the cd path follows the nav path, never a folder that is gone
   _lt_b "count items in this folder"; total=$(count_items_in_path "$path"); _lt_e
 
   imaginary_mode=false

@@ -13,7 +13,7 @@
 #    delete                              confirm, then remove
 #
 #  Reuses: _fx_sel_need / _fx_sel_stage (adf_selection.sh), _csv_append_batch,
-#          _up_do_multipart_upload, _c2c_paths, _map_generate_for_paths,
+#          _up_do_multipart_upload, _c2c_paths, _map_run,
 #          _map_deliver, _compress_paths, _decompress_paths, _fxdel_run_selected.
 # ════════════════════════════════════════════════════════════════════════════
 
@@ -40,7 +40,7 @@ _fx_adf_sel_map() {
   local -a sel=()
   _fx_sel_need || return
   _sel_summary sel "🌍 Mapping"
-  _map_deliver "$(_map_generate_for_paths "${sel[@]}")"
+  _map_run "${sel[@]}"
 }
 
 _fx_adf_sel_zip() {

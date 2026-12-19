@@ -400,6 +400,8 @@ _compress_paths() { _lm_stub bashbasicsbyvk_staging_archive.sh _compress_paths "
 handle_decompress_items() { _lm_stub bashbasicsbyvk_staging_archive.sh handle_decompress_items "$@"; }
 _decompress_paths() { _lm_stub bashbasicsbyvk_staging_archive.sh _decompress_paths "$@"; }
 handle_staging_map() { _lm_stub bashbasicsbyvk_staging_map.sh handle_staging_map "$@"; }
+_map_run() { _lm_stub bashbasicsbyvk_staging_map.sh _map_run "$@"; }
+_map_ask_levels() { _lm_stub bashbasicsbyvk_staging_map.sh _map_ask_levels "$@"; }
 _map_deliver() { _lm_stub bashbasicsbyvk_staging_map.sh _map_deliver "$@"; }
 _map_put() { _lm_stub bashbasicsbyvk_staging_map.sh _map_put "$@"; }
 _map_generate_for_paths() { _lm_stub bashbasicsbyvk_staging_map.sh _map_generate_for_paths "$@"; }

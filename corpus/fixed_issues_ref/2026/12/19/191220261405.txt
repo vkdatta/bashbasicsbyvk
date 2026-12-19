@@ -1,0 +1,35 @@
+1. ISSUE IN BRIEF
+p-a (and every p- selection) printed the whole folder tree with no way to limit how deep it goes. The app now asks how many levels to print: a whole number from 0 up, or a for all levels.
+
+HOW DID YOU DEBUG
+Read handle_staging_map and _map_generate_for_paths (staging_map.sh) and the other callers of the generator (fx map.select.items.csv, map.selected.items). Ran the real handler with a mocked _bvk_read and a test folder tree: levels 0, 1, 2, a, A, 007, a 17-digit number, bad answers (x, -1, 1.5, empty) and u / end of input. Not run in a live terminal.
+
+CAUSE
+Wanted feature: the generator always called find without a depth limit.
+
+FIX
+bashbasicsbyvk_staging_map.sh: new _map_ask_levels (asks through _bvk_read, validates ^(a|[0-9]+)$, asks again on a wrong answer, u / q / EOF = nothing printed); handle_staging_map asks it only when a folder is among the items; _map_generate_for_paths adds -maxdepth N when _MAP_DEPTH is set (0 = the items themselves). Empty / unset = every level. New _map_run (ask levels, build, deliver) is the ONE map flow: p-, fx map.selected.items (adf_selected.sh) and fx map.select.items.csv (adf_map_csv.sh) all call it, so they cannot drift apart (first delivery had left the fx commands out: owner caught it). Numbers longer than 9 digits count as all levels.
+
+2. ISSUE IN BRIEF
+Typing a wrong number at an action confirmation key cancelled the whole action. It now says "Wrong key entered, please re-enter the following" and shows a new number, as often as needed.
+
+HOW DID YOU DEBUG
+Read action_confirm_key and its callers (gitpush, lock, backup / snapshot / recovery delete). Ran the function with a mocked reader: wrong, empty, wrong, right number (new number each round, accepted at the end) and a wrong answer then end of input (returns 1, no endless loop). The old pty gate test expected a wrong number to return 1; it was rewritten for the new rule (not run: needs a pty).
+
+CAUSE
+The function returned 1 after the first wrong or empty answer and every caller treated 1 as cancelled.
+
+FIX
+bashbasicsbyvk_action_confirm_key.sh: the ask is a loop; a wrong or empty answer prints the message, makes a new number (_ack_new_key) and asks again; u still returns 2 and q / end of input returns 1. The workflow replay is only tried on the first round. gitpush: the die text is now "Confirmation cancelled." tests/pty/slow/input/choose/door_test.py: the wrong-number case checks the new behaviour.
+
+3. ISSUE IN BRIEF
+With the cd path and the nav path both in a/b, deleting b from a left the cd path pointing at the deleted folder while the nav path showed a. The cd path now switches to the nav path (or its nearest existing parent) when its folder is gone.
+
+HOW DID YOU DEBUG
+Read _loc_cd_row, _bvk_cd_apply, _bvk_cd_path, _bvk_dest_pick and the main loop in script/o. Ran the real helper functions against a test tree: PWD only, explicit cd target deleted with its parent, target that exists (untouched), Drive open (untouched). Earlier fixes BB-211020261530-5 and BB-171220261640-2 keep working: the row still shows the real working directory and cd still repaints only that row.
+
+CAUSE
+The cd path row printed _BVK_CD_TARGET (else $PWD) without checking that the folder still exists, and nothing moved the shell out of a deleted directory.
+
+FIX
+bashbasicsbyvk_browse.sh: _bvk_cd_live (the real cd path, changes nothing, safe in the header subshell) and _bvk_cd_heal (sets _BVK_CD_TARGET and the shell's working directory); _loc_cd_row prints _bvk_cd_live. bashbasicsbyvk_viewport.sh: _bvk_cd_path uses _bvk_cd_live, _bvk_dest_pick heals first. script/o: _bvk_cd_heal at the top of every main-loop round. With Google Drive open nothing changes.

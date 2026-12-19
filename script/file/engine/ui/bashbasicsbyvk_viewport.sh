@@ -1528,9 +1528,9 @@ _ov_done() {
 _ov_finish() { _OV_ASIDE="$1"; _OV_TARGET="$2"; _ov_done "$3"; }
 # ── DOWNLOAD DESTINATION: nav path ($1) or cd path; asks only when they differ (rc 0 → _BVK_DEST · 1 u = back · 3 cancelled)
 declare -g _BVK_DEST=""
-_bvk_cd_path() { printf '%s' "${_BVK_CD_TARGET:-$PWD}"; }
+_bvk_cd_path() { _bvk_cd_live; }      # a cd path whose folder is gone reads as the nav path (browse.sh)
 _bvk_dest_pick() {
-  local nav="${1%/}" cdp which; cdp="$(_bvk_cd_path)"; cdp="${cdp%/}"
+  local nav="${1%/}" cdp which; _bvk_cd_heal; cdp="$(_bvk_cd_path)"; cdp="${cdp%/}"
   _BVK_DEST="${nav:-/}"
   [ "$nav" = "$cdp" ] && return 0
   [ -d "$nav" ] && [ -d "$cdp" ] && [ "$nav" -ef "$cdp" ] && return 0

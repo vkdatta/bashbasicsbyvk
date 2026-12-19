@@ -10,6 +10,11 @@
 #    p-a-1,6      Create path for ALL items EXCEPT 1 and 6
 #    p-a-1-5,7    Create path for ALL items EXCEPT 1–5 and 7
 #
+#  Before the tree is built the app asks how many levels to print (only when a
+#  folder is among the items):  0 = the items themselves, 1 = + their direct
+#  children, 2 = + the next level ... any whole number; a = all levels.
+#  A wrong answer is asked again; u = back, nothing is printed.
+#
 #  After generating the tree, the user chooses:
 #    1) Copy to clipboard
 #    2) Save to txt file
@@ -73,11 +78,45 @@ handle_staging_map() {
     return 0
   fi
 
-  # ── Build the tree
-  local map_output
-  map_output=$(_map_generate_for_paths "${target_paths[@]}")
+  _map_run "${target_paths[@]}"
+}
 
+#  _map_run <path>...   THE one map flow: p-, fx map.selected.items and fx map.select.items.csv all end here
+#    1) asks how many levels (only when a folder is among the paths)  2) builds the tree  3) copy / save (_map_deliver)
+_map_run() {
+  local _MAP_DEPTH=""            # read by _map_generate_for_paths; empty = every level
+  local _mp_item _mp_dirs=0
+  for _mp_item in "$@"; do [ -d "$_mp_item" ] && { _mp_dirs=1; break; }; done
+  if [ "$_mp_dirs" = 1 ]; then
+    _map_ask_levels || return 0
+  fi
+  local map_output
+  map_output=$(_map_generate_for_paths "$@")
   _map_deliver "$map_output"
+}
+
+#  _map_ask_levels   asks how many levels to print and sets _MAP_DEPTH (the caller's local)
+#    0, 1, 2 ... any whole number = that many levels below each folder · a = all levels
+#    anything else is refused and asked again; u / q / EOF = rc 1 (nothing is printed)
+_map_ask_levels() {
+  local _ml_ans
+  echo
+  echo "🌳 How many levels shall be printed?"
+  echo "   0 = only the items themselves · 1 = plus what is directly inside · 2 = one more level ... · a = all levels"
+  while true; do
+    _bvk_read _ml_ans "Levels (0, 1, 2 ... or a): " || return 1
+    _ml_ans="${_ml_ans//[[:space:]]/}"
+    case "$_ml_ans" in
+      a|A) _MAP_DEPTH=""; return 0 ;;
+      *[!0-9]*|"") echo "❌ '$_ml_ans' is not valid — type a whole number from 0 up, or a for all levels." ;;
+      *)
+        _ml_ans="${_ml_ans#"${_ml_ans%%[!0]*}"}"            # 007 → 7, 000 → empty
+        _ml_ans="${_ml_ans:-0}"
+        if [ "${#_ml_ans}" -gt 9 ]; then _MAP_DEPTH=""      # deeper than any real folder tree: same as all
+        else _MAP_DEPTH="$_ml_ans"; fi
+        return 0 ;;
+    esac
+  done
 }
 
 #  _map_deliver <map-text>
@@ -135,6 +174,8 @@ _map_put() {
 #    • For directory entries, recurse with `find` (same as the old mapper)
 #    • For file entries, just list the basename
 #    • Results are printed under a header showing the target dir
+#    • _MAP_DEPTH (set by p-, see _map_ask_levels): how many levels below each
+#      folder to print; empty / unset = every level
 
 _map_generate_for_paths() {
   local -a paths=("$@")
@@ -149,6 +190,7 @@ _map_generate_for_paths() {
       subtree=$(
         cd "$p" || exit
         local -a find_args=(".")
+        [ -n "${_MAP_DEPTH:-}" ] && find_args+=(-maxdepth "$_MAP_DEPTH")
         $show_hidden_files || find_args+=(-not -path '*/.*')
         find "${find_args[@]}" | sed \
           -e '1d' \

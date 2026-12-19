@@ -54,7 +54,7 @@ check('cc in a stand-alone door: no crash, still answers', 'command not found' n
 # the force-push confirmation gate (action_confirm_key) in a tool with no _bvk_read: THE ask door types the number
 GATE = ('set -Eeuo pipefail; set +eu; source bashbasicsbyvk_menuchrome.sh 2>/dev/null; source bashbasicsbyvk_action_confirm_key.sh 2>/dev/null; set -eu; '
         'rc=0; action_confirm_key "FINAL FORCE-PUSH CONFIRMATION" "destructive" || rc=$?; echo "GATE-RC=$rc"')
-for label, fn, want in (('right number', lambda k: k + '\r', 'GATE-RC=0'), ('wrong number', lambda k: '111111\r', 'GATE-RC=1'),
+for label, fn, want in (('right number', lambda k: k + '\r', 'GATE-RC=0'),
                         ('u is back', lambda k: 'u\r', 'GATE-RC=2'), ('q cancels', lambda k: 'q\r', 'GATE-RC=1')):
     pid, fd = pty.fork()
     if pid == 0:
@@ -69,6 +69,25 @@ for label, fn, want in (('right number', lambda k: k + '\r', 'GATE-RC=0'), ('wro
         if not sent and 'Confirmation number' in buf:
             m = re.search(r'\n\s+(\d{6})\s*\n', buf); os.write(fd, fn(m.group(1)).encode()); sent = True
     check('confirm gate (no _bvk_read): ' + label, want in buf and 'command not found' not in buf, buf)
+# a wrong number never cancels: "Wrong key entered, please re-enter the following" + a NEW number; the new number then passes
+pid, fd = pty.fork()
+if pid == 0:
+    os.environ['PATH'] = flat + ':' + os.environ['PATH']; os.environ['TERM'] = 'xterm-256color'; os.execvp('bash', ['bash', '-c', GATE])
+buf = ''; stage = 0; first = ''; t0 = time.time()
+while time.time() - t0 < 15:
+    if select.select([fd], [], [], 0.1)[0]:
+        try: d = os.read(fd, 65536)
+        except OSError: break
+        if not d: break
+        buf += re.sub(r'\x1b\[[0-9;?]*[A-Za-z]', '', d.decode('utf-8', 'replace'))
+    if stage == 0 and 'Confirmation number' in buf:
+        first = re.search(r'\n\s+(\d{6})\s*\n', buf).group(1); os.write(fd, b'111111\r'); stage = 1
+    elif stage == 1 and 'Wrong key entered, please re-enter the following' in buf:
+        tail = buf.split('Wrong key entered, please re-enter the following', 1)[1]
+        m = re.search(r'\n\s+(\d{6})\s*\n', tail)
+        if m and 'Confirmation number' in tail: os.write(fd, (m.group(1) + '\r').encode()); stage = 2; second = m.group(1)
+check('confirm gate: a wrong number asks again with a new number, the new number passes',
+      stage == 2 and second != first and 'GATE-RC=0' in buf and 'GATE-RC=1' not in buf, buf)
 o = run('bashbasicsbyvk_choose "Only one" "1:Alone"; echo "RC=$?"', [], wait_for='RC=')
 check('fewer than two rows is a usage error (exit 3)', 'RC=3' in o, o)
 py = ('import bashbasicsbyvk_choose as c\n'

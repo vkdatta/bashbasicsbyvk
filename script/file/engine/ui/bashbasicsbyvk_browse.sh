@@ -601,7 +601,7 @@ _menu_header() {
 }
 
 # the two location rows of the folder view (cd path / nav path, with the group and filter text): ONE printer, also used by the item picker (_pk_header)
-_loc_cd_row() { echo "📂 cd path: ${_BVK_CD_TARGET:-$PWD}"; }
+_loc_cd_row() { echo "📂 cd path: $(_bvk_cd_live)"; }
 _loc_nav_row() {
   if [ "${_GD_ACTIVE:-0}" = 1 ]; then _gd_view_path "$path"; else _gd_vp="$path"; fi      # Google Drive open: show the Drive path, not the mirror folder
   local _hdr_loc="⛅ nav path: $_gd_vp${group_prefix:+ [group: ${group_prefix^^}*]}"
@@ -839,6 +839,25 @@ _bvk_cd_shell() {
 _bvk_cd_apply() {
   _rc_record "$path"; _BVK_CD_TARGET="$path"
   [ -d "$path" ] && builtin cd -- "$path" 2>/dev/null
+  return 0
+}
+# The cd path must never point at a folder that is gone (a folder deleted while the cd path sat inside it, or under it).
+# _bvk_cd_live prints the cd path as it really is: the cd target (else $PWD) while that folder exists, otherwise the nav path
+# ($path; its nearest existing parent if that is gone too). It changes nothing, so a header drawn in a subshell shows the truth.
+# _bvk_cd_heal makes it so: sets the target AND the shell's real working directory to that folder. rc 0 = switched · 1 = nothing to do.
+# Called at the top of every main-loop round (script/o) and before a destination is offered (_bvk_dest_pick). Drive open: untouched.
+_bvk_cd_live() {
+  local cur="${_BVK_CD_TARGET:-$PWD}" nav="${path:-$PWD}"
+  if [ "${_GD_ACTIVE:-0}" = 1 ] || [ -d "$cur" ]; then printf '%s' "$cur"; return 0; fi
+  while [ -n "$nav" ] && [ "$nav" != / ] && [ ! -d "$nav" ]; do nav="${nav%/*}"; nav="${nav:-/}"; done
+  printf '%s' "${nav:-/}"
+}
+_bvk_cd_heal() {
+  local cur="${_BVK_CD_TARGET:-$PWD}" live
+  live="$(_bvk_cd_live)"
+  [ "$live" = "$cur" ] && return 1
+  _BVK_CD_TARGET="$live"
+  builtin cd -- "$live" 2>/dev/null
   return 0
 }
 # _bvk_cd_inplace: the typed `cd` on a screen that stays on display. Sets the shell location and rewrites only the cd path row of the header

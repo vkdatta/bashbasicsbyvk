@@ -154,7 +154,7 @@ update_repo_identity
     local description="$1"
 
     action_confirm_key "$description" ||
-        die "Confirmation failed."
+        die "Confirmation cancelled."
     }
 
 # GitHub repository existence
