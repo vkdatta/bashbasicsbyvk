@@ -75,7 +75,7 @@ D|termux-api|cmd|termux-clipboard-set|termux=termux-api|Termux:API (clipboard)|r
 
 # ── npm ──────────────────────────────────────────────────────────────────────
 D|wrangler|npm|wrangler|npm=wrangler|Cloudflare Wrangler CLI|reads a Cloudflare Worker's real configuration (recover)|nodejs||
-D|clasp|npm|clasp|npm=@google/clasp|Google clasp|runs Apps Script in the Google account of the open Drive (find & replace inside Docs, Sheets, Slides, Forms)|nodejs||Needs Node.js 20 or newer.
+D|clasp|npm|clasp|npm=@google/clasp|Google clasp|runs Apps Script in the Google account of the open Drive (find & replace inside Docs, Sheets, Slides, Forms)|nodejs||Needs Node.js 20 or newer. Sign-in is the plain `clasp login`.
 
 # ── Python packages (pip) ────────────────────────────────────────────────────
 D|numpy|pip|numpy|termux=sys:python-numpy;pip=numpy|numpy|number crunching for polyglot and the data tools|pip||

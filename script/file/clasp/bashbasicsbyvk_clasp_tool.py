@@ -2,13 +2,13 @@
 """bashbasicsbyvk_clasp_tool — the JSON side of the clasp operations (stdlib only; bash never builds or parses JSON).
 
   req     --mode find|apply --kinds a,b --rel PATH --root-id ID --recursive 0|1 --find=TEXT --rep=TEXT --regex 0|1 --icase 0|1 --word 0|1 --only id,id
-          prints the `--params` value for `clasp run-function` (a JSON array holding ONE string: the request)
-  parse   FILE OUTDIR     reads what clasp printed, finds the  BVKJSON:  result, writes  OUTDIR/stat (key=value)  OUTDIR/hits.tsv
+          prints the request (one JSON object) the Apps Script web app takes
+  call    --auth FILE --url URL --body FILE --out FILE
+          POSTs the body to the web app with the access token made from clasp's own sign-in (FILE = its .clasprc.json); prints the HTTP status
+          (exit 2 = no usable sign-in / token refused)
+  parse   FILE OUTDIR     reads the answer, finds the  BVKJSON:  result, writes  OUTDIR/stat (key=value)  OUTDIR/hits.tsv
           (id <TAB> path <TAB> kind <TAB> n <TAB> note)  OUTDIR/errors.tsv (path <TAB> why)  OUTDIR/skipped.tsv ;  exit 0 parsed, 1 none found
-  creds   FILE            prints  project_id <TAB> project_number <TAB> client_id  of a Google OAuth client file (exit 1 if it is not one)
-  project FILE ID         sets projectId in a .clasp.json
   email   FILE            prints the Google account e-mail found in a .clasprc.json (from its id_token), empty if none
-  login   OUT MANIFEST... writes the manifest used to sign in: the UNION of the scopes of every operation's manifest
 """
 import argparse
 import json
@@ -28,7 +28,7 @@ def cmd_req(a):
         "recursive": a.recursive == "1", "find": a.find, "rep": a.rep, "regex": a.regex == "1",
         "icase": a.icase == "1", "word": a.word == "1", "only": [i for i in a.only.split(",") if i],
     }
-    print(json.dumps([json.dumps(req, ensure_ascii=False)], ensure_ascii=False))
+    print(json.dumps(req, ensure_ascii=False))
     return 0
 
 
@@ -75,30 +75,10 @@ def cmd_parse(a):
     return 0 if obj is not None else 1
 
 
-def cmd_creds(a):
-    try:
-        d = json.load(open(a.file, encoding="utf-8"))
-        c = d.get("installed") or d.get("web") or {}
-        cid = c["client_id"]
-        pid = c.get("project_id", "")
-        num = cid.split("-", 1)[0]
-        if not (cid.endswith(".apps.googleusercontent.com") and num.isdigit() and pid and c.get("client_secret")):
-            return 1
-        print("%s\t%s\t%s" % (pid, num, cid))
-        return 0
-    except (OSError, ValueError, KeyError, AttributeError):
-        return 1
 
 
-def cmd_project(a):
-    d = {}
-    try:
-        d = json.load(open(a.file, encoding="utf-8"))
-    except (OSError, ValueError):
-        pass
-    d["projectId"] = a.id
-    json.dump(d, open(a.file, "w", encoding="utf-8"), indent=2)
-    return 0
+
+
 
 
 def _walk(o):
@@ -132,14 +112,61 @@ def cmd_email(a):
     return 1
 
 
-def cmd_login(a):
-    scopes = []
-    for m in a.manifests:
-        for s in json.load(open(m, encoding="utf-8")).get("oauthScopes", []):
-            if s not in scopes:
-                scopes.append(s)
-    out = {"timeZone": "Etc/UTC", "runtimeVersion": "V8", "oauthScopes": sorted(scopes)}
-    json.dump(out, open(a.out, "w", encoding="utf-8"), indent=2)
+
+
+
+def _find_token_dict(o):
+    if isinstance(o, dict):
+        if o.get("refresh_token"):
+            return o
+        for v in o.values():
+            r = _find_token_dict(v)
+            if r:
+                return r
+    elif isinstance(o, list):
+        for v in o:
+            r = _find_token_dict(v)
+            if r:
+                return r
+    return None
+
+
+def _access_token(path):
+    import urllib.parse
+    import urllib.request
+    d = json.load(open(path, encoding="utf-8"))
+    t = _find_token_dict(d)
+    if not t:
+        raise ValueError("no refresh token")
+    cs = d.get("oauth2ClientSettings", {}) if isinstance(d, dict) else {}
+    cid = t.get("client_id") or cs.get("clientId")
+    sec = t.get("client_secret") or cs.get("clientSecret")
+    data = urllib.parse.urlencode({"grant_type": "refresh_token", "refresh_token": t["refresh_token"],
+                                   "client_id": cid, "client_secret": sec}).encode()
+    with urllib.request.urlopen(urllib.request.Request("https://oauth2.googleapis.com/token", data=data), timeout=60) as r:
+        return json.load(r)["access_token"]
+
+
+def cmd_call(a):
+    import urllib.error
+    import urllib.request
+    try:
+        tok = _access_token(a.auth)
+    except (OSError, ValueError, KeyError, urllib.error.URLError) as e:
+        sys.stderr.write("token: %s\n" % e)
+        return 2
+    req = urllib.request.Request(a.url, data=open(a.body, "rb").read(),
+                                 headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=400) as r:
+            code, data = r.status, r.read()
+    except urllib.error.HTTPError as e:
+        code, data = e.code, e.read()
+    except urllib.error.URLError as e:
+        sys.stderr.write("network: %s\n" % e)
+        return 3
+    open(a.out, "wb").write(data)
+    print(code)
     return 0
 
 
@@ -163,20 +190,15 @@ def main():
     q.add_argument("file")
     q.add_argument("outdir")
     q.set_defaults(fn=cmd_parse)
-    c = sub.add_parser("creds")
-    c.add_argument("file")
-    c.set_defaults(fn=cmd_creds)
-    j = sub.add_parser("project")
-    j.add_argument("file")
-    j.add_argument("id")
-    j.set_defaults(fn=cmd_project)
+    k = sub.add_parser("call")
+    k.add_argument("--auth", required=True)
+    k.add_argument("--url", required=True)
+    k.add_argument("--body", required=True)
+    k.add_argument("--out", required=True)
+    k.set_defaults(fn=cmd_call)
     e = sub.add_parser("email")
     e.add_argument("file")
     e.set_defaults(fn=cmd_email)
-    l = sub.add_parser("login")
-    l.add_argument("out")
-    l.add_argument("manifests", nargs="+")
-    l.set_defaults(fn=cmd_login)
     a = p.parse_args()
     sys.exit(a.fn(a))
 

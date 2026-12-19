@@ -42,7 +42,7 @@ _clasp_fr_step_kinds() {
   local t="Find in Google Drive"
   [ "$_CLF_ACT" = replace ] && t="Find & replace in Google Drive"
   _CLF_KINDS=""
-  _bvk_menu _CLF_KINDS -m -t "$t" -i "🔍" -q "In which kinds of files?" \
+  _bvk_menu _CLF_KINDS -m -t "$t" -i "🔍" -q "Which kinds of files?" \
     gdoc:".gdoc  Google Docs" gsheet:".gsheet  Google Sheets" gslides:".gslides  Google Slides" gform:".gform  Google Forms" \
     txt:".txt  text files" other:"All other editable files (code, markdown, csv, json, html ...)" \
     || { _mc_unwind && return 2; return 1; }
@@ -61,7 +61,7 @@ _clasp_fr_exec() {
   [ "$_fo_case" = any ] && ic=1
   params="$(python3 "$(_clasp_tool)" req --mode "$mode" --kinds "$_CLF_KINDS" --rel "$rel" --root-id "$rid" --recursive "$rec" \
     --find="${_fr_finds[0]}" --rep="${_fr_reps[0]}" --regex "$_fo_regex" --icase "$ic" --word "$_fo_word" --only "$only")" || return 1
-  _clasp_run findreplace bvk_findreplace "$params" || return 1
+  _clasp_run findreplace "$params" || return 1
   _clasp_fr_load
   return 0
 }

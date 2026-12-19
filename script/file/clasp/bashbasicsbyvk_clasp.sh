@@ -11,7 +11,7 @@
 #  The operation's wrapper (<op>/bashbasicsbyvk_clasp_<op>.sh) only asks questions and shows results; this file does the rest:
 #       _clasp_ready <op>   everything a run needs: Drive open · node + clasp installed just in time (the dependency engine,
 #                           AGENTS.md R12) · signed in for THIS Drive profile · the operation pushed once
-#       _clasp_run <op> <function> <params-json>     run it; the result lands in $_CL_TMP (stat, hits.tsv ...)
+#       _clasp_run <op> <request-json>               run it; the result lands in $_CL_TMP (stat, hits.tsv ...)
 #
 #  ONE ACCOUNT = ONE FOLDER.  Everything clasp keeps (its sign-in token, the script id, the pushed code) lives under
 #       ~/.bashbasicsbyvk/clasp/accounts/<drive profile>/        (HOME of every clasp call is  <that>/home)
@@ -19,17 +19,18 @@
 #  made for account A can never run in account B, and back.  If the Drive profile is re-authorised (rclone "reconnect", maybe as
 #  somebody else) the fingerprint of its token changes and the clasp side is signed out and rebuilt before anything runs.
 #
-#  One-time, per machine: a Google OAuth client (Desktop app) file  ~/.bashbasicsbyvk/clasp/oauth_client.json  — Google requires one
-#  for `clasp run-function`; the first run explains the few clicks and asks for the file.  One-time, per account and operation: the
-#  script is linked to that Cloud project (a Google setting no tool can change), the first run shows where.
+#  Sign-in is the plain  `clasp login`  (npm i -g @google/clasp is installed just in time).  No OAuth client file, no Cloud project.
+#  The operation is deployed as a WEB APP that runs as the account that deployed it and answers only that account (executeAs
+#  USER_DEPLOYING, access MYSELF); it is called with the access token made from clasp's own sign-in.  One-time, per account and
+#  operation: open the script's link once in a browser and press Allow (Google asks the owner to authorize a new script; no tool can).
 #
-#  Needs: _dep_need (deps engine), _bvk_yn _bvk_read (prompts), _GD_ACTIVE _GD_PROFILE _GD_REMOTE (the open Drive).
+#  Needs: _dep_need (deps engine), _bvk_yn (prompts), _GD_ACTIVE _GD_PROFILE _GD_REMOTE (the open Drive), curl-free: python3 makes the call.
 # ════════════════════════════════════════════════════════════════════════════
 
 _bvk_d="${BASH_SOURCE[0]}"; case "$_bvk_d" in */*) _bvk_d="${_bvk_d%/*}" ;; *) _bvk_d=. ;; esac
 _CL_SRC_DIR="$(cd -- "$_bvk_d" && pwd)"; unset _bvk_d
 declare -g _CL_BASE="${HOME}/.bashbasicsbyvk/clasp"
-declare -g _CL_PROFILE="" _CL_DIR="" _CL_HOME="" _CL_OP="" _CL_TMP="" _CL_EMAIL="" _CL_PID="" _CL_PNUM="" _CL_SHOWN=""
+declare -g _CL_PROFILE="" _CL_DIR="" _CL_HOME="" _CL_OP="" _CL_TMP="" _CL_EMAIL="" _CL_SHOWN=""
 
 # _clasp_file OP NAME → the path of one file of an operation (source tree: clasp/<op>/NAME · flat install: next to this file)
 _clasp_file() {
@@ -40,14 +41,6 @@ _clasp_file() {
 }
 
 _clasp_tool() { _clasp_file "" bashbasicsbyvk_clasp_tool.py; }
-
-# every operation's manifest (the sign-in asks for the union of their scopes, so one sign-in serves all operations)
-_clasp_manifests() {
-  local f
-  for f in "$_CL_SRC_DIR"/*/bashbasicsbyvk_clasp_*_appsscript.json "$_CL_SRC_DIR"/bashbasicsbyvk_clasp_*_appsscript.json; do
-    [ -r "$f" ] && printf '%s\n' "$f"
-  done
-}
 
 _clasp_tmp() { [ -n "$_CL_TMP" ] && [ -d "$_CL_TMP" ] && return 0; _CL_TMP="$(mktemp -d "${TMPDIR:-/tmp}/bvkclasp.XXXXXX" 2>/dev/null)" || _CL_TMP="$(mktemp -d)"; }
 _clasp_cleanup() { [ -n "$_CL_TMP" ] && rm -rf -- "$_CL_TMP"; _CL_TMP=""; }
@@ -98,55 +91,17 @@ _clasp_node_ok() {
   return 1
 }
 
-# the OAuth client file Google requires for `clasp run-function` (one per machine, shared by all accounts: it identifies the app, not a person)
-_clasp_creds() {
-  local f="$_CL_BASE/oauth_client.json" p in info
-  [ -r "$f" ] && python3 "$(_clasp_tool)" creds "$f" >/dev/null 2>&1 && return 0
-  echo ""
-  echo "🔑 One-time setup (this machine): Google needs an OAuth client to let clasp run code for you."
-  echo "   Step 1: https://console.cloud.google.com → pick or create a project"
-  echo "   Step 2: APIs & Services → Library → enable  Apps Script API"
-  echo "   Step 3: OAuth consent screen → External → add your Google account(s) as test users"
-  echo "   Step 4: Credentials → Create credentials → OAuth client ID → Desktop app → Download JSON"
-  echo "   Also switch on  https://script.google.com/home/usersettings  (Google Apps Script API) for each Google account."
-  _bvk_read in "Path of the downloaded JSON file: " || return 1
-  in="${in/#\~/$HOME}"; in="${in//\'/}"
-  [ -r "$in" ] || { echo "❌ No file at: $in"; return 1; }
-  info="$(python3 "$(_clasp_tool)" creds "$in")" || { echo "❌ That is not a Google OAuth client file (Desktop app)."; return 1; }
-  mkdir -p "$_CL_BASE"; cp -f "$in" "$f" && chmod 600 "$f" || return 1
-  printf '%s\n' "$info" > "$_CL_BASE/oauth_client.info"
-  return 0
-}
-
-# project id and number of the OAuth client's Cloud project: _clasp_project_info → _CL_PID _CL_PNUM
-_clasp_project_info() {
-  local l
-  l="$(cat "$_CL_BASE/oauth_client.info" 2>/dev/null)"
-  [ -n "$l" ] || l="$(python3 "$(_clasp_tool)" creds "$_CL_BASE/oauth_client.json" 2>/dev/null)"
-  _CL_PID="${l%%$'\t'*}"; l="${l#*$'\t'}"; _CL_PNUM="${l%%$'\t'*}"
-}
-
-# sign in this Drive profile's account (once; again only when an operation needs a permission the token lacks)
+# sign in this Drive profile's account: the plain  clasp login  (once per Drive profile; the browser asks which Google account)
 _clasp_signin() {
-  local want have ld="$_CL_DIR/login"
-  local -a mf=()
-  mapfile -t mf < <(_clasp_manifests)
-  [ "${#mf[@]}" -gt 0 ] || { echo "❌ No clasp operation found next to bashbasicsbyvk_clasp.sh."; return 1; }
-  want="$(cat "${mf[@]}" | cksum)"; have="$(cat "$_CL_DIR/login.scopes" 2>/dev/null)"
-  if [ -s "$_CL_HOME/.clasprc.json" ] && [ "$want" = "$have" ]; then return 0; fi
-  _clasp_creds || return 1
-  mkdir -p "$ld"
-  python3 "$(_clasp_tool)" login "$ld/appsscript.json" "${mf[@]}" || return 1
-  [ -n "$have" ] && echo "🔑 A new operation needs one more Google permission: sign in once more."
+  [ -s "$_CL_HOME/.clasprc.json" ] && return 0
   echo "🔑 Sign in to Apps Script for Drive profile '$_CL_PROFILE': choose the SAME Google account as that Drive."
-  _clasp_cli "$ld" login --creds "$_CL_BASE/oauth_client.json" --use-project-scopes || { echo "❌ The Google sign-in did not finish."; return 1; }
+  _clasp_cli "$_CL_DIR" login || { echo "❌ The Google sign-in did not finish."; return 1; }
   [ -s "$_CL_HOME/.clasprc.json" ] || { echo "❌ The Google sign-in did not finish."; return 1; }
-  printf '%s' "$want" > "$_CL_DIR/login.scopes"
   chmod 600 "$_CL_HOME/.clasprc.json" 2>/dev/null
   return 0
 }
 
-# the account name shown above every run, so the person sees WHICH Google account the code runs as
+# the account name shown above a run, so the person sees WHICH Google account the code runs as
 _clasp_email() {
   _CL_EMAIL="$(python3 "$(_clasp_tool)" email "$_CL_HOME/.clasprc.json" 2>/dev/null)"
   [ -n "$_CL_EMAIL" ] || _CL_EMAIL="(signed in for Drive profile $_CL_PROFILE)"
@@ -158,42 +113,50 @@ _clasp_email() {
   printf '%s' "$_CL_EMAIL" > "$_CL_DIR/account.email"
 }
 
-# the one thing no tool can do: link the new script to the Cloud project of the OAuth client (Google offers it only in the editor)
-_clasp_link_guide() {
-  local d="$1" sid ok
-  sid="$(grep -o '"scriptId"[^,}]*' "$d/.clasp.json" | head -1 | sed 's/.*: *"\([^"]*\)".*/\1/')"
-  _clasp_project_info
+# the one thing no tool can do: Google asks the OWNER to authorize a new script once, in a browser
+_clasp_authorize() {
+  local d="$1" id ok
+  id="$(cat "$d/.bvk_deploy" 2>/dev/null)"
   echo ""
-  echo "🔗 One-time step for this script (Google allows it only in the editor):"
-  echo "   Step 1: open  https://script.google.com/home/projects/$sid/settings"
-  echo "   Step 2: Google Cloud Platform (GCP) Project → Change project → enter the project number  $_CL_PNUM"
+  echo "🔗 One-time step for this script: let it use your Google Drive."
+  echo "   Step 1: open this link in a browser signed in as the SAME Google account:"
+  echo "           https://script.google.com/macros/s/$id/dev"
+  echo "   Step 2: Review permissions → choose the account → Advanced → Go to the script → Allow."
+  echo "           The page then says: bashbasicsbyvk findreplace ready"
   _bvk_yn ok "Done?" || return 1
   [ "$ok" = y ] || return 1
-  : > "$d/.bvk_linked"
+  : > "$d/.bvk_authorized"
   return 0
 }
 
-# _clasp_op_prepare OP → _CL_OP = the account's own folder of the operation, created and pushed once (again when the template changed)
+# _clasp_op_prepare OP → _CL_OP = the account's own folder of the operation: script created, pushed, deployed as a web app and
+# authorized once; pushed again when the template changed (the /dev link always runs the latest pushed code)
 _clasp_op_prepare() {
-  local op="$1" d="$_CL_DIR/$1" m c h new=0
+  local op="$1" d="$_CL_DIR/$1" m c h hm out id
   m="$(_clasp_file "$op" "bashbasicsbyvk_clasp_${op}_appsscript.json")" && c="$(_clasp_file "$op" "bashbasicsbyvk_clasp_${op}_code.gs")" \
     || { echo "❌ The files of clasp operation '$op' are missing (reinstall bashbasicsbyvk)."; return 1; }
   mkdir -p "$d"; _CL_OP="$d"
-  h="$(cat "$m" "$c" | cksum)"
-  if [ -s "$d/.clasp.json" ] && [ -f "$d/.bvk_linked" ] && [ "$(cat "$d/.bvk_pushed" 2>/dev/null)" = "$h" ]; then return 0; fi
-  cp -f "$m" "$d/appsscript.json" && cp -f "$c" "$d/Code.gs" || return 1
-  if [ ! -s "$d/.clasp.json" ]; then
-    echo "🔧 Making the Apps Script '$op' in your Google account (once)…"
-    _clasp_cli "$d" create-script --type standalone --title "bashbasicsbyvk $op" \
-      || _clasp_cli "$d" create --type standalone --title "bashbasicsbyvk $op" \
-      || { echo "❌ clasp could not create the script. Is the Apps Script API on?  https://script.google.com/home/usersettings"; return 1; }
-    new=1
+  h="$(cat "$m" "$c" | cksum)"; hm="$(cksum < "$m")"
+  if [ -s "$d/.clasp.json" ] && [ -s "$d/.bvk_deploy" ] && [ "$(cat "$d/.bvk_pushed" 2>/dev/null)" = "$h" ] && [ -f "$d/.bvk_authorized" ]; then return 0; fi
+  if [ "$(cat "$d/.bvk_scopes" 2>/dev/null)" != "$hm" ]; then rm -f "$d/.bvk_authorized"; fi      # a changed manifest may ask for a new permission
+  if [ "$(cat "$d/.bvk_pushed" 2>/dev/null)" != "$h" ] || [ ! -s "$d/.clasp.json" ]; then
+    cp -f "$m" "$d/appsscript.json" && cp -f "$c" "$d/Code.gs" || return 1
+    if [ ! -s "$d/.clasp.json" ]; then
+      echo "🔧 Making the Apps Script '$op' in your Google account (once)…"
+      _clasp_cli "$d" create-script --type standalone --title "bashbasicsbyvk $op" \
+        || _clasp_cli "$d" create --type standalone --title "bashbasicsbyvk $op" \
+        || { echo "❌ clasp could not create the script. Is the Apps Script API on?  https://script.google.com/home/usersettings"; return 1; }
+    fi
+    _clasp_cli "$d" push --force || { echo "❌ clasp could not upload the code."; return 1; }
+    printf '%s' "$h" > "$d/.bvk_pushed"; printf '%s' "$hm" > "$d/.bvk_scopes"
   fi
-  _clasp_project_info
-  [ -n "$_CL_PID" ] && python3 "$(_clasp_tool)" project "$d/.clasp.json" "$_CL_PID"
-  _clasp_cli "$d" push --force || { echo "❌ clasp could not upload the code."; return 1; }
-  printf '%s' "$h" > "$d/.bvk_pushed"
-  [ -f "$d/.bvk_linked" ] || _clasp_link_guide "$d" || return 1
+  if [ ! -s "$d/.bvk_deploy" ]; then
+    out="$(_clasp_cli "$d" deploy --description "bashbasicsbyvk $op" 2>&1)"
+    id="$(grep -oE 'AKfycb[A-Za-z0-9_-]+' <<<"$out" | head -1)"
+    [ -n "$id" ] || { echo "❌ clasp could not deploy the script as a web app:"; head -c 400 <<<"$out"; echo; return 1; }
+    printf '%s' "$id" > "$d/.bvk_deploy"
+  fi
+  [ -f "$d/.bvk_authorized" ] || _clasp_authorize "$d" || return 1
   return 0
 }
 
@@ -211,37 +174,35 @@ _clasp_ready() {
   return 0
 }
 
-# _clasp_run OP FUNCTION PARAMS-JSON → rc 0: _CL_TMP/stat hits.tsv errors.tsv skipped.tsv are filled · rc 1: the reason is printed
+# _clasp_run OP REQUEST-JSON → rc 0: _CL_TMP/stat hits.tsv errors.tsv skipped.tsv are filled · rc 1: the reason is printed
 _clasp_run() {
-  local fn="$2" params="$3" try rc api short err
+  local op="$1" req="$2" try code rc tool
+  tool="$(_clasp_tool)"
   _clasp_tmp
+  printf '%s' "$req" > "$_CL_TMP/req.json"
   for try in 1 2; do
     : > "$_CL_TMP/stat"
-    _clasp_cli "$_CL_OP" run-function "$fn" --params "$params" > "$_CL_TMP/run.out" 2> "$_CL_TMP/run.err"
-    python3 "$(_clasp_tool)" parse "$_CL_TMP/run.out" "$_CL_TMP"; rc=$?
-    if [ "$rc" -eq 0 ] && grep -qx 'ok=1' "$_CL_TMP/stat"; then return 0; fi
-    if grep -qx 'error=api_disabled' "$_CL_TMP/stat" && [ "$try" -eq 1 ]; then
-      api="$(sed -n 's/^api=//p' "$_CL_TMP/stat")"; short="${api%%.*}"
-      echo "🔧 Switching on the Google API '$api' for the Cloud project…"
-      _clasp_cli "$_CL_OP" enable-api "$api" >/dev/null 2>&1 || _clasp_cli "$_CL_OP" enable-api "$short" >/dev/null 2>&1 \
-        || { _clasp_project_info; echo "❗ Could not switch it on by itself: https://console.cloud.google.com/apis/library/$api?project=$_CL_PID"; return 1; }
-      continue
+    code="$(python3 "$tool" call --auth "$_CL_HOME/.clasprc.json" --url "https://script.google.com/macros/s/$(cat "$_CL_OP/.bvk_deploy")/dev" \
+            --body "$_CL_TMP/req.json" --out "$_CL_TMP/run.out" 2> "$_CL_TMP/run.err")"; rc=$?
+    if [ "$rc" -eq 0 ] && python3 "$tool" parse "$_CL_TMP/run.out" "$_CL_TMP" && grep -qx 'ok=1' "$_CL_TMP/stat"; then return 0; fi
+    if grep -qx 'error=folder_not_found' "$_CL_TMP/stat"; then
+      echo "❌ That folder was not found in Google Drive (renamed or moved just now? press rf and try again)."; return 1
+    fi
+    [ "$rc" -eq 0 ] && grep -q '^error=' "$_CL_TMP/stat" && ! grep -qx 'error=no result came back' "$_CL_TMP/stat" \
+      && { echo "❌ The Apps Script stopped: $(sed -n 's/^error=//p' "$_CL_TMP/stat" | head -1)"; return 1; }
+    if [ "$rc" -eq 0 ] && [ "$try" -eq 1 ]; then          # HTTP answer without a result: Google shows its consent / sign-in page instead
+      rm -f "$_CL_OP/.bvk_authorized"
+      echo "❌ Google did not run the script (HTTP $code): it needs its one-time permission."
+      _clasp_authorize "$_CL_OP" && continue
+      return 1
     fi
     break
   done
-  err="$(cat "$_CL_TMP/run.err" "$_CL_TMP/run.out" 2>/dev/null)"
-  if grep -qx 'error=folder_not_found' "$_CL_TMP/stat"; then
-    echo "❌ That folder was not found in Google Drive (renamed or moved just now? press rf and try again)."
-  elif grep -qiE 'entity was not found|Requested entity' <<<"$err"; then
-    rm -f "$_CL_OP/.bvk_linked"
-    echo "❌ Google cannot find the script for this Cloud project: it is not linked yet (or the Apps Script API is off)."
-    _clasp_link_guide "$_CL_OP" && echo "   Try the same command again."
-  elif grep -qiE 'insufficient|scope|PERMISSION_DENIED|invalid_grant|unauthor' <<<"$err"; then
-    rm -f "$_CL_DIR/login.scopes"
-    echo "❌ Google refused the sign-in (expired or missing permission). Run the same command again: it signs in once more."
+  if [ "$rc" -ne 0 ]; then
+    echo "❌ Could not reach the script: $(head -c 200 "$_CL_TMP/run.err")"
+    [ "$rc" -eq 2 ] && echo "   Sign in again: remove ~/.bashbasicsbyvk/clasp/accounts/$_CL_PROFILE/home and repeat the command."
   else
-    echo "❌ The Apps Script did not return a result.$(grep -x 'error=.*' "$_CL_TMP/stat" | head -1 | sed 's/^error=/ /')"
-    head -c 400 <<<"$err"; echo
+    echo "❌ The Apps Script did not return a result (HTTP $code). If Google refused the sign-in token, sign in again (remove ~/.bashbasicsbyvk/clasp/accounts/$_CL_PROFILE/home)."
   fi
   return 1
 }

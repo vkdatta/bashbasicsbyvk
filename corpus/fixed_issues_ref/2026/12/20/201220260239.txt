@@ -1,0 +1,23 @@
+1. ISSUE IN BRIEF
+In a many-of-many choice box opened from the Find menu (the new "which kinds of files" question), typing d showed "d -> not available here, Enter will cancel" while the footer offered d) Done.
+
+HOW DID YOU DEBUG
+Read _bc_cmd (choose.sh), _st_run and _st_hint_text (settings_ui.sh) and _cm_hint. The box handles d itself (its cmd_fn runs before the map gate), but the suggestion row asks only the command map of the menu below, and find.map blocks d. Verified by reading only; not run in a live terminal.
+
+CAUSE
+The suggestion row ignored the keys a screen declares itself (its cmd_fn --cc list), so a key the screen handles was reported as blocked by the map.
+
+FIX
+settings_ui.sh: new _st_own_key_hint; _st_hint_text asks it before _cm_hint, so a key the screen declares shows that screen's description. Applies to every _st_run screen whose cmd_fn answers --cc.
+
+2. ISSUE IN BRIEF
+Apps Script sign-in asked for a Google OAuth client file and a Cloud project link (clasp run-function). It now uses the plain clasp login and a web app deployed to run as the signed-in account (access: only that account), called with clasp's own token.
+
+HOW DID YOU DEBUG
+Read the clasp and Apps Script web app documentation (web app, executeAs USER_DEPLOYING, access MYSELF, /dev link runs the latest pushed code, bearer token). Rewrote the Apps Script to Google's built-in services only (no API to switch on in a Cloud project) and ran it in node against mocked DriveApp, DocumentApp, SpreadsheetApp, SlidesApp: flat and recursive, kinds, plain, any case, regex groups, whole words, one chosen file, wrong folder, bad regex. Ran the helper's call against a local fake server that redirects a POST like Apps Script does. Ran the bootstrapper against a fake clasp with two Drive profiles and a re-authorised one. NOT run against Google: the real clasp login/create-script/push/deploy, the real web app call, and whether clasp's login token is accepted by an "only myself" web app are unverified.
+
+CAUSE
+Wanted change: run-function needs an OAuth client and a script linked to the client's Cloud project, which the owner does not want.
+
+FIX
+bashbasicsbyvk_clasp.sh: _clasp_signin = clasp login; _clasp_op_prepare creates, pushes and deploys the script (deployment id kept) and asks for the one-time authorization link; _clasp_run posts through bashbasicsbyvk_clasp_tool.py call. appsscript.json: webapp executeAs USER_DEPLOYING, access MYSELF. The code is now doPost/doGet over built-in services; speed is one file at a time (a run stops cleanly after 5 minutes and says partial).

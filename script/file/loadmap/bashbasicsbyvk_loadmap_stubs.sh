@@ -444,6 +444,7 @@ _st_tty_cooked() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_tty_cooked "$@"; }
 _st_draw() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_draw "$@"; }
 _st_deep_on() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_deep_on "$@"; }
 _st_fq_sync() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_fq_sync "$@"; }
+_st_own_key_hint() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_own_key_hint "$@"; }
 _st_hint_text() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_hint_text "$@"; }
 _st_wipe() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_wipe "$@"; }
 _st_ftr_hit() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_ftr_hit "$@"; }
@@ -1428,7 +1429,6 @@ _gd_info() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_info "$@"; }
 handle_gd_cmd() { _lm_stub bashbasicsbyvk_gdrive.sh handle_gd_cmd "$@"; }
 _clasp_file() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_file "$@"; }
 _clasp_tool() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_tool "$@"; }
-_clasp_manifests() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_manifests "$@"; }
 _clasp_tmp() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_tmp "$@"; }
 _clasp_cleanup() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_cleanup "$@"; }
 _clasp_cli() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_cli "$@"; }
@@ -1436,11 +1436,9 @@ _clasp_account() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_account "$@"; }
 _clasp_drive_fp() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_drive_fp "$@"; }
 _clasp_identity() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_identity "$@"; }
 _clasp_node_ok() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_node_ok "$@"; }
-_clasp_creds() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_creds "$@"; }
-_clasp_project_info() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_project_info "$@"; }
 _clasp_signin() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_signin "$@"; }
 _clasp_email() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_email "$@"; }
-_clasp_link_guide() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_link_guide "$@"; }
+_clasp_authorize() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_authorize "$@"; }
 _clasp_op_prepare() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_op_prepare "$@"; }
 _clasp_ready() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_ready "$@"; }
 _clasp_run() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_run "$@"; }

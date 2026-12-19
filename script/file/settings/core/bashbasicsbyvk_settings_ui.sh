@@ -325,6 +325,17 @@ _st_deep_on() { [ "${_st_choice:-0}" != 1 ] && declare -F st_deep_search >/dev/n
 # the live filter text for what is typed (a local of _st_run): "=text" filters the rows as you type; "==text" only collects the text, Enter searches all screens
 _st_fq_sync() { if [[ "$buf" == ==* ]] && _st_deep_on; then fq=""; else fq="${buf:1}"; fi; }
 
+# _st_own_key_hint WORD → 0 and _ST_HINT when the screen's own cmd_fn declares WORD (its "--cc" list: key|description|...).  The footer prints those
+# keys, so the suggestion row must agree with it (it said "d -> not available here" under a footer that offers d) Done: the map of the menu
+# below blocks d, but the screen's own key wins, as _st_run already acts on it).
+_st_own_key_hint() {
+  local k d
+  while IFS='|' read -r k d _; do
+    [ "$k" = "$1" ] && { _ST_HINT="$1  →  $d"; return 0; }
+  done < <("$cmdfn" --cc 2>/dev/null)
+  return 1
+}
+
 # The suggestion row of EVERY Settings / Home style screen (what the typed text would do).  Same engine as the main menu's
 # row (_cm_hint: command map of the screen that owns this prompt), plus the two things only a list screen knows:
 # a typed row number ("Enter -> open <row>") and the = filter.  -> _ST_HINT ("" = nothing to say, the row stays blank)
@@ -342,6 +353,8 @@ _st_hint_text() {   # $1 typed text  $2 columns
   elif [[ "$b" =~ ^[0-9]+$ ]] && (( ${#b} < 9 )); then
     k=$(( 10#$b ))
     if (( k >= 1 && k <= ${_st_cnt:-0} )) && [ -n "${_st_nrow[$k]+x}" ]; then case "${_st_kind[${_st_nrow[$k]}]}" in t|r|p) if [ "${_st_choice:-0}" = 1 ]; then _ST_HINT="Enter  →  choose  ${_st_lbl[${_st_nrow[$k]}]}"; else _ST_HINT="Enter  →  switch  ${_st_lbl[${_st_nrow[$k]}]}"; fi ;; *) _ST_HINT="Enter  →  open  ${_st_lbl[${_st_nrow[$k]}]}" ;; esac; else _ST_HINT="no row $k here  (1-${_st_cnt:-0})"; fi
+  elif [ -n "${cmdfn:-}" ] && _st_own_key_hint "$b"; then
+    :                                           # a key the screen itself declares (d) Done in a many-of-many box) beats the map's answer
   elif declare -F _cm_hint >/dev/null 2>&1; then
     declare -F _cm_ctx_find >/dev/null 2>&1 && _cm_ctx_find
     _cm_hint "$b" menu; _ST_HINT="$_hint_want"
