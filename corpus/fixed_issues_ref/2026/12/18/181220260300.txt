@@ -36,3 +36,16 @@ CAUSE
 
 FIX
 viewport.sh: declare -gA _VP_NUMBERED (no reset). browse.sh: new _bvk_cd_apply (record in Recents, set the target, builtin cd into the folder) used by _bvk_cd_shell and _bvk_cd_inplace. The cd path row stays the same; q still lands there.
+
+=== BB-181220260300-4
+ISSUE IN BRIEF
+sw (Switch) took 1.9 s on the phone to open; 1.5 s of it was "draw: header + footer layout". About half of that time is gone; it is not yet at the 200 ms the owner wants.
+
+HOW DID YOU DEBUG
+loadtime on the phone, then the same screen in a pty here (586 ms, same shape). Timestamps around the header, footer and advert memo, then an xtrace aggregated by function. Found: the command list of the menu was worked out twice on the first draw (key contains the number of loaded definitions, which changes while the list is built, so the footer's subshell missed and recomputed); _cm_resolve called _cm_match once per table entry; the table of a map was rebuilt about ten times, each walking the whole main map with a quadratic duplicate check; the Settings description table was loaded with one read per line (35 ms). Measured after each change (586 -> 280 ms).
+
+CAUSE
+Repeated work on the first draw of every menu: duplicate memo, function call per table entry, table rebuilds, per-line read.
+
+FIX
+advert.sh _ad_map_memo also stores the list under the key valid after loading; cmdmap.sh _cm_resolve inlines the match, _cm_table_build keeps a per-map cache (_CM_TBL_CACHE, dropped when a map is parsed) and uses an associative array for duplicates; settings_desc.sh _st_desc_load uses mapfile + parameter expansion (35 -> 5 ms; same table, verified by dumping both). Side find: three Animation| lines had a literal \t instead of a tab, so those descriptions never showed; fixed. No timing test was added (wall-clock asserts are flaky); the static and pty suites show no new failure against the untouched tree.

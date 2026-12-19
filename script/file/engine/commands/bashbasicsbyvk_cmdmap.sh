@@ -171,6 +171,7 @@ _cm_parse_map() {   # $1 file  $2 = head (directives only, stop at the first wir
   _CM_MAP_KIND["$map"]="$kind"; _CM_MAP_BACK["$map"]="$back"
   _CM_MAP_PARENT["$map"]="$parent"; _CM_MAP_FILE["$map"]="$f"
   _CM_MAP_LINES["$map"]="$lines"
+  _CM_TBL_CACHE=(); _CM_TBL_MAP=""      # a (re)parsed map changes every table built from it
   case " ${_CM_MAP_NAMES[*]} " in *" $map "*) ;; *) _CM_MAP_NAMES+=("$map") ;; esac
   [ -n "$fn" ] && _CM_MAP_FUNC["$fn"]="$map"
   return 0
@@ -217,25 +218,41 @@ _CM_TBL_MAP=""
 _cm_ensure() { [ -n "${_CM_MAP_PENDING[$1]+x}" ] && _cm_parse_map "${_CM_MAP_PENDING[$1]}"; return 0; }
 _cm_ensure_all() { local m; for m in "${!_CM_MAP_PENDING[@]}"; do _cm_ensure "$m"; done; }
 
+# The table of a map is worked out once and kept (_CM_TBL_CACHE, the five columns joined by US): the first draw of a menu asks for the same two or three
+# tables ten times (the advert memo swaps tables and puts them back) and every build walks the whole main map.  A map that is parsed (again) drops the cache.
+declare -gA _CM_TBL_CACHE=()
 _cm_table_build() {   # $1 = map
   [ "$_CM_TBL_MAP" = "$1" ] && return 0
   _CM_TBL_MAP="$1"
+  local _us=$'\x1f'
+  if [ -n "${_CM_TBL_CACHE[$1]+x}" ]; then
+    local _c="${_CM_TBL_CACHE[$1]}" _a _b _d _e _f
+    { IFS=$'\x1e' read -r _a _b _d _e _f <<< "$_c"; } 2>/dev/null
+    IFS="$_us" read -r -a _ct_key <<< "$_a"; IFS="$_us" read -r -a _ct_kind <<< "$_b"; IFS="$_us" read -r -a _ct_tgt <<< "$_d"
+    IFS="$_us" read -r -a _ct_map <<< "$_e"; IFS="$_us" read -r -a _ct_impl <<< "$_f"
+    return 0
+  fi
   _ct_key=(); _ct_kind=(); _ct_tgt=(); _ct_map=(); _ct_impl=()
-  local m="$1" depth=0 line key kd tgt rest seen=$'\n' lc
+  local m="$1" depth=0 line key kd tgt rest lc
+  local -A seen=()
   while [ -n "$m" ] && [ "$depth" -lt 6 ]; do
     _cm_ensure "$m"
     while IFS= read -r line; do
       [ -z "$line" ] && continue
       key="${line%%|*}"; rest="${line#*|}"; kd="${rest%%|*}"; rest="${rest#*|}"; tgt="${rest%%|*}"
       lc="${key,,}|$kd"
-      case "$seen" in *$'\n'"$lc"$'\n'*) continue ;; esac
-      seen+="$lc"$'\n'
+      [ -n "${seen["$lc"]+x}" ] && continue
+      seen["$lc"]=1
       _ct_key+=("${key,,}"); _ct_kind+=("$kd"); _ct_tgt+=("$tgt"); _ct_map+=("$m")
       [ "$depth" -gt 0 ] && _ct_impl+=(1) || _ct_impl+=(0)
     done <<< "${_CM_MAP_LINES[$m]-}"
     m="${_CM_MAP_PARENT[$m]-}"; [ "$m" = "$1" ] && break
     depth=$(( depth + 1 ))
   done
+  local _j1 _j2 _j3 _j4 _j5
+  printf -v _j1 '%s'"$_us" "${_ct_key[@]}"; printf -v _j2 '%s'"$_us" "${_ct_kind[@]}"; printf -v _j3 '%s'"$_us" "${_ct_tgt[@]}"
+  printf -v _j4 '%s'"$_us" "${_ct_map[@]}"; printf -v _j5 '%s'"$_us" "${_ct_impl[@]}"
+  _CM_TBL_CACHE[$1]="${_j1}"$'\x1e'"${_j2}"$'\x1e'"${_j3}"$'\x1e'"${_j4}"$'\x1e'"${_j5}"
   return 0
 }
 
@@ -267,9 +284,18 @@ _cm_resolve() {
     _CM_ACT=local; _CM_KEY="s-"; _CM_DESC="Select a folder itself"; _CM_EX="s-3 · s-a · s-a-1,2"; return 0
   fi
   local n=${#_ct_key[@]}
+  # the _cm_match test inlined: this loop runs for every key of a table, for every word typed and for every footer key, and a function call per
+  # entry was most of the cost of a first draw (sw: ~200 ms on a phone).  Same three kinds, same result; _cm_match below stays for the others.
+  local _k
   for (( i=0; i<n; i++ )); do
-    _cm_match "${_ct_kind[i]}" "${_ct_key[i]}" "$t" || continue
-    if [ "${#_ct_key[i]}" -gt "$bl" ]; then best=$i; bl=${#_ct_key[i]}; fi
+    _k="${_ct_key[i]}"
+    case "${_ct_kind[i]}" in
+      exact)  [[ "$t" == "$_k" ]] || continue ;;
+      prefix) [[ "$t" == "$_k"* ]] || continue ;;
+      word)   [[ "$t" == "$_k" || "$t" == "$_k "* || "$t" == "$_k."* ]] || continue ;;
+      *)      continue ;;
+    esac
+    if [ "${#_k}" -gt "$bl" ]; then best=$i; bl=${#_k}; fi
   done
   # "u" typed into a text prompt (a question inside a flow) is ALWAYS "go back" — the one rule the guide
   # promises everywhere. A map's own "u" (Up one folder, Up) is about the LIST, never about a question.

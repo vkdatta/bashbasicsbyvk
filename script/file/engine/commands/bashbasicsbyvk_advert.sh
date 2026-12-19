@@ -156,6 +156,10 @@ _ad_map_memo() {
     _CM_MAP="$sv_map"; _CM_TBL_MAP=""
     [ -n "$sv_tbl" ] && _cm_table_build "$sv_tbl"
     _AD_MAPMEMO[$memo_key]="$memo"
+    # building the table LOADS the commands files, so the number of definitions in the key above is already stale: the footer (a subshell that
+    # asks again with the new number) would miss, and work the whole list out a second time on every first draw of a menu (sw: ~200 ms x3 on a phone).
+    # Keep the list under the key that is valid NOW as well.
+    local _k2="$1|${2:-}|${3:-menu}|${4:-}|${#_CM_DEF[@]}"; _AD_MAPMEMO[$_k2]="$memo"; _AD_MEMOKEY="$_k2"
   fi
 }
 _ad_map_warm() {                      # the PARENT shell, before a footer is drawn in a subshell: work the list out here so it is kept

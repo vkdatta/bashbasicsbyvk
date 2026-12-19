@@ -355,6 +355,7 @@ _st_wipe() {
   (( prev > 1 )) && builtin printf '\r\033[%dA' $(( prev - 1 ))
   builtin printf '\r\033[J'
   prev=0
+  _ST_LIVE=0                                   # the block is gone: whatever a handler prints now is safe (the redraw comes below it)
 }
 
 # WHERE the footer cells are (the engine's _ED_FTR_HIT; shares the locals of _st_run): footer 2 is the row above the suggestion, footer 1 the one above it.
@@ -425,7 +426,7 @@ _st_wheel() {
 # do what the highlighted row says (called from _st_run; shares its locals)
 _st_activate() {
   case "${_st_kind[$cur]}" in
-    t|r|p) "$act" "$cur" toggle ;;
+    t|r|p) _ST_LIVE=1; "$act" "$cur" toggle; _ST_LIVE=0 ;;      # the block stays on screen: a note must not be printed under it (→ _st_note)
     a)
       # actions may ask questions / open a sub-screen: wipe the block first
       _st_wipe
@@ -596,7 +597,7 @@ _st_nav() {           # a named key that is not an editing key
       if (( ${#_st_tab_labels[@]} > 1 )); then
         _st_tab_step "$([ "$1" = right ] && echo 1 || echo -1)"; cur=-1; top=0; buf=""; navbuf=0; need=1; return 0
       fi
-      (( cur >= 0 )) && _st_selectable "$cur" && { _lt_enter "$1" "${_st_lbl[$cur]}"; "$act" "$cur" "$1"; } ;;
+      (( cur >= 0 )) && _st_selectable "$cur" && case "${_st_kind[$cur]}" in t|r|p) true ;; *) false ;; esac && { _lt_enter "$1" "${_st_lbl[$cur]}"; _ST_LIVE=1; "$act" "$cur" "$1"; _ST_LIVE=0; } ;;
   esac
   return 0
 }
@@ -757,14 +758,27 @@ _st_run() {
 _st_ask() {
   local p="$1" cur="${2:-}"
   [ -n "$cur" ] && p="$p [now: $cur]"
+  # A switch row (t / r / p) that asks a question (the "Custom" row of a duration list) runs with the block still on screen: the question would be
+  # typed on the Select: row and the answer's Enter would push everything one row down.  Wipe the block first, exactly like an "a" row does.
+  local _live=0 _rc=0
+  if [ "${_ST_LIVE:-0}" = 1 ]; then _live=1; _st_wipe; _st_tty_cooked; fi
   _bvk_read _st_in "  $p  (u = back): "
+  (( _live )) && _st_tty_raw
   _st_in="${_st_in%$'\r'}"
   case "${_st_in,,}" in
-    u|"") return 1 ;;
-    q) _st_quit=1; return 1 ;;
+    u|"") _rc=1 ;;
+    q) _st_quit=1; _rc=1 ;;
   esac
-  return 0
+  return $_rc
 }
 
 # short one-line note under the menu (printed once, scrolls away naturally)
-_st_note() { [ "${_SL_WANT:-0}" = 1 ] && _sl_pulse; builtin printf '  %s\n' "$1"; }
+# While a row is switched in place (_ST_LIVE=1: Enter / Space / ← → on a toggle, radio or pick row) the block is still on screen and the cursor sits on
+# its Select: row.  A printed line would push the cursor one row down, the next redraw (it moves up exactly $prev rows) would start one row too low
+# and the whole menu would creep one line down on EVERY switch.  So the note goes to the suggestion row instead (_st_msg, shown by the redraw, gone at
+# the next key), exactly like the other notices of this screen (→ R21).
+_ST_LIVE=0
+_st_note() {
+  if [ "${_ST_LIVE:-0}" = 1 ]; then _st_msg="${1# }"; _st_msg="${_st_msg# }"; return 0; fi
+  [ "${_SL_WANT:-0}" = 1 ] && _sl_pulse; builtin printf '  %s\n' "$1"
+}

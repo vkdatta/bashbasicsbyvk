@@ -14,8 +14,9 @@ _ST_DESC_LOADED=0
 _st_desc_load() {
   (( _ST_DESC_LOADED )) && return 0
   _ST_DESC_LOADED=1
-  local k t
-  while IFS=$'\t' builtin read -r k t; do [ -n "$k" ] && _ST_DESC["$k"]="$t"; done <<'BVK_DESC_EOF'
+  local k l _sd_t=$'\t'; local -a _sd_l=()
+  # mapfile + parameter expansion: one builtin read per line was the cost (a first draw of any tabbed screen, ~100 ms on a phone)
+  mapfile -t _sd_l <<'BVK_DESC_EOF'
 Settings|*	This is the control room of the program. Every item below opens a smaller screen where you can change how the program looks, what it hides, how it sorts things and how it behaves when it talks to the cloud. Nothing here changes your files. Choices are saved the moment you make them and are remembered the next time you start the program. Move with the arrow keys or type a number and press Enter to open an item; type u to go back one step, or q to leave Settings completely.
 Settings|display	Everything about how your list of files looks on the screen: whether files whose names start with a dot are visible, the order they are listed in, which extra details are written after each name, how files are grouped, how many items count as a big folder, and whether you can use mouse or touch. Open this if the list looks wrong, too crowded, or hard to read. None of these options changes, moves or deletes any of your files.
 Settings|filters	Two helpers that narrow a long list down to the few items you care about. The Display filter hides every item that does not match a rule you write. The Search filter is the quick search you start by typing an equals sign. Open this screen to decide how strict those searches are and whether the Display filter should be remembered. Filters only change what you see on the screen, never the files themselves.
@@ -99,9 +100,9 @@ Group by|date	Group the items by exact day. Perfect for photos or notes made dai
 Big-folder limit|*	When a folder holds more items than this number, the program shows short groups instead of the whole list, which keeps the screen fast and readable. You can change the number or put it back to the usual value of 200.
 Big-folder limit|set	Type a new number of items. Pick a larger value if your phone is fast and you like to see everything at once, or a smaller value if long lists are slow or tiring to scroll. It must be a whole number above zero.
 Big-folder limit|reset	Put the limit back to the standard 200 items. Use it if you changed the number and the lists now feel too long or too short.
-Animation|*\tChoose how every screen in the program appears: all at once, or rolling in row by row. The choice is the same for all screens, including the file and folder lists of Transfer.
-Animation|pop\tThe whole screen appears at once. This is quick and clear and is the standard.
-Animation|carpet\tScreens roll in from the top, one row after another, the way the Transfer picker draws. Each row is built and shown as it is ready, with no pause added, so how fast it rolls depends on how fast your device builds the rows. Moving the cursor or resizing never rolls; only a freshly opened screen does.
+Animation|*	Choose how every screen in the program appears: all at once, or rolling in row by row. The choice is the same for all screens, including the file and folder lists of Transfer.
+Animation|pop	The whole screen appears at once. This is quick and clear and is the standard.
+Animation|carpet	Screens roll in from the top, one row after another, the way the Transfer picker draws. Each row is built and shown as it is ready, with no pause added, so how fast it rolls depends on how fast your device builds the rows. Moving the cursor or resizing never rolls; only a freshly opened screen does.
 Mouse / touch|*	Decide whether you can use a mouse or your finger. It only changes how you operate the program, not what it does.
 Mouse / touch|v:on	Mouse and touch work: tap or click a number to pick it, tap twice quickly to open it, and swipe or use the wheel to scroll. To select and copy text on screen you may need to hold the Shift key. Recommended for phones.
 Mouse / touch|v:off	Only the keyboard is used. Taps and clicks go back to your terminal, so selecting and copying text works in the usual way. Choose this if taps open things you did not mean to open.
@@ -500,6 +501,7 @@ Cloud Surf|1	Shares sent to you. A number opens it; r-N drops it from your list.
 GitHub|stable	Releases of this repo. Pick rows with N, 1,3-5, a (all) or a-2 (all but 2).
 GitHub|tags	Tags of this repo. Pick rows with N, 1,3-5, a (all) or a-2 (all but 2).
 BVK_DESC_EOF
+  for l in "${_sd_l[@]}"; do k="${l%%"$_sd_t"*}"; [ -n "$k" ] && { [[ "$l" == *"$_sd_t"* ]] && _ST_DESC["$k"]="${l#*"$_sd_t"}" || _ST_DESC["$k"]=""; }; done
 }
 
 # ── which text belongs to what is on the screen

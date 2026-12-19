@@ -1,0 +1,23 @@
+ISSUE IN BRIEF
+Settings: switching an option on a choice / toggle screen (e.g. Settings > Others > Overrides > File overrides) moved the whole menu one row down on every Enter or Space.
+
+HOW DID YOU DEBUG
+Read the screen recording, then reproduced it in a pty (PtyApp, vt.py, 60x24): the title row went 1,2,3,4,5 on successive Enters while arrow keys did not move it. Read _st_draw (redraw moves up exactly prev-1 rows from the Select: row), _st_activate, _st_ch_act. Re-ran the same pty script after the fix: the title stays on row 1. Static suite run once after delivery.
+
+CAUSE
+_st_ch_act (and other row handlers) call _st_note, which printed "  <note>\n" under the live block. The newline pushed the cursor one row below Select:, so the next redraw (cursor-up prev-1) began one row too low and left the old top blank row behind (R21).
+
+FIX
+bashbasicsbyvk_settings_ui.sh: _ST_LIVE=1 around the act call in _st_activate (t|r|p rows) and in _st_nav (left/right); _st_note puts the text into _st_msg (the suggestion row, cleared at the next key) while _ST_LIVE=1 and prints as before otherwise. One choke point, so every Settings screen with a note on a switched row is fixed.
+
+2. (follow-up audit, same task) ISSUE IN BRIEF
+Same family elsewhere: a switch row (t / r / p) whose handler asks a question (_st_ask: the "Custom" row of the Nuke time / keep time / Transfers / Colors lists when the current value is custom) read the answer on the live block's Select: row; Left / Right on an "a" row opened its sub-screen over the live block.
+
+HOW DID YOU DEBUG
+Crawled every Settings screen in a pty (329 Enter / number presses, 55 screens) measuring the blank rows above each title before and after every action; the unfixed code derails at Colors (Background color), the fixed code shows no growth anywhere.
+
+CAUSE
+Only "a" rows wipe the block before the handler runs; t / r / p rows run with it on screen, so any prompt or printed line moved the cursor off the Select: row.
+
+FIX
+bashbasicsbyvk_settings_ui.sh: _st_wipe clears _ST_LIVE; _st_ask wipes + cooks the tty first when _ST_LIVE=1 and raws it again after; Left / Right act only on t / r / p rows.
