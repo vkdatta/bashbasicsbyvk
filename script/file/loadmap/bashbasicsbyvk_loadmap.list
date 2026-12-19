@@ -208,6 +208,11 @@ bashbasicsbyvk_fav_lib.py|||python helper, run as a process
 bashbasicsbyvk_track_lib.py|||python helper of the local daemon, run as a process (the twin of bashbasicsbyvk_track.sh)
 bashbasicsbyvk_find.map|||command-map wiring, read as data
 bashbasicsbyvk_results.map|||command-map wiring, read as data
+bashbasicsbyvk_clasp.sh|||clasp bootstrapper: installs clasp just in time and runs Apps Script as the Google account of the open Drive (one account folder per Drive profile)
+bashbasicsbyvk_clasp_findreplace.sh|||clasp operation find & replace: the questions and results of f inside an open Google Drive
+bashbasicsbyvk_clasp_tool.py|||python helper of the clasp operations, run as a process
+bashbasicsbyvk_clasp_findreplace_appsscript.json|||clasp operation find & replace: the Apps Script manifest, copied per account, read as data
+bashbasicsbyvk_clasp_findreplace_code.gs|||clasp operation find & replace: the Apps Script code, pushed per account, read as data
 bashbasicsbyvk_findrep|||tool, run as its own process
 bashbasicsbyvk_fx.map|||command-map wiring, read as data
 bashbasicsbyvk_gd|||tool, run as its own process

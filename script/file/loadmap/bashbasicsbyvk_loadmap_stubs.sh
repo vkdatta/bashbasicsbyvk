@@ -47,6 +47,7 @@ _LM_NEEDS[bashbasicsbyvk_xui.sh]="bashbasicsbyvk_switch.sh bashbasicsbyvk_functi
 _LM_NEEDS[bashbasicsbyvk_rbam.sh]="bashbasicsbyvk_tabmenu.sh"
 _LM_NEEDS[bashbasicsbyvk_csurf.sh]="bashbasicsbyvk_tabmenu.sh"
 _LM_NEEDS[bashbasicsbyvk_gdrive.sh]="bashbasicsbyvk_run.sh bashbasicsbyvk_transfer.sh bashbasicsbyvk_carry.sh bashbasicsbyvk_staging_helpers.sh bashbasicsbyvk_staging_archive.sh bashbasicsbyvk_staging_buffer.sh bashbasicsbyvk_staging_upload.sh bashbasicsbyvk_staging_ux.sh"
+_LM_NEEDS[bashbasicsbyvk_clasp_findreplace.sh]="bashbasicsbyvk_findrun.sh bashbasicsbyvk_results.sh"
 _LM_NEEDS[bashbasicsbyvk_exclude.sh]="bashbasicsbyvk_track.sh bashbasicsbyvk_tabmenu.sh"
 _LM_NEEDS[bashbasicsbyvk_wf.sh]="bashbasicsbyvk_xlr8.sh"
 _LM_WITH[bashbasicsbyvk_functions.sh]="bashbasicsbyvk_adf_rename_csv.sh bashbasicsbyvk_adf_move_csv.sh bashbasicsbyvk_adf_copy_csv.sh bashbasicsbyvk_adf_shortcut_csv.sh bashbasicsbyvk_adf_upload_csv.sh bashbasicsbyvk_adf_map_csv.sh bashbasicsbyvk_adf_bookmark_csv.sh bashbasicsbyvk_adf_delete_common.sh bashbasicsbyvk_adf_delete_ext.sh bashbasicsbyvk_adf_delete_date.sh bashbasicsbyvk_adf_zip_csv.sh bashbasicsbyvk_adf_unzip_csv.sh bashbasicsbyvk_adf_delete_csv.sh bashbasicsbyvk_adf_upload_text_csv.sh bashbasicsbyvk_adf_import_link.sh bashbasicsbyvk_adf_selection.sh bashbasicsbyvk_adf_selected.sh bashbasicsbyvk_adf_filter.sh bashbasicsbyvk_adf_gdrive.sh bashbasicsbyvk_adf_cfwp.sh bashbasicsbyvk_adf_github.sh bashbasicsbyvk_adf_cloudshell.sh"
@@ -1425,6 +1426,33 @@ _gd_strip_pointers() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_strip_pointers "$@"
 _gd_export_cmd() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_export_cmd "$@"; }
 _gd_info() { _lm_stub bashbasicsbyvk_gdrive.sh _gd_info "$@"; }
 handle_gd_cmd() { _lm_stub bashbasicsbyvk_gdrive.sh handle_gd_cmd "$@"; }
+_clasp_file() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_file "$@"; }
+_clasp_tool() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_tool "$@"; }
+_clasp_manifests() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_manifests "$@"; }
+_clasp_tmp() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_tmp "$@"; }
+_clasp_cleanup() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_cleanup "$@"; }
+_clasp_cli() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_cli "$@"; }
+_clasp_account() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_account "$@"; }
+_clasp_drive_fp() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_drive_fp "$@"; }
+_clasp_identity() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_identity "$@"; }
+_clasp_node_ok() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_node_ok "$@"; }
+_clasp_creds() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_creds "$@"; }
+_clasp_project_info() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_project_info "$@"; }
+_clasp_signin() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_signin "$@"; }
+_clasp_email() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_email "$@"; }
+_clasp_link_guide() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_link_guide "$@"; }
+_clasp_op_prepare() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_op_prepare "$@"; }
+_clasp_ready() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_ready "$@"; }
+_clasp_run() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_run "$@"; }
+_clasp_fr_flow() { _lm_stub bashbasicsbyvk_clasp_findreplace.sh _clasp_fr_flow "$@"; }
+_clasp_fr_step_kinds() { _lm_stub bashbasicsbyvk_clasp_findreplace.sh _clasp_fr_step_kinds "$@"; }
+_clasp_fr_exec() { _lm_stub bashbasicsbyvk_clasp_findreplace.sh _clasp_fr_exec "$@"; }
+_clasp_fr_load() { _lm_stub bashbasicsbyvk_clasp_findreplace.sh _clasp_fr_load "$@"; }
+_clasp_fr_summary() { _lm_stub bashbasicsbyvk_clasp_findreplace.sh _clasp_fr_summary "$@"; }
+_clasp_fr_results_fill() { _lm_stub bashbasicsbyvk_clasp_findreplace.sh _clasp_fr_results_fill "$@"; }
+_clasp_fr_notes() { _lm_stub bashbasicsbyvk_clasp_findreplace.sh _clasp_fr_notes "$@"; }
+_clasp_fr_step_results() { _lm_stub bashbasicsbyvk_clasp_findreplace.sh _clasp_fr_step_results "$@"; }
+_clasp_fr_step_preview() { _lm_stub bashbasicsbyvk_clasp_findreplace.sh _clasp_fr_step_preview "$@"; }
 _pf_kind() { _lm_stub bashbasicsbyvk_pickfilter.sh _pf_kind "$@"; }
 _pf_has() { _lm_stub bashbasicsbyvk_pickfilter.sh _pf_has "$@"; }
 _pf_parse() { _lm_stub bashbasicsbyvk_pickfilter.sh _pf_parse "$@"; }

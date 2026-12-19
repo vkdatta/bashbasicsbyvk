@@ -34,7 +34,8 @@ _find_csv_write_counts() {
 #  Find menu  (f)
 #     1 Find in names · 2 Find in contents · 3 Find in names and contents
 #     4 Find & replace in names · 5 … in contents · 6 … in names and contents
-#  All the work is done by the engine (bashbasicsbyvk_findrun.sh).  Every choice that can go more than one way is a SETTING
+#  All the work is done by the engine (bashbasicsbyvk_findrun.sh); inside an open Google Drive the contents choices (2 3 5 6) go to the clasp
+#  operation instead (script/file/clasp/findreplace/: one more question for the kinds of files, then an Apps Script in the Drive's own Google account).  Every choice that can go more than one way is a SETTING
 #  (Settings → Find & replace): match case, regex, flat / recursive, whole word, hidden files, … each one "ask every
 #  time" or fixed.  Defaults: case = ask, regex = off, depth = ask.
 
@@ -316,14 +317,18 @@ find_menu() {
       "Find file/folder names" "Find inside file contents" "Find in names and contents" \
       "Find & replace in file/folder names" "Find & replace inside file contents" "Find & replace in names and contents"
     case $? in 0) ;; 2) return 1 ;; *) return 0 ;; esac          # u = back · q = quit (flag up) · cancelled
-    case "$ftype" in
-      1) _find_search names ;;
-      2) _find_search contents ;;
-      3) _find_search both ;;
-      4) _find_replace names ;;
-      5) _find_replace contents ;;
-      6) _find_replace both ;;
-    esac
+    if [ "${_GD_ACTIVE:-0}" = 1 ] && [[ "$ftype" =~ ^[2356]$ ]]; then
+      _clasp_fr_flow "$ftype"          # inside a Google Drive the file contents are read by an Apps Script (script/file/clasp/)
+    else
+      case "$ftype" in
+        1) _find_search names ;;
+        2) _find_search contents ;;
+        3) _find_search both ;;
+        4) _find_replace names ;;
+        5) _find_replace contents ;;
+        6) _find_replace both ;;
+      esac
+    fi
     rc=$?
     _mc_unwind && { _fr_cleanup; return 1; }                      # q anywhere below: never draw the Find menu again
     [ "$rc" -eq 3 ] && continue          # u inside a flow: back to this menu

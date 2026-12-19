@@ -1,0 +1,23 @@
+1. ISSUE IN BRIEF
+Find and replace inside an open Google Drive showed no result for Google Docs, Sheets, Slides, Forms (and unread text files): in the mirror they are pointers or placeholders with no content. Inside a Drive, f now asks one more question (which kinds of files: .gdoc, .gsheet, .gslides, .gform, .txt, all other editable files) and an Apps Script runs in the Drive's own Google account over the current folder, with the hits on the normal results screen.
+
+HOW DID YOU DEBUG
+Read find.sh, findrun.sh, results.sh, gdrive.sh and the Drive mirror's file kinds (bashbasicsbyvk_gd NATIVE). Ran the Apps Script code in node against a mocked Drive/Docs/Sheets API (flat and recursive listing, plain, any case, regex with groups, whole words, one chosen file, wrong folder, bad regex); that run found that a flat search still descended into a sub-folder the listing returned, fixed. Ran the shell side against a fake clasp and rclone (two profiles, one re-authorised, changed template, API off, script not linked) and the operation wrapper against a stubbed results screen. NOT run against Google: the real clasp commands (create-script, push, run-function, enable-api) and the real Apps Script/REST behaviour are unverified.
+
+CAUSE
+Wanted feature: the local engine reads the mirror, and a Google file in the mirror is only a pointer; nothing local can read or change its text.
+
+FIX
+find.sh: find_menu sends the contents choices (2 3 5 6) to _clasp_fr_flow while a Drive is open. New folder script/file/clasp/: bashbasicsbyvk_clasp_tool.py (JSON helper), findreplace/ (the wrapper, the manifest and the Apps Script code). The loadmap has [no] lines for all of them. Names are not searched in a Drive (the local engine already renames Drive items); Multi Mutation (CSV) is not wired for a Drive yet.
+
+2. ISSUE IN BRIEF
+clasp operations need to run as the Google account of the Drive that is open, and code made for account A must never run in account B. A new bootstrapper installs clasp just in time and keeps one folder per Drive profile for the sign-in, the script and the pushed code.
+
+HOW DID YOU DEBUG
+Ran _clasp_ready and _clasp_run against a fake clasp with two Drive profiles: each got its own sign-in, script id and pushed code; every clasp call carried its own account's HOME (no stray call); a second run did nothing; a changed template only pushed; a changed rclone refresh token (profile signed in again) removed and rebuilt that profile only. Not run with the real clasp or a real Google account.
+
+CAUSE
+Wanted feature: no bootstrapper existed.
+
+FIX
+script/file/clasp/bashbasicsbyvk_clasp.sh: HOME of every clasp call = ~/.bashbasicsbyvk/clasp/accounts/<drive profile>/home; the operation's copy (appsscript.json, Code.gs) sits in accounts/<profile>/<op>/; clasp comes through the dependency engine (deps.list: D clasp, F gdrive.clasp, R12); the sign-in asks for the union of all operations' scopes, so a new operation needs a new sign-in only when it adds a scope. One-time steps Google does not allow a tool to do (an OAuth client file per machine, linking each script to its Cloud project) are shown on the first run. A new operation = a new folder script/file/clasp/<op>/ with bashbasicsbyvk_clasp_<op>_appsscript.json, _code.gs and a wrapper, plus [no] lines in the loadmap (R1 wants the prefix, clasp wants the fixed names, so the account copy is renamed).
