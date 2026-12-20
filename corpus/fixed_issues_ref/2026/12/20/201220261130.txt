@@ -1,0 +1,11 @@
+1. ISSUE IN BRIEF
+The Apps Script web app link still showed Google's "Sorry, unable to open the file at present" page, now with the test-deployment (HEAD) id too. The app no longer assumes an address works: it asks each candidate address itself and reads what Google answers.
+
+HOW DID YOU DEBUG
+From the owner's third screenshot (same page, HEAD id). Two guesses in a row (wrong account, wrong deployment id) had been wrong, so the fix is to test instead: _clasp_probe posts an empty request to an address and tells apart: the script answered, Google wants the one-time permission, Google says the address is not a web app, other. Ran the bootstrapper against a fake clasp and a fake web app in three situations (all good; /dev broken and /exec needing permission first; everything broken): it picks the address that answers, asks for the permission only when nothing answers, and prints the HTTP status and page title of each candidate when all fail. NOT run against real Google: why the real address gave that page is still unknown; the new output shows it.
+
+CAUSE
+Not found yet. The link was opened in a browser, where Google gives this page for several different reasons; the app could not tell them apart.
+
+FIX
+bashbasicsbyvk_clasp.sh: new _clasp_probe and _clasp_connect (candidates: @HEAD /dev, then the versioned deployment /exec; the working one is kept in .bvk_url and checked again on each start). The one-time permission is now given in the script editor (open the script, choose doGet, Run) instead of a web app link. _clasp_run re-checks the address when an answer has no result. The diagnosis lists what Google said for each address.

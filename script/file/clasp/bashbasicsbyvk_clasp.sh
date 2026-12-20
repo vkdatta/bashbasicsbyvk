@@ -117,34 +117,82 @@ _clasp_email() {
   printf '%s' "$_CL_EMAIL" > "$_CL_DIR/account.email"
 }
 
-# the one thing no tool can do: Google asks the OWNER to authorize a new script once, in a browser
+# the one thing no tool can do: Google asks the OWNER to authorize a new script once.  The editor's Run button does it for ANY script,
+# whatever its web app address says.
 _clasp_authorize() {
-  local d="$1" id ok au=""
-  id="$(cat "$d/.bvk_url" 2>/dev/null)"
-  [[ "$_CL_EMAIL" == *@* ]] && au="?authuser=$_CL_EMAIL"       # a browser signed in to several Google accounts opens the FIRST one otherwise
+  local d="$1" sid ok au=""
+  sid="$(grep -o '"scriptId"[^,}]*' "$d/.clasp.json" | head -1 | sed 's/.*: *"\([^"]*\)".*/\1/')"
+  [[ "$_CL_EMAIL" == *@* ]] && au="?authuser=$_CL_EMAIL"
   echo ""
   echo "🔗 One-time step for this script: let it use your Google Drive."
-  echo "   Step 1: open this link in a browser (it names the account to use):"
-  echo "           $id$au"
-  echo "   Step 2: Review permissions → choose the account → Advanced → Go to the script → Allow."
-  echo "           The page then says: bashbasicsbyvk findreplace ready"
-  echo "           (\"Sorry, unable to open the file\": send me that page's address; the link is in $d/.bvk_url)"
+  echo "   Step 1: open  https://script.google.com/d/$sid/edit$au"
+  echo "   Step 2: in the toolbar choose the function  doGet  and press Run."
+  echo "   Step 3: Review permissions → choose the account → Advanced → Go to the script → Allow."
   _bvk_yn ok "Done?" || return 1
   [ "$ok" = y ] || return 1
-  : > "$d/.bvk_authorized"
   return 0
 }
 
-# _clasp_op_prepare OP → _CL_OP = the account's own folder of the operation: script created, pushed, deployed as a web app and
-# authorized once; pushed again when the template changed (the /dev link always runs the latest pushed code)
+# _clasp_probe URL → asks the web app (an empty request: it answers "empty find text" in our own format) and reads WHAT Google answered.
+#   rc 0 the script answered · 1 Google wants the one-time permission · 2 Google says the address is not a web app · 3 anything else
+#   _CL_PCODE _CL_PTITLE = the HTTP status and the page title of the answer (for the diagnosis)
+declare -g _CL_PCODE="" _CL_PTITLE=""
+_clasp_probe() {
+  local tool; tool="$(_clasp_tool)"; _clasp_tmp
+  printf '{}' > "$_CL_TMP/probe.json"
+  _CL_PCODE="$(python3 "$tool" call --auth "$_CL_HOME/.clasprc.json" --url "$1" --body "$_CL_TMP/probe.json" --out "$_CL_TMP/probe.out" 2>"$_CL_TMP/probe.err")"
+  [ -n "$_CL_PCODE" ] || { _CL_PCODE="no answer"; _CL_PTITLE="$(head -c 120 "$_CL_TMP/probe.err")"; return 3; }
+  _CL_PTITLE="$(grep -aoiE '<title>[^<]*' "$_CL_TMP/probe.out" | head -1 | sed 's/<[Tt][Ii][Tt][Ll][Ee]>//')"
+  grep -aq 'BVKJSON:' "$_CL_TMP/probe.out" && return 0
+  grep -aqi 'unable to open the file' "$_CL_TMP/probe.out" && return 2
+  grep -aqiE 'authoriz|review permissions|ServiceLogin|accounts.google.com' "$_CL_TMP/probe.out" && return 1
+  return 3
+}
+
+# _clasp_connect DIR OP → DIR/.bvk_url = a web app address that ANSWERS (found by asking, not assumed); rc 1 = the diagnosis is printed
+_clasp_connect() {
+  local d="$1" op="$2" out head ver u pass r tried="" authorized=0
+  local -a cands=()
+  if [ -s "$d/.bvk_url" ] && _clasp_probe "$(cat "$d/.bvk_url")"; then return 0; fi
+  rm -f "$d/.bvk_url" "$d/.bvk_exec"
+  out="$(_clasp_cli "$d" list-deployments 2>&1)"
+  head="$(grep '@HEAD' <<<"$out" | grep -oE 'AKfycb[A-Za-z0-9_-]+' | head -1)"          # the test deployment: /dev, always the latest pushed code
+  ver="$(grep -v '@HEAD' <<<"$out" | grep -oE 'AKfycb[A-Za-z0-9_-]+' | head -1)"        # a versioned deployment: /exec
+  if [ -z "$ver" ]; then
+    out="$(_clasp_cli "$d" deploy --description "bashbasicsbyvk $op" 2>&1)"
+    ver="$(grep -oE 'AKfycb[A-Za-z0-9_-]+' <<<"$out" | head -1)"
+  fi
+  [ -n "$head" ] && cands+=("https://script.google.com/macros/s/$head/dev")
+  [ -n "$ver" ]  && cands+=("https://script.google.com/macros/s/$ver/exec")
+  [ "${#cands[@]}" -gt 0 ] || { echo "❌ clasp lists no deployment of this script:"; head -c 400 <<<"$out"; echo; return 1; }
+  for pass in 1 2; do
+    tried=""
+    for u in "${cands[@]}"; do
+      _clasp_probe "$u"; r=$?
+      if [ "$r" -eq 0 ]; then
+        printf '%s' "$u" > "$d/.bvk_url"; [[ "$u" == */exec ]] && : > "$d/.bvk_exec"
+        return 0
+      fi
+      tried+="      ${u##*/macros/s/}"$'\n'"        → HTTP $_CL_PCODE · page: ${_CL_PTITLE:-(none)}"$'\n'
+    done
+    if [ "$pass" -eq 1 ]; then _clasp_authorize "$d" || return 1; fi      # nothing answered: the script may only need its one-time permission
+  done
+  echo "❌ No web app address of this script answers. What Google said:"
+  printf '%s' "$tried"
+  echo "   Script folder: $d   (send me the lines above)"
+  return 1
+}
+
+# _clasp_op_prepare OP → _CL_OP = the account's own folder of the operation: script created, pushed, and a web app address found that
+# answers.  Pushed again when the template changed (a /dev address runs the latest push; a versioned /exec one is deployed again).
 _clasp_op_prepare() {
-  local op="$1" d="$_CL_DIR/$1" m c h hm out id
+  local op="$1" d="$_CL_DIR/$1" m c h id
   m="$(_clasp_file "$op" "bashbasicsbyvk_clasp_${op}_appsscript.json")" && c="$(_clasp_file "$op" "bashbasicsbyvk_clasp_${op}_code.gs")" \
     || { echo "❌ The files of clasp operation '$op' are missing (reinstall bashbasicsbyvk)."; return 1; }
   mkdir -p "$d"; _CL_OP="$d"
-  h="$(cat "$m" "$c" | cksum)"; hm="$(cksum < "$m")"
-  if [ -s "$d/.clasp.json" ] && [ -s "$d/.bvk_url" ] && [ "$(cat "$d/.bvk_pushed" 2>/dev/null)" = "$h" ] && { [ ! -f "$d/.bvk_exec" ] || [ "$(cat "$d/.bvk_served" 2>/dev/null)" = "$h" ]; } && [ -f "$d/.bvk_authorized" ]; then return 0; fi
-  if [ "$(cat "$d/.bvk_scopes" 2>/dev/null)" != "$hm" ]; then rm -f "$d/.bvk_authorized"; fi      # a changed manifest may ask for a new permission
+  h="$(cat "$m" "$c" | cksum)"
+  if [ -s "$d/.clasp.json" ] && [ -s "$d/.bvk_url" ] && [ "$(cat "$d/.bvk_pushed" 2>/dev/null)" = "$h" ] \
+     && { [ ! -f "$d/.bvk_exec" ] || [ "$(cat "$d/.bvk_served" 2>/dev/null)" = "$h" ]; }; then return 0; fi
   if [ "$(cat "$d/.bvk_pushed" 2>/dev/null)" != "$h" ] || [ ! -s "$d/.clasp.json" ]; then
     cp -f "$m" "$d/appsscript.json" && cp -f "$c" "$d/Code.gs" || return 1
     if [ ! -s "$d/.clasp.json" ]; then
@@ -154,31 +202,16 @@ _clasp_op_prepare() {
         || { echo "❌ clasp could not create the script. Is the Apps Script API on?  https://script.google.com/home/usersettings"; return 1; }
     fi
     _clasp_cli "$d" push --force || { echo "❌ clasp could not upload the code."; return 1; }
-    printf '%s' "$h" > "$d/.bvk_pushed"; printf '%s' "$hm" > "$d/.bvk_scopes"
+    printf '%s' "$h" > "$d/.bvk_pushed"
   fi
-  if [ ! -s "$d/.bvk_url" ]; then
-    # /dev belongs to the script's TEST deployment (@HEAD: always the latest pushed code); a versioned deployment (@1) is served at /exec
-    out="$(_clasp_cli "$d" list-deployments 2>&1)"
-    id="$(grep '@HEAD' <<<"$out" | grep -oE 'AKfycb[A-Za-z0-9_-]+' | head -1)"
-    if [ -n "$id" ]; then
-      printf '%s' "https://script.google.com/macros/s/$id/dev" > "$d/.bvk_url"
-    else
-      out="$(_clasp_cli "$d" deploy --description "bashbasicsbyvk $op" 2>&1)"
-      id="$(grep -oE 'AKfycb[A-Za-z0-9_-]+' <<<"$out" | head -1)"
-      [ -n "$id" ] || { echo "❌ clasp could not deploy the script as a web app:"; head -c 400 <<<"$out"; echo; return 1; }
-      printf '%s' "https://script.google.com/macros/s/$id/exec" > "$d/.bvk_url"; : > "$d/.bvk_exec"
-    fi
-    rm -f "$d/.bvk_deploy" "$d/.bvk_authorized"
-  fi
-  # a versioned (/exec) deployment serves the version it was made from: after a push, deploy again (same id)
-  if [ -f "$d/.bvk_exec" ] && [ "$(cat "$d/.bvk_served" 2>/dev/null)" != "$h" ]; then
+  _clasp_connect "$d" "$op" || return 1
+  if [ -f "$d/.bvk_exec" ] && [ "$(cat "$d/.bvk_served" 2>/dev/null)" != "$h" ]; then      # /exec serves the version it was made from
     id="$(sed 's#.*/s/\([^/]*\)/exec#\1#' "$d/.bvk_url")"
     _clasp_cli "$d" update-deployment "$id" --description "bashbasicsbyvk $op" >/dev/null 2>&1 \
       || _clasp_cli "$d" deploy --deploymentId "$id" --description "bashbasicsbyvk $op" >/dev/null 2>&1 \
       || { echo "❌ clasp could not update the web app deployment."; return 1; }
     printf '%s' "$h" > "$d/.bvk_served"
   fi
-  [ -f "$d/.bvk_authorized" ] || _clasp_authorize "$d" || return 1
   return 0
 }
 
@@ -213,9 +246,9 @@ _clasp_run() {
     [ "$rc" -eq 0 ] && grep -q '^error=' "$_CL_TMP/stat" && ! grep -qx 'error=no result came back' "$_CL_TMP/stat" \
       && { echo "❌ The Apps Script stopped: $(sed -n 's/^error=//p' "$_CL_TMP/stat" | head -1)"; return 1; }
     if [ "$rc" -eq 0 ] && [ "$try" -eq 1 ]; then          # HTTP answer without a result: Google shows its consent / sign-in page instead
-      rm -f "$_CL_OP/.bvk_authorized"
-      echo "❌ Google did not run the script (HTTP $code): it needs its one-time permission."
-      _clasp_authorize "$_CL_OP" && continue
+      echo "❌ Google did not run the script (HTTP $code, page: $(grep -aoiE '<title>[^<]*' "$_CL_TMP/run.out" | head -1 | sed 's/<[Tt][Ii][Tt][Ll][Ee]>//')): checking the address again."
+      rm -f "$_CL_OP/.bvk_url" "$_CL_OP/.bvk_exec"
+      _clasp_connect "$_CL_OP" "$op" && continue
       return 1
     fi
     break

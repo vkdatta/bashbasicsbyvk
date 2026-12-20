@@ -1439,6 +1439,8 @@ _clasp_node_ok() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_node_ok "$@"; }
 _clasp_signin() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_signin "$@"; }
 _clasp_email() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_email "$@"; }
 _clasp_authorize() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_authorize "$@"; }
+_clasp_probe() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_probe "$@"; }
+_clasp_connect() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_connect "$@"; }
 _clasp_op_prepare() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_op_prepare "$@"; }
 _clasp_ready() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_ready "$@"; }
 _clasp_run() { _lm_stub bashbasicsbyvk_clasp.sh _clasp_run "$@"; }
