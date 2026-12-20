@@ -162,6 +162,10 @@ _clasp_connect() {
     out="$(_clasp_cli "$d" deploy --description "bashbasicsbyvk $op" 2>&1)"
     ver="$(grep -oE 'AKfycb[A-Za-z0-9_-]+' <<<"$out" | head -1)"
   fi
+  if [ -n "$ver" ]; then       # a versioned deployment serves the version it was made from: bring it to the code just pushed
+    _clasp_cli "$d" update-deployment "$ver" --description "bashbasicsbyvk $op" >/dev/null 2>&1 \
+      || _clasp_cli "$d" deploy --deploymentId "$ver" --description "bashbasicsbyvk $op" >/dev/null 2>&1
+  fi
   [ -n "$head" ] && cands+=("https://script.google.com/macros/s/$head/dev")
   [ -n "$ver" ]  && cands+=("https://script.google.com/macros/s/$ver/exec")
   [ "${#cands[@]}" -gt 0 ] || { echo "❌ clasp lists no deployment of this script:"; head -c 400 <<<"$out"; echo; return 1; }
@@ -191,18 +195,22 @@ _clasp_op_prepare() {
     || { echo "❌ The files of clasp operation '$op' are missing (reinstall bashbasicsbyvk)."; return 1; }
   mkdir -p "$d"; _CL_OP="$d"
   h="$(cat "$m" "$c" | cksum)"
+  # .bvk_fmt: an older version of this file pushed Google's default manifest (see below), so its script and deployments are not web apps
+  if [ "$(cat "$d/.bvk_fmt" 2>/dev/null)" != 2 ]; then rm -f "$d/.bvk_pushed" "$d/.bvk_url" "$d/.bvk_exec" "$d/.bvk_served"; fi
   if [ -s "$d/.clasp.json" ] && [ -s "$d/.bvk_url" ] && [ "$(cat "$d/.bvk_pushed" 2>/dev/null)" = "$h" ] \
      && { [ ! -f "$d/.bvk_exec" ] || [ "$(cat "$d/.bvk_served" 2>/dev/null)" = "$h" ]; }; then return 0; fi
   if [ "$(cat "$d/.bvk_pushed" 2>/dev/null)" != "$h" ] || [ ! -s "$d/.clasp.json" ]; then
-    cp -f "$m" "$d/appsscript.json" && cp -f "$c" "$d/Code.gs" || return 1
     if [ ! -s "$d/.clasp.json" ]; then
       echo "🔧 Making the Apps Script '$op' in your Google account (once)…"
       _clasp_cli "$d" create-script --type standalone --title "bashbasicsbyvk $op" \
         || _clasp_cli "$d" create --type standalone --title "bashbasicsbyvk $op" \
         || { echo "❌ clasp could not create the script. Is the Apps Script API on?  https://script.google.com/home/usersettings"; return 1; }
     fi
+    # AFTER create-script: it downloads Google's default appsscript.json into the folder, over anything copied before
+    cp -f "$m" "$d/appsscript.json" && cp -f "$c" "$d/Code.gs" || return 1
+    grep -q '"webapp"' "$d/appsscript.json" || { echo "❌ The manifest to push has no web app section."; return 1; }
     _clasp_cli "$d" push --force || { echo "❌ clasp could not upload the code."; return 1; }
-    printf '%s' "$h" > "$d/.bvk_pushed"
+    printf '%s' "$h" > "$d/.bvk_pushed"; printf '2' > "$d/.bvk_fmt"
   fi
   _clasp_connect "$d" "$op" || return 1
   if [ -f "$d/.bvk_exec" ] && [ "$(cat "$d/.bvk_served" 2>/dev/null)" != "$h" ]; then      # /exec serves the version it was made from

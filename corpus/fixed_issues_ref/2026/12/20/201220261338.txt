@@ -1,0 +1,11 @@
+1. ISSUE IN BRIEF
+Find in Google Drive: every web app address of the Apps Script answered HTTP 404 "Page not found" (and "unable to open the file" in a browser), even after the permission was given. Cause: the script was pushed with Google's default manifest, which has no web app section.
+
+HOW DID YOU DEBUG
+The previous version printed what Google answered for each address: HTTP 404 for both the test (HEAD) and the versioned deployment, so the deployments were not web apps at all. The owner's first run log shows "Created new script ... Cloned one file.. Pushed 2 files": clasp create-script downloads the default appsscript.json into the folder, over the manifest copied there just before. Reproduced with a fake clasp that overwrites the manifest the same way (the push then had no webapp section). After the fix, fresh runs push the right manifest, and a script left by the older version is repaired on the next start (new marker .bvk_fmt: push again, update the versioned deployment, look for an address again). NOT run against real Google.
+
+CAUSE
+Order: the manifest and code were copied into the folder before clasp create-script, which replaced the manifest with the default (no webapp, no scopes).
+
+FIX
+bashbasicsbyvk_clasp.sh _clasp_op_prepare: create-script first, then copy appsscript.json and Code.gs, refuse to push a manifest without "webapp", write .bvk_fmt=2; a script without that marker is pushed again and its stored address dropped. _clasp_connect brings the versioned deployment (update-deployment) to the code just pushed before asking any address.
