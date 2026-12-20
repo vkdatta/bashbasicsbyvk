@@ -95,8 +95,10 @@ _clasp_node_ok() {
 _clasp_signin() {
   [ -s "$_CL_HOME/.clasprc.json" ] && return 0
   echo "🔑 Sign in to Apps Script for Drive profile '$_CL_PROFILE': choose the SAME Google account as that Drive."
-  _clasp_cli "$_CL_DIR" login || { echo "❌ The Google sign-in did not finish."; return 1; }
+  _clasp_tmp
+  _clasp_cli "$_CL_DIR" login 2>&1 | tee "$_CL_TMP/login.out"
   [ -s "$_CL_HOME/.clasprc.json" ] || { echo "❌ The Google sign-in did not finish."; return 1; }
+  grep -oE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]+' "$_CL_TMP/login.out" | tail -1 > "$_CL_DIR/login.email"   # "You are logged in as <address>."
   chmod 600 "$_CL_HOME/.clasprc.json" 2>/dev/null
   return 0
 }
@@ -104,6 +106,8 @@ _clasp_signin() {
 # the account name shown above a run, so the person sees WHICH Google account the code runs as
 _clasp_email() {
   _CL_EMAIL="$(python3 "$(_clasp_tool)" email "$_CL_HOME/.clasprc.json" 2>/dev/null)"
+  [ -n "$_CL_EMAIL" ] || _CL_EMAIL="$(cat "$_CL_DIR/login.email" 2>/dev/null)"
+  [ -n "$_CL_EMAIL" ] || _CL_EMAIL="$(_clasp_cli "$_CL_DIR" show-authorized-user 2>/dev/null | grep -oE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]+' | head -1)"
   [ -n "$_CL_EMAIL" ] || _CL_EMAIL="(signed in for Drive profile $_CL_PROFILE)"
   local old; old="$(cat "$_CL_DIR/account.email" 2>/dev/null)"
   if [ -n "$old" ] && [ "$old" != "$_CL_EMAIL" ]; then
@@ -115,14 +119,16 @@ _clasp_email() {
 
 # the one thing no tool can do: Google asks the OWNER to authorize a new script once, in a browser
 _clasp_authorize() {
-  local d="$1" id ok
+  local d="$1" id ok au=""
   id="$(cat "$d/.bvk_deploy" 2>/dev/null)"
+  [[ "$_CL_EMAIL" == *@* ]] && au="?authuser=$_CL_EMAIL"       # a browser signed in to several Google accounts opens the FIRST one otherwise
   echo ""
   echo "🔗 One-time step for this script: let it use your Google Drive."
-  echo "   Step 1: open this link in a browser signed in as the SAME Google account:"
-  echo "           https://script.google.com/macros/s/$id/dev"
+  echo "   Step 1: open this link in a browser (it names the account to use):"
+  echo "           https://script.google.com/macros/s/$id/dev$au"
   echo "   Step 2: Review permissions → choose the account → Advanced → Go to the script → Allow."
   echo "           The page then says: bashbasicsbyvk findreplace ready"
+  echo "           (\"Sorry, unable to open the file\" = the wrong Google account answered: sign in with ${_CL_EMAIL:-the Drive account} there.)"
   _bvk_yn ok "Done?" || return 1
   [ "$ok" = y ] || return 1
   : > "$d/.bvk_authorized"

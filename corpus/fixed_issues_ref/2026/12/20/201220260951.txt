@@ -1,0 +1,11 @@
+1. ISSUE IN BRIEF
+The one-time authorization link of the Apps Script (find & replace in Google Drive) opened Google's page "Sorry, unable to open the file at present" on a browser signed in to several Google accounts. The link now names the account (?authuser=<address>).
+
+HOW DID YOU DEBUG
+From the owner's screenshots: clasp login, script creation, push and deploy had worked (the run printed the deployment link); only the browser step failed, and the browser is signed in to more than one Google account, which makes Google answer a web app link with that page when the first account is not the owner. Ran the bootstrapper against a fake clasp that prints the login line; the link and the account line come out with the address. NOT run against real Google: that ?authuser= makes the page open is from Google's documented behaviour for multi-account browsers, not seen live.
+
+CAUSE
+The link carried no account, so a browser with several signed-in accounts used the first one.
+
+FIX
+bashbasicsbyvk_clasp.sh: _clasp_signin keeps the address clasp prints ("You are logged in as ..."), _clasp_email falls back to it (then to clasp show-authorized-user), _clasp_authorize adds ?authuser=<address> to the link and says what the error page means.
