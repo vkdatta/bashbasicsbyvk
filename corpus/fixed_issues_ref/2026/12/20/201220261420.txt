@@ -1,0 +1,11 @@
+1. ISSUE IN BRIEF
+Find in Google Drive reached the Apps Script (it ran) but answered "folder not found" for 5 GST/1 GST/Notes, which the mirror shows. The answer now says how far the path got in Google Drive, as which account, and which folders exist at that point.
+
+HOW DID YOU DEBUG
+From the owner's run: the script answered, so the manifest fix worked. The relative path is right (_GD_ROOT is <home>/tree, so the path minus the root is 5 GST/1 GST/Notes). Two causes cannot be told apart from here: another Google account signed in to clasp than the one of this Drive, or a folder name that differs. Ran the script in node against a mocked DriveApp (the failure names the missing part, where it stopped, and the folders there) and the shell message against a stubbed answer. NOT run against real Google; the real cause is still unknown.
+
+CAUSE
+Not found yet: the reply carried no detail.
+
+FIX
+Code.gs bvkResolve_ returns part, at and children on failure; the helper writes them to stat; _clasp_run prints "no folder X inside Y as <account>", the folders there, and the hint that clasp may be signed in as another account than this Drive.

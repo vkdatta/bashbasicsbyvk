@@ -249,7 +249,13 @@ _clasp_run() {
             --body "$_CL_TMP/req.json" --out "$_CL_TMP/run.out" 2> "$_CL_TMP/run.err")"; rc=$?
     if [ "$rc" -eq 0 ] && python3 "$tool" parse "$_CL_TMP/run.out" "$_CL_TMP" && grep -qx 'ok=1' "$_CL_TMP/stat"; then return 0; fi
     if grep -qx 'error=folder_not_found' "$_CL_TMP/stat"; then
-      echo "❌ That folder was not found in Google Drive (renamed or moved just now? press rf and try again)."; return 1
+      local part at kids
+      part="$(sed -n 's/^part=//p' "$_CL_TMP/stat" | head -1)"; at="$(sed -n 's/^at=//p' "$_CL_TMP/stat" | head -1)"; kids="$(sed -n 's/^children=//p' "$_CL_TMP/stat" | head -1)"
+      if [ -n "$at" ]; then at="inside '$at'"; else at="at the top level"; fi
+      echo "❌ Google Drive, as ${_CL_EMAIL:-the signed-in account}, has no folder '$part' $at."
+      echo "   Folders there: ${kids:-(none)}"
+      echo "   Nothing like your folders? Then clasp is signed in as another Google account than this Drive: remove ~/.bashbasicsbyvk/clasp/accounts/$_CL_PROFILE/home and sign in again as the Drive's account."
+      return 1
     fi
     [ "$rc" -eq 0 ] && grep -q '^error=' "$_CL_TMP/stat" && ! grep -qx 'error=no result came back' "$_CL_TMP/stat" \
       && { echo "❌ The Apps Script stopped: $(sed -n 's/^error=//p' "$_CL_TMP/stat" | head -1)"; return 1; }

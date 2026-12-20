@@ -47,7 +47,9 @@ def cmd_parse(a):
     if not isinstance(obj, dict):
         stat = {"ok": "0", "error": "no result came back"}
     elif not obj.get("ok"):
-        stat = {"ok": "0", "error": _clean(obj.get("error")), "api": _clean(obj.get("api")), "rel": _clean(obj.get("rel"))}
+        stat = {"ok": "0", "error": _clean(obj.get("error")), "api": _clean(obj.get("api")), "rel": _clean(obj.get("rel")),
+                "part": _clean(obj.get("part")), "at": _clean(obj.get("at")),
+                "children": _clean(" | ".join(obj.get("children") or []))}
     else:
         hits = obj.get("hits") or []
         errors = obj.get("errors") or []

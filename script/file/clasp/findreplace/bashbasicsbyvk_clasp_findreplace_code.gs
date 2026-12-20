@@ -37,7 +37,7 @@ function bvkRun_(r) {
   if (!r.find) { return { ok: false, error: 'empty find text' }; }
   var rule = bvkRule_(r);
   var folder = bvkResolve_(r.rel || '', r.rootId || '');
-  if (!folder) { return { ok: false, error: 'folder_not_found', rel: r.rel }; }
+  if (folder.fail) { return { ok: false, error: 'folder_not_found', rel: r.rel, part: folder.part, at: folder.at, children: folder.children }; }
   var skipped = [], errors = [], hits = [];
   var files = bvkList_(folder, !!r.recursive, r.kinds || [], skipped);
   if (r.only && r.only.length) {
@@ -103,11 +103,15 @@ function bvkLiterals_(text, rule) {
 // ── Drive: folder lookup and listing (built-in DriveApp) ──────────────────────────────────────────────────────────
 function bvkResolve_(rel, rootId) {
   var f = rootId && rootId !== 'root' ? DriveApp.getFolderById(rootId) : DriveApp.getRootFolder();
-  var parts = rel.split('/').filter(function (p) { return p; });
+  var parts = rel.split('/').filter(function (p) { return p; }), at = '';
   for (var i = 0; i < parts.length; i++) {
     var it = f.getFoldersByName(parts[i]);
-    if (!it.hasNext()) { return null; }
-    f = it.next();
+    if (!it.hasNext()) {      // say how far the path got and what IS there: a wrong name, or another Google account, shows at once
+      var kids = [], all = f.getFolders();
+      while (all.hasNext() && kids.length < 25) { kids.push(all.next().getName()); }
+      return { fail: true, part: parts[i], at: at, children: kids };
+    }
+    f = it.next(); at = at ? at + '/' + parts[i] : parts[i];
   }
   return { obj: f, path: parts.join('/') };
 }
