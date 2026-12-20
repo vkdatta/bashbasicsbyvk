@@ -1,0 +1,11 @@
+1. ISSUE IN BRIEF
+Find in Google Drive said the folder 5 GST was not found at the top level, listing only VALS, PICS, DOCS. 5 GST is a shortcut to a folder: rclone (so the mirror) shows it as a folder, the Apps Script did not look at shortcuts.
+
+HOW DID YOU DEBUG
+From the diagnosis the previous version printed: the account was right, the top-level folders were real, and 5 GST was missing; the owner said it is a shortcut. DriveApp.getFoldersByName and getFolders() return real folders only; a shortcut is a file of type application/vnd.google-apps.shortcut with getTargetId() and getTargetMimeType(). Ran the script in node against a mocked DriveApp with shortcuts: walking the path through a shortcut, a search from the root following shortcuts to folders and to a file, a shortcut that points back at the root (no endless walk), replacing through a shortcut, and the missing-folder list naming shortcuts. NOT run against real Google.
+
+CAUSE
+Shortcuts were not followed.
+
+FIX
+Code.gs: bvkSubFolder_ (a real folder, else a shortcut to a folder, of that name) in the path walk; bvkList_ follows shortcuts to folders (when searching sub-folders) and to files (shown under the shortcut's name, as rclone does), visits each folder once, and reports an unreadable target as skipped; the folders listed when a path fails include shortcuts to folders.

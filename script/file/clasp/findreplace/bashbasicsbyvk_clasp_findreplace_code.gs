@@ -19,6 +19,8 @@ var BVK_NATIVE = {
 };
 var BVK_TEXT_MIMES = ['application/json', 'application/xml', 'application/javascript', 'application/x-sh', 'application/x-yaml',
   'application/x-httpd-php', 'application/sql', 'application/x-javascript', 'application/x-python-code'];
+var BVK_SHORTCUT = 'application/vnd.google-apps.shortcut';
+var BVK_FOLDER = 'application/vnd.google-apps.folder';
 var BVK_MAX_TEXT = 10 * 1024 * 1024;   // bigger text files are skipped (reported)
 var BVK_BUDGET_MS = 300000;
 
@@ -101,17 +103,34 @@ function bvkLiterals_(text, rule) {
 }
 
 // ── Drive: folder lookup and listing (built-in DriveApp) ──────────────────────────────────────────────────────────
+// a shortcut is a small file that points at a folder or a file; rclone (so the mirror) shows it as the thing it points at
+function bvkShortcutTarget_(f) {
+  try { return { id: f.getTargetId(), mime: f.getTargetMimeType() }; } catch (e) { return null; }
+}
+function bvkSubFolder_(f, name) {      // a real folder of that name, else a shortcut of that name that points at a folder
+  var it = f.getFoldersByName(name);
+  if (it.hasNext()) { return it.next(); }
+  var sc = f.getFilesByType(BVK_SHORTCUT);
+  while (sc.hasNext()) {
+    var s = sc.next();
+    if (s.getName() !== name) { continue; }
+    var t = bvkShortcutTarget_(s);
+    if (t && t.mime === BVK_FOLDER) { return DriveApp.getFolderById(t.id); }
+  }
+  return null;
+}
 function bvkResolve_(rel, rootId) {
   var f = rootId && rootId !== 'root' ? DriveApp.getFolderById(rootId) : DriveApp.getRootFolder();
   var parts = rel.split('/').filter(function (p) { return p; }), at = '';
   for (var i = 0; i < parts.length; i++) {
-    var it = f.getFoldersByName(parts[i]);
-    if (!it.hasNext()) {      // say how far the path got and what IS there: a wrong name, or another Google account, shows at once
-      var kids = [], all = f.getFolders();
+    var next = bvkSubFolder_(f, parts[i]);
+    if (!next) {      // say how far the path got and what IS there: a wrong name, or another Google account, shows at once
+      var kids = [], all = f.getFolders(), sc = f.getFilesByType(BVK_SHORTCUT);
       while (all.hasNext() && kids.length < 25) { kids.push(all.next().getName()); }
+      while (sc.hasNext() && kids.length < 25) { var q = sc.next(), t = bvkShortcutTarget_(q); if (t && t.mime === BVK_FOLDER) { kids.push(q.getName() + ' (shortcut)'); } }
       return { fail: true, part: parts[i], at: at, children: kids };
     }
-    f = it.next(); at = at ? at + '/' + parts[i] : parts[i];
+    f = next; at = at ? at + '/' + parts[i] : parts[i];
   }
   return { obj: f, path: parts.join('/') };
 }
@@ -122,19 +141,35 @@ function bvkKindOf_(mime, name) {
 }
 function bvkList_(root, recursive, kinds, skipped) {
   var want = {}; kinds.forEach(function (k) { want[k] = 1; });
-  var out = [], stack = [{ f: root.obj, path: root.path }];
+  var out = [], seen = {}, stack = [{ f: root.obj, path: root.path }];
+  seen[root.obj.getId()] = 1;
   while (stack.length) {
     var cur = stack.pop(), it = cur.f.getFiles();
     while (it.hasNext()) {
-      var f = it.next(), name = f.getName(), k = bvkKindOf_(f.getMimeType(), name);
+      var f = it.next(), name = f.getName(), mime = f.getMimeType(), p = cur.path ? cur.path + '/' + name : name;
+      if (mime === BVK_SHORTCUT) {             // shown as what it points at, under the shortcut's own name
+        var t = bvkShortcutTarget_(f);
+        if (!t) { continue; }
+        if (t.mime === BVK_FOLDER) {
+          if (recursive && !seen[t.id]) { seen[t.id] = 1; try { stack.push({ f: DriveApp.getFolderById(t.id), path: p }); } catch (e) { skipped.push({ path: p, why: 'shortcut target not readable' }); } }
+          continue;
+        }
+        try { f = DriveApp.getFileById(t.id); } catch (e) { skipped.push({ path: p, why: 'shortcut target not readable' }); continue; }
+        mime = t.mime;
+      }
+      var k = bvkKindOf_(mime, name);
       if (!k || !want[k]) { continue; }
-      var p = cur.path ? cur.path + '/' + name : name;
       if ((k === 'txt' || k === 'other') && f.getSize() > BVK_MAX_TEXT) { skipped.push({ path: p, why: 'larger than 10 MB' }); continue; }
-      out.push({ id: f.getId(), file: f, path: BVK_NATIVE[f.getMimeType()] ? p + '.' + k : p, kind: k });
+      out.push({ id: f.getId(), file: f, path: BVK_NATIVE[mime] ? p + '.' + k : p, kind: k });
     }
     if (recursive) {
       var sub = cur.f.getFolders();
-      while (sub.hasNext()) { var d = sub.next(); stack.push({ f: d, path: cur.path ? cur.path + '/' + d.getName() : d.getName() }); }
+      while (sub.hasNext()) {
+        var d = sub.next();
+        if (seen[d.getId()]) { continue; }
+        seen[d.getId()] = 1;
+        stack.push({ f: d, path: cur.path ? cur.path + '/' + d.getName() : d.getName() });
+      }
     }
   }
   return out;
