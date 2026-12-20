@@ -120,15 +120,15 @@ _clasp_email() {
 # the one thing no tool can do: Google asks the OWNER to authorize a new script once, in a browser
 _clasp_authorize() {
   local d="$1" id ok au=""
-  id="$(cat "$d/.bvk_deploy" 2>/dev/null)"
+  id="$(cat "$d/.bvk_url" 2>/dev/null)"
   [[ "$_CL_EMAIL" == *@* ]] && au="?authuser=$_CL_EMAIL"       # a browser signed in to several Google accounts opens the FIRST one otherwise
   echo ""
   echo "🔗 One-time step for this script: let it use your Google Drive."
   echo "   Step 1: open this link in a browser (it names the account to use):"
-  echo "           https://script.google.com/macros/s/$id/dev$au"
+  echo "           $id$au"
   echo "   Step 2: Review permissions → choose the account → Advanced → Go to the script → Allow."
   echo "           The page then says: bashbasicsbyvk findreplace ready"
-  echo "           (\"Sorry, unable to open the file\" = the wrong Google account answered: sign in with ${_CL_EMAIL:-the Drive account} there.)"
+  echo "           (\"Sorry, unable to open the file\": send me that page's address; the link is in $d/.bvk_url)"
   _bvk_yn ok "Done?" || return 1
   [ "$ok" = y ] || return 1
   : > "$d/.bvk_authorized"
@@ -143,7 +143,7 @@ _clasp_op_prepare() {
     || { echo "❌ The files of clasp operation '$op' are missing (reinstall bashbasicsbyvk)."; return 1; }
   mkdir -p "$d"; _CL_OP="$d"
   h="$(cat "$m" "$c" | cksum)"; hm="$(cksum < "$m")"
-  if [ -s "$d/.clasp.json" ] && [ -s "$d/.bvk_deploy" ] && [ "$(cat "$d/.bvk_pushed" 2>/dev/null)" = "$h" ] && [ -f "$d/.bvk_authorized" ]; then return 0; fi
+  if [ -s "$d/.clasp.json" ] && [ -s "$d/.bvk_url" ] && [ "$(cat "$d/.bvk_pushed" 2>/dev/null)" = "$h" ] && { [ ! -f "$d/.bvk_exec" ] || [ "$(cat "$d/.bvk_served" 2>/dev/null)" = "$h" ]; } && [ -f "$d/.bvk_authorized" ]; then return 0; fi
   if [ "$(cat "$d/.bvk_scopes" 2>/dev/null)" != "$hm" ]; then rm -f "$d/.bvk_authorized"; fi      # a changed manifest may ask for a new permission
   if [ "$(cat "$d/.bvk_pushed" 2>/dev/null)" != "$h" ] || [ ! -s "$d/.clasp.json" ]; then
     cp -f "$m" "$d/appsscript.json" && cp -f "$c" "$d/Code.gs" || return 1
@@ -156,11 +156,27 @@ _clasp_op_prepare() {
     _clasp_cli "$d" push --force || { echo "❌ clasp could not upload the code."; return 1; }
     printf '%s' "$h" > "$d/.bvk_pushed"; printf '%s' "$hm" > "$d/.bvk_scopes"
   fi
-  if [ ! -s "$d/.bvk_deploy" ]; then
-    out="$(_clasp_cli "$d" deploy --description "bashbasicsbyvk $op" 2>&1)"
-    id="$(grep -oE 'AKfycb[A-Za-z0-9_-]+' <<<"$out" | head -1)"
-    [ -n "$id" ] || { echo "❌ clasp could not deploy the script as a web app:"; head -c 400 <<<"$out"; echo; return 1; }
-    printf '%s' "$id" > "$d/.bvk_deploy"
+  if [ ! -s "$d/.bvk_url" ]; then
+    # /dev belongs to the script's TEST deployment (@HEAD: always the latest pushed code); a versioned deployment (@1) is served at /exec
+    out="$(_clasp_cli "$d" list-deployments 2>&1)"
+    id="$(grep '@HEAD' <<<"$out" | grep -oE 'AKfycb[A-Za-z0-9_-]+' | head -1)"
+    if [ -n "$id" ]; then
+      printf '%s' "https://script.google.com/macros/s/$id/dev" > "$d/.bvk_url"
+    else
+      out="$(_clasp_cli "$d" deploy --description "bashbasicsbyvk $op" 2>&1)"
+      id="$(grep -oE 'AKfycb[A-Za-z0-9_-]+' <<<"$out" | head -1)"
+      [ -n "$id" ] || { echo "❌ clasp could not deploy the script as a web app:"; head -c 400 <<<"$out"; echo; return 1; }
+      printf '%s' "https://script.google.com/macros/s/$id/exec" > "$d/.bvk_url"; : > "$d/.bvk_exec"
+    fi
+    rm -f "$d/.bvk_deploy" "$d/.bvk_authorized"
+  fi
+  # a versioned (/exec) deployment serves the version it was made from: after a push, deploy again (same id)
+  if [ -f "$d/.bvk_exec" ] && [ "$(cat "$d/.bvk_served" 2>/dev/null)" != "$h" ]; then
+    id="$(sed 's#.*/s/\([^/]*\)/exec#\1#' "$d/.bvk_url")"
+    _clasp_cli "$d" update-deployment "$id" --description "bashbasicsbyvk $op" >/dev/null 2>&1 \
+      || _clasp_cli "$d" deploy --deploymentId "$id" --description "bashbasicsbyvk $op" >/dev/null 2>&1 \
+      || { echo "❌ clasp could not update the web app deployment."; return 1; }
+    printf '%s' "$h" > "$d/.bvk_served"
   fi
   [ -f "$d/.bvk_authorized" ] || _clasp_authorize "$d" || return 1
   return 0
@@ -188,7 +204,7 @@ _clasp_run() {
   printf '%s' "$req" > "$_CL_TMP/req.json"
   for try in 1 2; do
     : > "$_CL_TMP/stat"
-    code="$(python3 "$tool" call --auth "$_CL_HOME/.clasprc.json" --url "https://script.google.com/macros/s/$(cat "$_CL_OP/.bvk_deploy")/dev" \
+    code="$(python3 "$tool" call --auth "$_CL_HOME/.clasprc.json" --url "$(cat "$_CL_OP/.bvk_url")" \
             --body "$_CL_TMP/req.json" --out "$_CL_TMP/run.out" 2> "$_CL_TMP/run.err")"; rc=$?
     if [ "$rc" -eq 0 ] && python3 "$tool" parse "$_CL_TMP/run.out" "$_CL_TMP" && grep -qx 'ok=1' "$_CL_TMP/stat"; then return 0; fi
     if grep -qx 'error=folder_not_found' "$_CL_TMP/stat"; then

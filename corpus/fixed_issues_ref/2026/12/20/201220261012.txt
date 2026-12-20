@@ -1,0 +1,11 @@
+1. ISSUE IN BRIEF
+The one-time authorization link of the Apps Script showed Google's "Sorry, unable to open the file at present" page even with ?authuser= (the earlier fix did not help). The link used the id of a versioned deployment (@1) with /dev; /dev belongs to the test deployment (@HEAD).
+
+HOW DID YOU DEBUG
+From the owner's second screenshot after the authuser change (same page). Reasoned from how Apps Script serves a web app: /dev runs the latest saved code of the test deployment, /exec serves a versioned deployment. Ran the bootstrapper against a fake clasp that lists a @HEAD and a @1 deployment: the link and the calls use the HEAD id with /dev; without a HEAD it falls back to /exec and deploys again after each push. NOT run against real Google: that the HEAD id opens the page is my reading of Google's behaviour, not seen live.
+
+CAUSE
+The id came from clasp deploy (a versioned deployment) but the link ended in /dev.
+
+FIX
+bashbasicsbyvk_clasp.sh: _clasp_op_prepare takes the @HEAD id from clasp list-deployments (url kept in .bvk_url, /dev), or the versioned id with /exec and update-deployment after a push; _clasp_authorize and _clasp_run read that url. The wrong-account hint of the previous fix is kept (authuser) but the text no longer claims it is the cause.
