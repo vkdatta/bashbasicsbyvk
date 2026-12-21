@@ -180,11 +180,7 @@ _fx_menu_header() {                                # template V3PX4Y (folder-spe
 # ADVERT / DISPATCHER: the ADF tab ignores the UDF-only commands, so the menu tells the dispatcher they exist only while this is true.
 _fx_tab_is_udf() { [ "$_fx_tab" = "udf" ]; }
 _dp_when fx _fx_tab_is_udf fs c d l- ul- t z r rf p- c- m- k- s- ux ui udf.export udf.import
-_fx_menu_footer() {
-  local -a _f=()
-  [ "$_fx_tab" = "udf" ] && [ -n "$group_prefix" ] && _f+=("|" "u.prefix" "#Group prefix now: ${group_prefix^^}*")
-  _tm_footer "${_f[@]}"
-}
+_fx_menu_footer() { _tm_footer_group "$_fx_tab" udf; }
 
 # Custom row renderer for the ADF tab.
 # Reads _fx_adf_item_type[] to pick the right icon, so folders always get 📁

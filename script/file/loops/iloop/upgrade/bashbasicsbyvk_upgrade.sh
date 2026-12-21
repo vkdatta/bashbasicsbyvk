@@ -179,12 +179,8 @@ _upg_tab_redraw() { _tm_tab_redraw _upg_build_items _upg_set_viewport; }
 
 # ── commands
 _upg_pick() {                    # _upg_pick <N>  → _upg_ref
-  local num="$1"
-  if ! [[ "$num" =~ ^[0-9]+$ ]] || [ "$num" -lt 1 ] || [ "$num" -gt "${#items[@]}" ]; then
-    echo "🔴  Invalid version number: $num"; return 1
-  fi
-  _upg_ref="${items[$((num-1))]}"
-  return 0
+  _bvk_row_ok "$1" "version" || return 1
+  _upg_ref="${items[$(($1-1))]}"
 }
 
 _upg_do_install() {              # _upg_do_install <ref|main> <label> [yes]   (yes = already confirmed in the version menu: no "Continue?")

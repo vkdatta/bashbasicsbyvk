@@ -98,11 +98,7 @@ _sw_menu_header_imaginary() {
 }
 
 # one footer for all three tabs: u q h cc (+ the group prefix note on Bookmarks). Every other key (a b r e xl clr e-N …) is listed by cc.
-_sw_menu_footer() {
-  local -a _f=()
-  [ "$_sw_tab" = bookmarks ] && [ -n "$group_prefix" ] && _f+=("|" "u.prefix" "#Group prefix now: ${group_prefix^^}*")
-  _tm_footer "${_f[@]}"
-}
+_sw_menu_footer() { _tm_footer_group "$_sw_tab" bookmarks; }
 
 _sw_set_viewport_for_tab() {
   if $imaginary_mode; then

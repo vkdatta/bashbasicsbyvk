@@ -6,10 +6,5 @@
 #  CSV-driven upload: col1 = filename or absolute path, uploaded immediately.
 # ════════════════════════════════════════════════════════════════════════════
 
-_fx_adf_upload_select_csv() {
-  open_csv_menu || return
-  [ -z "$csv_file" ] && return
-  _csv_resolve_report "Uploading" || return
-  _up_do_multipart_upload "${selected_items[@]}"
-}
+_fx_adf_upload_select_csv() { _csv_run "Uploading" _up_do_multipart_upload; }
 _fx_adf_register_fx "upload.select.items.csv" "_fx_adf_upload_select_csv"

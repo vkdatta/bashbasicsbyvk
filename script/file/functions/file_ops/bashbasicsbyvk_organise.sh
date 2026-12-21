@@ -155,29 +155,11 @@ _flush_buckets buckets
 echo "💫 Organised by year(s)"
 }
 
-organise_by_year_month() {
-local -a files=()
-for f in "$path"/*; do [ -f "$f" ] && files+=("$f"); done
-[ ${#files[@]} -eq 0 ] && { echo "No files"; return; }
-_bvk_read group_y "Number of years to group: " || return 3
-[[ $group_y =~ ^[0-9]+$ ]] || group_y=1
-_bvk_read group_m "Number of months to group: " || return 3
-[[ $group_m =~ ^[0-9]+$ ]] || group_m=1
-_batch_stat "$path"
-_year_range "${files[@]}"
-declare -A buckets=()
-for f in "${files[@]}"; do
-_ts_to_ymd "${_FILE_TS[$f]:-0}"
-local m=$_YMD_M
-_year_dest "$_YMD_Y" "$group_y" "$_MIN_Y" "$_MAX_Y"
-_month_dest "$m" "$group_m" "$_YDEST"
-buckets["$_MDEST"]+="$f"$'\n'
-done
-_flush_buckets buckets
-echo "💫 Organised by year(s) > month(s)"
-}
+organise_by_year_month() { _organise_dated 0; }
+organise_by_year_month_date() { _organise_dated 1; }
 
-organise_by_year_month_date() {
+_organise_dated() {             # WITH_DAYS(0|1): year > month [> day] buckets
+local with_days=$1
 local -a files=()
 for f in "$path"/*; do [ -f "$f" ] && files+=("$f"); done
 [ ${#files[@]} -eq 0 ] && { echo "No files"; return; }
@@ -185,21 +167,24 @@ _bvk_read group_y "Number of years to group: " || return 3
 [[ $group_y =~ ^[0-9]+$ ]] || group_y=1
 _bvk_read group_m "Number of months to group: " || return 3
 [[ $group_m =~ ^[0-9]+$ ]] || group_m=1
+if (( with_days )); then
 _bvk_read group_d "Number of days to group: " || return 3
 [[ $group_d =~ ^[0-9]+$ ]] || group_d=1
+fi
 _batch_stat "$path"
 _year_range "${files[@]}"
 declare -A buckets=()
 for f in "${files[@]}"; do
 _ts_to_ymd "${_FILE_TS[$f]:-0}"
-local m=$_YMD_M d=$_YMD_D
+local m=$_YMD_M d=$_YMD_D dest
 _year_dest "$_YMD_Y" "$group_y" "$_MIN_Y" "$_MAX_Y"
-_month_dest "$m" "$group_m" "$_YDEST"
-_day_dest "$d" "$group_d" "$_MDEST"
-buckets["$_DDEST"]+="$f"$'\n'
+_month_dest "$m" "$group_m" "$_YDEST"; dest=$_MDEST
+if (( with_days )); then _day_dest "$d" "$group_d" "$_MDEST"; dest=$_DDEST; fi
+buckets["$dest"]+="$f"$'\n'
 done
 _flush_buckets buckets
-echo "💫 Organised by year(s) > month(s) > date(s)"
+if (( with_days )); then echo "💫 Organised by year(s) > month(s) > date(s)"
+else echo "💫 Organised by year(s) > month(s)"; fi
 }
 
 unorganise() {

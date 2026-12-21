@@ -18,9 +18,7 @@ u goes up / back, q quits.  No answer (q / u at the top / Ctrl-D) gives [] - or 
 Wrong commands raise ValueError.  The picker is drawn on the terminal even when this process's stdin / stdout are pipes.
 """
 import os
-import shutil
 import sys
-from pathlib import Path
 
 import bashbasicsbyvk_qbridge as _qb      # inside the app the question is asked by the app itself (see bashbasicsbyvk_qbridge.py)
 
@@ -28,13 +26,6 @@ CLI_NAME = "bashbasicsbyvk_filepicker"
 
 files = "files"          # so  allow(files, folders)  reads like the commands
 folders = "folders"
-
-
-def _cli():
-    here = Path(__file__).resolve().parent / CLI_NAME
-    if here.is_file():
-        return str(here)
-    return shutil.which(CLI_NAME)
 
 
 def _title_name():
@@ -46,7 +37,7 @@ def _title_name():
 
 def pick(commands="allow(files,folders)", start=None, strict=False):
     """Open the picker with these commands; -> list of absolute paths ([] = nothing picked; EOFError with strict=True)."""
-    cli = _cli()
+    cli = _qb.find_cli(__file__, CLI_NAME)
     if not (cli or _qb.active()):
         raise RuntimeError("bashbasicsbyvk is not installed: bashbasicsbyvk_filepicker was not found")
     tail = [str(commands)]

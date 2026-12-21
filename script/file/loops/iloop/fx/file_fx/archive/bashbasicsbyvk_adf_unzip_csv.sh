@@ -7,10 +7,5 @@
 #  (.zip .tar .tar.gz .tar.xz .tar.bz2 .7z .tar.zst .tar.lz4 .skill, copies included). Each archive gets its own folder in the current path.
 # ════════════════════════════════════════════════════════════════════════════
 
-_fx_adf_unzip_select_csv() {
-  open_csv_menu || return
-  [ -z "$csv_file" ] && return
-  _csv_resolve_report "Extracting" || return
-  _decompress_paths "${selected_items[@]}"
-}
+_fx_adf_unzip_select_csv() { _csv_run "Extracting" _decompress_paths; }
 _fx_adf_register_fx "unzip.select.items.csv" "_fx_adf_unzip_select_csv"

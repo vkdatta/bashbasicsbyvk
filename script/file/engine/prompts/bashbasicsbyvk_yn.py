@@ -8,19 +8,10 @@
 The menu is drawn on the terminal even when this process's stdin / stdout are pipes.  Only when the menu is not installed (a broken install)
 does it fall back to one plain y/n line on the terminal.
 """
-import shutil
-from pathlib import Path
 
 import bashbasicsbyvk_qbridge as _qb      # inside the app the question is asked by the app itself (see bashbasicsbyvk_qbridge.py)
 
 CLI_NAME = "bashbasicsbyvk_yn"
-
-
-def _cli():
-    here = Path(__file__).resolve().parent / CLI_NAME
-    if here.is_file():
-        return str(here)
-    return shutil.which(CLI_NAME)
 
 
 def _plain(question):
@@ -42,7 +33,7 @@ def _plain(question):
 
 
 def ask(question, title="", icon=""):
-    cli = _cli()
+    cli = _qb.find_cli(__file__, CLI_NAME)
     if cli or _qb.active():
         tail = [question]
         if title:

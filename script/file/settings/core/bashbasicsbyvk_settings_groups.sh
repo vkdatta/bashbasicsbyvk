@@ -107,16 +107,18 @@ backup_mode_settings() {
     yes "No question  (default)  —  you only name the backup" \
     ask "Ask every time"
 }
+# THE "how long is it kept" picker: _st_keep_open TITLE VAR QUESTION NOTE
+_st_keep_open() {
+  _st_duration_open "$1" "$2" "$3" 60 2592000 "$4" \
+    86400 "1 day" 604800 "7 days" 1209600 "14 days" 2592000 "30 days  (default, maximum)"
+}
 snapshot_type_settings() {
   _st_choice_open "Snapshot type" snapshot_type "Where background snapshots go" "" \
     offline "Offline  —  copies in ~/.bashbasicsbyvk/snapshots on this device" \
     both    "Both Offline and FileAPI  (default)" \
     fileapi "FileAPI  —  encrypted copies in the cloud"
 }
-backup_nuke_settings() {
-  _st_duration_open "Backup keep time" backup_nuke_time_seconds "How long a backup is kept before it is nuked" 60 2592000 "new backups are kept this long (extend / shorten later in Backup)" \
-    86400 "1 day" 604800 "7 days" 1209600 "14 days" 2592000 "30 days  (default, maximum)"
-}
+backup_nuke_settings() { _st_keep_open "Backup keep time" backup_nuke_time_seconds "How long a backup is kept before it is nuked" "new backups are kept this long (extend / shorten later in Backup)"; }
 _st_grp_backup_build() {
   _st_reset
   _st_add a "Backup type"          0 "$backup_type" type
@@ -127,10 +129,7 @@ _st_grp_backup_act() { case "${_st_tag[$1]}" in type) backup_type_settings ;; mo
 backup_group_settings() { _st_run "Backup" _st_grp_backup_build _st_grp_backup_act; }
 
 # ── File API › Saved Surf
-saved_nuke_settings() {
-  _st_duration_open "Saved Surf keep time" saved_nuke_time_seconds "How long an item saved with save- is kept before it is nuked" 60 2592000 "new saves are kept this long (extend / shorten later in Saved Surf)" \
-    86400 "1 day" 604800 "7 days" 1209600 "14 days" 2592000 "30 days  (default, maximum)"
-}
+saved_nuke_settings() { _st_keep_open "Saved Surf keep time" saved_nuke_time_seconds "How long an item saved with save- is kept before it is nuked" "new saves are kept this long (extend / shorten later in Saved Surf)"; }
 
 # ── File API › Snapshots
 #  Interval: 1 minute is the floor.  Every snapshot costs credits, so a short interval on a changing folder adds up.

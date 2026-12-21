@@ -770,15 +770,12 @@ _au_pick_header() { _tpl_clear; _tpl_set menu_name "$_AU_PICK_TITLE"; _tpl_secti
 _au_parse_sel() { _vp_parse_sel _AU_SEL "$1"; }
 # _au_select_rows "PROMPT" "title line" [typed]   typed = "ux-1,3" style shortcut (no redraw)
 _au_select_rows() {
-  local prompt="$1" title="$2" typed="${3:-}"
+  local title="$2" typed="${3:-}" _buf
   [ "${#items[@]}" -gt 0 ] || { echo "📜  Nothing to choose from."; return 1; }
   if [[ "$typed" == *-* ]]; then _au_parse_sel "${typed#*-}"; return; fi
-  local _multi_allow_a=true _multi_header_hook=_au_pick_header _prompt="$prompt"
-  local -A _msel_set=()
-  local _buf _pos
   _AU_PICK_TITLE="$title"
-  _vp_mode="items"
-  _multi_prompt_loop
+  _bvk_ask_rows "$1" _au_pick_header
+  _buf="$_BVK_ROWS"
   # u / blank = one level back (cancel this picker only); q = close whole auth (same contract as settings)
   case "${_buf,,}" in
     u|"") return 1 ;;

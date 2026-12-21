@@ -9,8 +9,6 @@ Rows are (key, label) pairs or "key:Label" strings.  There is no answer: EOFErro
 The menu is drawn on the terminal even when this process's stdin / stdout are pipes.  Only when the menu is not installed (a broken install) does it
 fall back to one plain numbered line on the terminal.
 """
-import shutil
-from pathlib import Path
 
 import bashbasicsbyvk_qbridge as _qb      # inside the app the question is asked by the app itself (see bashbasicsbyvk_qbridge.py)
 
@@ -25,13 +23,6 @@ except ImportError:                                      # a broken install
             f()
 
 CLI_NAME = "bashbasicsbyvk_choose"
-
-
-def _cli():
-    here = Path(__file__).resolve().parent / CLI_NAME
-    if here.is_file():
-        return str(here)
-    return shutil.which(CLI_NAME)
 
 
 def _rows(items):
@@ -66,7 +57,7 @@ def _plain(question, rows, default, multi):
 
 def ask(question, items, title="", icon="", default="", multi=False, back=False, keys_line=False):
     rows = _rows(items)
-    cli = _cli()
+    cli = _qb.find_cli(__file__, CLI_NAME)
     if cli or _qb.active():
         tail = [question]
         if title:

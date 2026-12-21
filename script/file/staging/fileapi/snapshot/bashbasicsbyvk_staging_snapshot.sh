@@ -41,12 +41,7 @@ _snap_log() { _pr_log "$_SNAP_LOG" "$@"; }                  # planetary resource
 _snap_log_trim() { _pr_log_trim "$_SNAP_LOG" 500 300; }
 
 # "AS ON 15102026 1030" from epoch-ms, in the app time zone
-_snap_name() {
-  local ms="$1" sec
-  [[ "$ms" =~ ^[0-9]{10,}$ ]] || { printf 'AS ON ?'; return; }
-  sec=$((ms / 1000))
-  printf 'AS ON %s' "$(date -d "@$sec" '+%d%m%Y %H%M' 2>/dev/null || date -r "$sec" '+%d%m%Y %H%M' 2>/dev/null || echo "$sec")"
-}
+_snap_name() { printf 'AS ON %s' "$(_bb_date_ms "$1" '%d%m%Y %H%M' '?')"; }
 
 _snap_sha256() {
   if command -v sha256sum >/dev/null 2>&1; then printf '%s' "$1" | sha256sum | cut -d' ' -f1
@@ -101,11 +96,9 @@ _snap_target_line() {     # _snap_target_line <tgt> → the stored line
 }
 
 # ── server calls
-_snap_dev_hdrs() {         # sets _BB_CALL_HDRS from the device id files; returns 1 when this computer has no signed id yet
-  local d="${_BVK_TELEMETRY_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/bashbasicsbyvk/telemetry}" id sg
-  id=$(cat "$d/uuid" 2>/dev/null); sg=$(cat "$d/sig" 2>/dev/null)
-  [ -n "$id" ] && [ -n "$sg" ] || return 1
-  _BB_CALL_HDRS=("X-Telemetry-Id: $id" "X-Telemetry-Sig: $sg")
+_snap_dev_hdrs() {         # sets _BB_CALL_HDRS from the device id; returns 1 when this computer has no signed id yet
+  _bb_device_ids || return 1
+  _BB_CALL_HDRS=("X-Telemetry-Id: $_BB_DEV_ID" "X-Telemetry-Sig: $_BB_DEV_SIG")
 }
 _snap_labelkey() {         # → the per-user label key on stdout (shared with link names / stored links: _bb_labelkey_load)
   _bb_labelkey_load || return 1
@@ -388,7 +381,7 @@ _snap_menu_snaps() {         # snapshots of a device (optionally of one path)
     local nowms; nowms=$(( $(date +%s) * 1000 ))
     local -a _rows=()
     for i in "${!S_ID[@]}"; do
-      _rows+=("$((i+1)):🕘 $(_snap_name "${S_AT[$i]}")   $(_api_hsize "${S_BYTES[$i]}" 2>/dev/null || echo "${S_BYTES[$i]} B")   gone in $(_bb_fmt_duration $(( (${S_EXP[$i]} - nowms) / 1000 )))")
+      _rows+=("$((i+1)):🕘 $(_snap_name "${S_AT[$i]}")   $(_xui_hsize "${S_BYTES[$i]}" 2>/dev/null || echo "${S_BYTES[$i]} B")   gone in $(_bb_fmt_duration $(( (${S_EXP[$i]} - nowms) / 1000 )))")
     done
     # THE native choice menu (rule 18): the snapshots are the numbered rows; a pick opens Restore / Extend / Nuke; u = back, q = quit
     _bvk_menu a -t "Snapshot list" -i "🕘" -q "$label — ${#S_ID[@]} snapshot(s), sorted: $_ms_l · times in $(_tz_label 2>/dev/null || date +%Z)" -n -p "${_rows[@]}" \

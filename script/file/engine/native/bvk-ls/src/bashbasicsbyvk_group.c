@@ -116,11 +116,6 @@ static uint32_t map_ord(map_t *m, uint64_t a, uint64_t b) {
 
 /* string interning for ext labels */
 typedef struct { char **v; size_t n, cap; map_t m; } intern_t;
-static uint64_t fnv(const char *s) {
-    uint64_t h = 1469598103934665603ULL;
-    for (; *s; s++) { h ^= (unsigned char)*s; h *= 1099511628211ULL; }
-    return h;
-}
 static uint64_t ext_intern(intern_t *t, const char *s) {
     uint64_t h = fnv(s);
     size_t i = (size_t)h & t->m.mask;

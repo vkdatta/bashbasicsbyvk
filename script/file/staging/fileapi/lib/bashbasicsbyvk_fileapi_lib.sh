@@ -129,24 +129,8 @@ _BB_NUKE_DEFAULT=3600            # 1 hour
 _BB_NUKE_MIN=60                  # 1 minute  (billed as 1 hour)
 _BB_NUKE_MAX=$((30*86400))       # 30 days
 
-# The nuke time to send: the Settings value (nuke_time_seconds) when the app has loaded it, else the
-# config file (so stand-alone scripts honour it too), else 1 hour.
-_bb_nuke_seconds() {
-  # one-shot value chosen at a credit prompt (reduce / increase time) wins for that single operation
-  if [[ "${_BB_TTL_OVERRIDE:-}" =~ ^[0-9]{1,9}$ ]] && [ "$_BB_TTL_OVERRIDE" -ge "$_BB_NUKE_MIN" ] && [ "$_BB_TTL_OVERRIDE" -le "$_BB_NUKE_MAX" ]; then
-    printf '%s' "$_BB_TTL_OVERRIDE"; return
-  fi
-  local v="${nuke_time_seconds:-}"
-  if [ -z "$v" ]; then
-    local cf="${XDG_CONFIG_HOME:-$HOME/.config}/bashbasicsbyvk/config"
-    [ -r "$cf" ] && v=$(sed -n 's/^nuke_time_seconds=\([0-9]\{1,9\}\)$/\1/p' "$cf" 2>/dev/null | tail -n 1)
-  fi
-  if [[ "$v" =~ ^[0-9]{1,9}$ ]] && [ "$v" -ge "$_BB_NUKE_MIN" ] && [ "$v" -le "$_BB_NUKE_MAX" ]; then
-    printf '%s' "$v"
-  else
-    printf '%s' "$_BB_NUKE_DEFAULT"
-  fi
-}
+# THE range check of a nuke time (seconds): every resolver uses it
+_bb_ttl_ok() { [[ "$1" =~ ^[0-9]{1,9}$ ]] && [ "$1" -ge "$_BB_NUKE_MIN" ] && [ "$1" -le "$_BB_NUKE_MAX" ]; }
 
 # "90m"  "1 day"  "2d12h"  "1 week"  → seconds on stdout.  Needs a unit (s m h d w). Returns 1 if unreadable.
 _bb_parse_duration() {
@@ -184,12 +168,14 @@ _bb_fmt_duration() {
 }
 
 # epoch-ms → "YYYY-MM-DD HH:MM IST" in the app timezone (Settings → Timezone; zone abbreviation included)
-_bb_fmt_when() {
-  local ms="$1" sec
-  [[ "$ms" =~ ^[0-9]{10,}$ ]] || { printf '?'; return; }
-  sec=$((ms / 1000))
-  date -d "@$sec" '+%Y-%m-%d %H:%M %Z' 2>/dev/null || date -r "$sec" '+%Y-%m-%d %H:%M %Z' 2>/dev/null || printf '%ss' "$sec"
+# THE epoch-ms formatter: _bb_date_ms <ms> <date-format> <text when not a time> (GNU and BSD date)
+_bb_date_ms() {
+  local sec
+  [[ "$1" =~ ^[0-9]{10,}$ ]] || { printf '%s' "$3"; return; }
+  sec=$(($1 / 1000))
+  date -d "@$sec" "+$2" 2>/dev/null || date -r "$sec" "+$2" 2>/dev/null || printf '%ss' "$sec"
 }
+_bb_fmt_when() { _bb_date_ms "$1" '%Y-%m-%d %H:%M %Z' '?'; }
 
 # ── alias ("up-1-3 as user data")
 _BB_ALIAS_RE='^[A-Za-z0-9 ._@+-]{1,48}$'
@@ -334,29 +320,31 @@ _bb_cfg_val() {
 }
 
 # The nuke time for a service (backup | saved | snapshot), clamped to what the server accepts.
-_bb_svc_ttl() {
+_bb_svc_ttl() {          # THE nuke-time resolver: one-shot override, else the service's Settings / config value, else its default
   local key def v
-  if [[ "${_BB_TTL_OVERRIDE:-}" =~ ^[0-9]{1,9}$ ]] && [ "$_BB_TTL_OVERRIDE" -ge "$_BB_NUKE_MIN" ] && [ "$_BB_TTL_OVERRIDE" -le "$_BB_NUKE_MAX" ]; then
-    printf '%s' "$_BB_TTL_OVERRIDE"; return
-  fi
+  _bb_ttl_ok "${_BB_TTL_OVERRIDE:-}" && { printf '%s' "$_BB_TTL_OVERRIDE"; return; }
   case "$1" in
     backup)   key=backup_nuke_time_seconds;   def=$_BB_NUKE_MAX ;;
     saved)    key=saved_nuke_time_seconds;    def=$_BB_NUKE_MAX ;;
     snapshot) key=snapshot_keep_seconds;      def=$((7*86400)) ;;
     ux)       key=ux_nuke_time_seconds;       def=$_BB_NUKE_MAX ;;
-    *)        printf '%s' "$(_bb_nuke_seconds)"; return ;;
+    *)        key=nuke_time_seconds;          def=$_BB_NUKE_DEFAULT ;;
   esac
   v=$(_bb_cfg_val "$key" "$def")
-  if [[ "$v" =~ ^[0-9]{1,9}$ ]] && [ "$v" -ge "$_BB_NUKE_MIN" ] && [ "$v" -le "$_BB_NUKE_MAX" ]; then printf '%s' "$v"; else printf '%s' "$def"; fi
+  if _bb_ttl_ok "$v"; then printf '%s' "$v"; else printf '%s' "$def"; fi
 }
 
 # This computer's id for the server: the telemetry uuid + the signature the server issued for it.
+# THE reader of the telemetry id + signature -> _BB_DEV_ID / _BB_DEV_SIG; 1 = this computer has no signed id yet
+_bb_device_ids() {
+  local d="${_BVK_TELEMETRY_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/bashbasicsbyvk/telemetry}"
+  _BB_DEV_ID=$(cat "$d/uuid" 2>/dev/null); _BB_DEV_SIG=$(cat "$d/sig" 2>/dev/null)
+  [ -n "$_BB_DEV_ID" ] && [ -n "$_BB_DEV_SIG" ]
+}
 _bb_device_cfg() {
-  local d="${_BVK_TELEMETRY_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/bashbasicsbyvk/telemetry}" id sg
-  id=$(cat "$d/uuid" 2>/dev/null); sg=$(cat "$d/sig" 2>/dev/null)
-  [ -n "$id" ] && [ -n "$sg" ] || return 1
-  _bb_cfg_header X-Telemetry-Id "$id"
-  _bb_cfg_header X-Telemetry-Sig "$sg"
+  _bb_device_ids || return 1
+  _bb_cfg_header X-Telemetry-Id "$_BB_DEV_ID"
+  _bb_cfg_header X-Telemetry-Sig "$_BB_DEV_SIG"
 }
 
 # _bb_call <METHOD> <path> [json-body] [max-seconds=40]     → _BB_STATUS (000 = unreachable) and _BB_BODY.

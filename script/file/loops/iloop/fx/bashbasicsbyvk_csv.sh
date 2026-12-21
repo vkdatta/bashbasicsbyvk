@@ -111,6 +111,25 @@ _csv_trim() {
     _ct_ref="${_ct_ref%$'\r'}"
 }
 
+# THE "pick a CSV, act on what it lists" flow: _csv_run VERB FN
+_csv_run() {
+  open_csv_menu || return
+  [ -z "$csv_file" ] && return
+  _csv_resolve_report "$1" || return
+  "$2" "${selected_items[@]}"
+}
+# THE one-entry-per-line list file: _bvk_lines_load ARRAY FILE · _bvk_lines_save ARRAY FILE
+_bvk_lines_load() {
+  local -n _ll="$1"; local l; _ll=()
+  [ -f "$2" ] || return 0
+  while IFS= read -r l || [ -n "$l" ]; do l="${l%$'\r'}"; [ -n "$l" ] && _ll+=("$l"); done < "$2"
+}
+_bvk_lines_save() {
+  local -n _ls="$1"
+  mkdir -p "${2%/*}" 2>/dev/null || { echo "❌ cannot write ${2%/*}"; return 1; }
+  if [ "${#_ls[@]}" -gt 0 ]; then printf '%s\n' "${_ls[@]}" > "$2"; else : > "$2"; fi
+}
+
 # _csv_resolve_items
 #
 # Reads EVERY comma-separated value from EVERY non-blank line of $csv_file.

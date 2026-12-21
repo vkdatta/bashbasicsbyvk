@@ -8,12 +8,12 @@ AGENTS.md
 ├─ W1-W5      workflow: do all → DELIVER → test once → fix on base → DELIVER
 ├─ M          decision matrix: which test (static first)
 ├─ P1-P3      principle: search · reuse · share · dedupe
-├─ R1-R24     rules   (a/b suffix = same rule, continued)
+├─ R1-R25     rules   (a/b suffix = same rule, continued)
 │   files     R1 R2 R4 · source R3 · corpus R5 R5a · dead files R10
 │   prompts   R6 R6a R15 R16 R16a R17 R17a R17b R18
 │   load/time R7 R7a R13 R13a · deps R12 · GitHub R11
 │   commands  R14 R14a R22 R22a · F1 F1a footer · A1 A2 advert
-│   misc      R8 settings text · R9 generated lists · R19 picker guide · R20 icons · R21 notices · R23 how rules are written · R24 results survive
+│   misc      R8 settings text · R9 generated lists · R19 picker guide · R20 icons · R21 notices · R23 how rules are written · R24 results survive · R25 one job, one home
 ├─ T1-T3      tests: run · write static · write pty
 ├─ I1-I3      install · add/rename/delete a file · checks
 └─ F1 F1a · A1 A2   footer and cc · advert (declare once)
@@ -93,7 +93,7 @@ Question: can I find the cause or confirm the fix by READING the scripts and sta
 - An existing function does the job: call it. It almost does: extend it so every current caller behaves as before (read all callers). No lookalike beside it.
 - Logic needed in two places lives in ONE helper both call. Never paste a block and edit it.
 - Test helpers: `tests/pty/lib/` (`e2e_common.sh`, `wait_lib.sh`, `ptyapp.py`); node tools: `bashbasicsbyvk_staging_jslib.js` via `_bb_jslib`.
-- Check: I3 (polyglot) only when the prompt asks to dedupe.
+- Check: `t_dupes.py` on every static run (→R25); I3 (polyglot) only for a dedupe prompt.
 
 **P2 · Dedupe what you meet; never regress.**
 - Found a duplicate, near-duplicate, drift (copies that now differ) or regression? Do not walk past it: merge into ONE helper, prove old and new behave the same (run both, compare), record it per R5.
@@ -338,10 +338,18 @@ Question: can I find the cause or confirm the fix by READING the scripts and sta
 - Why: people expect a result list to wait until they close it.
 - Check: `tests/pty/fast/menus/results/pty_test.py` sections 9-11. A new results screen adds its case there.
 
+**R25 · One job, one home: a second copy fails the static run.** (`tests/static/t_dupes.py`, table `tests/static/lib/single_source.txt`)
+- Before writing: read the table; a job listed there is CALLED from its owner, never rewritten.
+- Needed twice? Move it to ONE function with the difference as an argument (verb, noun, tab, columns), then add its table row in the SAME change.
+- "Same as X, but..." is the signal: a new menu, service, tab or verb passes DATA to X. Never "copy X and edit"; only command-map folders are copied (→R14), never handlers.
+- Never: an allowlist, a baseline, a renamed local or reworded message to slip past the suite.
+- Why: copies drift (one gets the fix or the cleanup, its twin does not), and an opt-in scan (→I3) never ran in time.
+- Check: suite `dupes`: `clone` (same body) · `second` (job outside its owner) · `stale` (row no longer matches).
+
 ## T — Tests: seconds, not half an hour
 
 **T1 · Running tests.** Static suites are the way: read code, no terminal, no sleep. pty only for what a live terminal alone shows (→M).
-- `bash tests/run.sh` = static: `undeclared` (#1, FATAL; →R22) · `structure` · `lint` · `footer` · `intent` · `readloop` · `shell` · `advert` · `replay` (real app, stdin from a pipe) · `icons` (→R20) · `notice` (→R21) + more (`run.sh list`). Each suite's header says what it checks.
+- `bash tests/run.sh` = static: `undeclared` (#1, FATAL; →R22) · `structure` · `lint` · `footer` · `intent` · `readloop` · `shell` · `advert` · `replay` (real app, stdin from a pipe) · `icons` (→R20) · `notice` (→R21) · `dupes` (→R25) + more (`run.sh list`). Each suite's header says what it checks.
 - Findings have stable ids; those in `tests/static/baseline/<suite>.txt` are `known` (the owner's); the rest are `NEW` and yours.
 - `bash tests/run.sh pty fast|slow [name..]` runs `tests/pty/pty.list`. A pty test that cannot run here (needs `tmux`, node, `../fileapi`) is **SKIP = NOT verified**, never a pass. `tests/pty/known_failing.txt` = already red; other failures are yours.
 - Long commands: never `sleep` over 30 s; use `tests/pty/lib/bg.sh start <name> <cmd>` then `bg.sh wait <name> [max-secs]`.

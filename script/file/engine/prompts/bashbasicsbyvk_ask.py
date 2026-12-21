@@ -10,9 +10,7 @@ u / q typed alone are the two navigation words of every menu: q (and Ctrl-D) rai
 Never use the built-in line input, a stdin readline or getpass in a tool: this is the one door (AGENTS.md rule 16).  Only when the editor is not
 installed (a broken install) does it fall back to one plain line on the terminal.
 """
-import shutil
 import sys
-from pathlib import Path
 
 import bashbasicsbyvk_qbridge as _qb      # inside the app the question is asked by the app itself (see bashbasicsbyvk_qbridge.py)
 
@@ -43,13 +41,6 @@ def steps(*fns):
         i += 1
 
 
-def _cli():
-    here = Path(__file__).resolve().parent / CLI_NAME
-    if here.is_file():
-        return str(here)
-    return shutil.which(CLI_NAME)
-
-
 def _plain(prompt):
     try:
         with open("/dev/tty", "r+") as tty:
@@ -64,7 +55,7 @@ def _plain(prompt):
 
 
 def ask(prompt, initial="", secret=False, back=False, select=False, multiline=False):
-    cli = _cli()
+    cli = _qb.find_cli(__file__, CLI_NAME)
     if cli or _qb.active():
         tail = [prompt]
         if initial:

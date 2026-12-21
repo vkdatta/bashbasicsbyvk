@@ -147,6 +147,12 @@ _tm_head() {
 }
 
 # _tm_footer [extra footer items…]   u/q/h/cc, then whatever the screen adds (a "|" starts a new line)
+# tabbed footer + the group-prefix note on the one tab that groups: _tm_footer_group TAB GROUPING_TAB
+_tm_footer_group() {
+  local -a _f=()
+  [ "$1" = "$2" ] && [ -n "$group_prefix" ] && _f+=("|" "u.prefix" "#Group prefix now: ${group_prefix^^}*")
+  _tm_footer "${_f[@]}"
+}
 _tm_footer() {
   local _tm_it
   (( $# )) || { _tpl_footer V3PX4Y "@std_nav"; return; }

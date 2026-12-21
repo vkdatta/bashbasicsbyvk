@@ -1,0 +1,11 @@
+ISSUE IN BRIEF
+The codebase held copied and drifted implementations of the same jobs across shell, Python and C, with nothing on the normal test run to stop new ones.
+
+HOW DID YOU DEBUG
+Compared all function bodies for equal and similar text, then read each candidate. Ran t_dupes.py on the old code (red) and on the new code (green). C sources compiled with gcc. polyglot was not run.
+
+CAUSE
+Features were built by copying the nearest screen or handler. Reuse rested on prose (P1, P2) and a manual grep; the only duplicate scan was opt-in (I3); shared helpers had no listed owner.
+
+FIX
+Twenty jobs merged into one home each: nuke time, device id, byte size, epoch date, list files, row number, multi-row question, group footer note, delete confirm, item upload, keep-time choices, grid click, grid name, repo tags, empty-tab note, door lookup, string hash, dated organise, create names, CSV action. Added t_dupes.py, lib/single_source.txt and rule R25. c2c- now clears the same one-shot values as up- and ux-.

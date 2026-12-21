@@ -346,9 +346,7 @@ xl_row() {
   local k=$_XUI_SLOT i=$1 name pad c u cells=() gp
   gp=$(( _XE_DW - (${#i} > 2 ? ${#i} : 2) )); (( gp < 0 )) && gp=0      # blanks that make a short row number as wide as the widest (the shared gutter pads to 2)
   name="${_XE_ROW_TXT[$k]}"
-  (( ${#name} > _XE_NW )) && name="${name:0:_XE_NW-1}…"
-  _bvk_dispw "$name"
-  printf -v pad '%*s' $(( _XE_NW > _BVK_W ? _XE_NW - _BVK_W : 0 )) ''
+  _xui_grid_fit "$name" "$_XE_NW"; name="$_GRID_NAME" pad="$_GRID_PAD"
   for c in C E; do
     u=0; (( i == _XE_ROW )) && [ "$c" = "$_XE_COL" ] && u=1
     _xe_cell "$k" "$c" "$u"; cells+=("$_XE_CELL")
@@ -404,14 +402,7 @@ _xe_nav() {                  # KEY -> 0 when the key was taken here
   _xe_cell_set "$n" "$col"
   return 0
 }
-_xe_click() {                # a tap on a row at column _MS_X: on a cell it sets the line to that cell (the screen then accepts it); 1 = not a cell
-  local c=$(( _MS_X - 1 - _XE_C0 )) k
-  local -a cols=(C E)
-  (( c >= 0 )) || return 1
-  k=$(( c / 4 )); (( k <= 1 )) || return 1
-  _xe_cell_set "$_MS_ITEM" "${cols[k]}"
-  return 0
-}
+_xe_click() { _xui_grid_click "$_XE_C0" _xe_cell_set C E; }      # a tap on a cell sets the line to it; 1 = not a cell
 
 _xe_cmd() {                  # the _xui_loop handler: 0 redraw · 1 nothing · 3 redraw in place · 9 not mine
   local c="$1" n col

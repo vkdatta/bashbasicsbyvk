@@ -1,0 +1,22 @@
+# One row per job that has exactly ONE home (AGENTS.md R25).   id | owner file | regex that only the owner may contain
+# Merged a duplicate?  Add its row here in the SAME change.  Never add a second owner: call the owner instead.
+nuke-time-range   | bashbasicsbyvk_fileapi_lib.sh      | -ge "\$_BB_NUKE_MIN"
+device-id         | bashbasicsbyvk_fileapi_lib.sh      | cat "\$d/uuid"
+byte-size         | bashbasicsbyvk_xui.sh              | split\("B KB MB
+epoch-ms-date     | bashbasicsbyvk_fileapi_lib.sh      | date -d "@\$sec"
+list-file         | bashbasicsbyvk_csv.sh              | printf '%s\\n' "\$\{_(ls|[A-Z]+_(USERS|ACCOUNTS))\[@\]\}"
+row-number        | bashbasicsbyvk_xui.sh              | Invalid (\$2|link|version) number
+multi-row-ask     | bashbasicsbyvk_xui.sh              | _multi_header_hook="\$2"|_multi_header_hook=_(au|xui)_
+group-note        | bashbasicsbyvk_tabmenu.sh          | #Group prefix now
+delete-confirm    | bashbasicsbyvk_adf_delete_common.sh | _sel_summary selected_items "🚮 About to delete"
+item-upload       | bashbasicsbyvk_staging_upload.sh   | _bb_split_alias "\$\{(raw#(up|ux|c2c)-|3#)
+keep-time-choices | bashbasicsbyvk_settings_groups.sh   | 1209600 "14 days"
+grid-cell         | bashbasicsbyvk_xui.sh              | k=\$\(\( c / 4 \)\)
+grid-name         | bashbasicsbyvk_xui.sh              | name:0:_[A-Z]+_NW-1|_GRID_NAME:0:\$2-1
+repo-tags         | bashbasicsbyvk_adf_github.sh       | \+="  fork"
+empty-tab-note    | bashbasicsbyvk_adf_github.sh       | case "\$_GHX_TAB" in stable\) _GHX_NOTE|_n="No (stable|tags)
+door-lookup       | bashbasicsbyvk_qbridge.py          | (?s)import bashbasicsbyvk_qbridge.*shutil\.which\(CLI_NAME\)|def find_cli\(
+string-hash       | bashbasicsbyvk_util.c              | h = 1469598103934665603ULL;\s*for \(; \*s
+dated-organise    | bashbasicsbyvk_organise.sh         | _year_dest "\$_YMD_Y" "\$group_y"
+create-names      | bashbasicsbyvk_create.sh           | Could not create (\$\{noun|file:|folder:)
+csv-action        | bashbasicsbyvk_csv.sh              | _csv_resolve_report "(\$1|Compressing|Extracting|Uploading)

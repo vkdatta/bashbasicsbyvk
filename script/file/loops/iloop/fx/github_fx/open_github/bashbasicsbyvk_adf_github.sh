@@ -132,11 +132,15 @@ ghp_build() {
   _xui_begin_items "${rows[@]}"
 }
 
+_ghx_repo_tags() {           # SLOT -> _GHX_TAGS ("  fork  archived"): the repo lists (ghp, ghu)
+  _GHX_TAGS=""
+  case "${_GHX_R_FLAGS[$1]}" in *F*) _GHX_TAGS+="  fork" ;; esac
+  case "${_GHX_R_FLAGS[$1]}" in *A*) _GHX_TAGS+="  archived" ;; esac
+}
 ghp_row() {
   _xui_slot "$1"; local s="$_XUI_SLOT" ic="📂" tag=""
   [ "${_GHX_R_VIS[$s]}" = private ] && ic="🔒"
-  case "${_GHX_R_FLAGS[$s]}" in *F*) tag+="  fork" ;; esac
-  case "${_GHX_R_FLAGS[$s]}" in *A*) tag+="  archived" ;; esac
+  _ghx_repo_tags "$s"; tag=$_GHX_TAGS
   printf -v _vp_line '%s %-34s %s%s' "$ic" "$(_xui_trunc "${_GHX_R_NAME[$s]}" 34)" "${_GHX_R_PUSHED[$s]:-—}" "$tag"
 }
 
@@ -204,15 +208,17 @@ ghr_row() {
   _vp_line="$line"
 }
 
+_ghx_empty_note() {          # STABLE TAGS BRANCHES texts -> _GHX_NOTE for the open tab, "" when it has rows
+  _GHX_NOTE=""
+  [ "${#items[@]}" -eq 0 ] || return 0
+  case "$_GHX_TAB" in stable) _GHX_NOTE=$1 ;; tags) _GHX_NOTE=$2 ;; branches) _GHX_NOTE=$3 ;; esac
+}
 ghr_header() {                                     # template V3PX4Y: the title is the repo (GitHub|stable · tags)
-  local _n=""
-  if [ "${#items[@]}" -eq 0 ]; then
-    case "$_GHX_TAB" in
-      stable)   _n="No stable releases yet — c creates one, or open the Tags / Branches tab." ;;
-      tags)     _n="No tags yet — c creates one, or download a branch (Branches tab)." ;;
-      branches) _n="${_GHX_B_ERR:-No branches (an empty repo).}" ;;
-    esac
-  fi
+  _ghx_empty_note \
+    "No stable releases yet — c creates one, or open the Tags / Branches tab." \
+    "No tags yet — c creates one, or download a branch (Branches tab)." \
+    "${_GHX_B_ERR:-No branches (an empty repo).}"
+  local _n=$_GHX_NOTE
   _tm_head -t "🐙 $_GHX_REPO" -n "$_n" ghr
 }
 
@@ -659,19 +665,9 @@ _ghr_cmd() {
 # The saved names are one file of plain lines, read as DATA (never sourced): one GitHub user / org name per line.
 _ghx_users_file() { printf '%s' "${XDG_CONFIG_HOME:-$HOME/.config}/bashbasicsbyvk/github/others.txt"; }
 
-_ghx_users_load() {
-  _GHX_USERS=(); local f l; f="$(_ghx_users_file)"
-  [ -f "$f" ] || return 0
-  while IFS= read -r l || [ -n "$l" ]; do
-    l="${l%$'\r'}"; [ -n "$l" ] && _GHX_USERS+=("$l")
-  done < "$f"
-}
+_ghx_users_load() { _bvk_lines_load _GHX_USERS "$(_ghx_users_file)"; }
 
-_ghx_users_save() {
-  local f; f="$(_ghx_users_file)"
-  mkdir -p "${f%/*}" 2>/dev/null || { echo "❌ cannot write ${f%/*}"; return 1; }
-  if [ "${#_GHX_USERS[@]}" -gt 0 ]; then printf '%s\n' "${_GHX_USERS[@]}" > "$f"; else : > "$f"; fi
-}
+_ghx_users_save() { _bvk_lines_save _GHX_USERS "$(_ghx_users_file)"; }
 
 # _ghx_users_add "a, b,c"  → adds every valid new name (case-insensitive duplicates skipped), says what it did; rc 0 when something was added
 _ghx_users_add() {
@@ -771,8 +767,7 @@ _gho_cmd() {
 ghu_build()  { ghp_build; }
 ghu_row() {
   _xui_slot "$1"; local s="$_XUI_SLOT" tag=""
-  case "${_GHX_R_FLAGS[$s]}" in *F*) tag+="  fork" ;; esac
-  case "${_GHX_R_FLAGS[$s]}" in *A*) tag+="  archived" ;; esac
+  _ghx_repo_tags "$s"; tag=$_GHX_TAGS
   printf -v _vp_line '📂 %-34s %s%s' "$(_xui_trunc "${_GHX_R_NAME[$s]#*/}" 34)" "${_GHX_R_PUSHED[$s]:-—}" "$tag"
 }
 ghu_header() { _tpl_list_header "🐙 $_GHX_USER   ${#_GHX_R_NAME[@]} project(s) · read only" "📂 downloads go to: $_GHX_NAV"; }
@@ -797,14 +792,11 @@ _tm_define ghq _GHX_TAB "🐙 repo" "GitHub" stable:"📦 Stable" tags:"🔖 Tag
 ghq_build()  { ghr_build; }
 ghq_row()    { ghr_row "$@"; }
 ghq_header() {
-  local _n=""
-  if [ "${#items[@]}" -eq 0 ]; then
-    case "$_GHX_TAB" in
-      stable)   _n="No stable releases — open the Tags / Branches tab." ;;
-      tags)     _n="No tags — download a branch (Branches tab)." ;;
-      branches) _n="${_GHX_B_ERR:-No branches (an empty repo).}" ;;
-    esac
-  fi
+  _ghx_empty_note \
+    "No stable releases — open the Tags / Branches tab." \
+    "No tags — download a branch (Branches tab)." \
+    "${_GHX_B_ERR:-No branches (an empty repo).}"
+  local _n=$_GHX_NOTE
   _tm_head -t "🐙 $_GHX_REPO  (read only)" -n "$_n" ghq
 }
 ghq_footer() { _tm_footer; }

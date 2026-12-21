@@ -5,7 +5,15 @@ then do not start a menu of their own: they send the question to the app over tw
 typed commands, u / q) and sends back the exit code and the text the stand-alone door would have given.  Without BVK_QBRIDGE the doors work as before.
 """
 import os
+import shutil
 import subprocess
+from pathlib import Path
+
+
+def find_cli(module_file, name):
+    """THE lookup of a door's shell command: beside the module, else on PATH (None = a broken install)."""
+    here = Path(module_file).resolve().parent / name
+    return str(here) if here.is_file() else shutil.which(name)
 
 
 def active():

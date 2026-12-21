@@ -709,28 +709,22 @@ _up_do_multipart_upload() {
   _bb_print_expiry "$expires"
 }
 
-# up-<items> [as <alias>]     e.g.  up-1-5   ·   up-a-1-5 as user data
-# The alias is the label the api loop shows for this link instead of its address.
-handle_up_upload() {
-  local raw="$1"
-  _bb_split_alias "${raw#up-}" || return
-  local itemlist="$_BB_ITEMLIST" rc
-  _sp_guard_and_resolve "$itemlist" "up-" || { _BB_LINK_ALIAS=""; return; }
-  _up_do_multipart_upload "${sp_resolved[@]}"; rc=$?
+# THE "<verb>-<items> [as <alias>]" handler: _bb_item_upload PREFIX FN RAW.  Every one-shot choice is cleared here, for every verb.
+_bb_item_upload() {
+  _bb_split_alias "${3#"$1"}" || return
+  local rc
+  _sp_guard_and_resolve "$_BB_ITEMLIST" "$1" || { _BB_LINK_ALIAS=""; return; }
+  "$2" "${sp_resolved[@]}"; rc=$?
   _BB_LINK_ALIAS=""; _BB_TTL_OVERRIDE=""; _BB_OVERSIZE_OK=""
   return $rc
 }
 
+# up-<items> [as <alias>]     e.g.  up-1-5   ·   up-a-1-5 as user data
+# The alias is the label the api loop shows for this link instead of its address.
+handle_up_upload() { _bb_item_upload "up-" _up_do_multipart_upload "$1"; }
+
 # c2c-<items> [as <alias>]    e.g.  c2c-2,4 as notes
-handle_c2c_upload() {
-  local raw="$1"
-  _bb_split_alias "${raw#c2c-}" || return
-  local itemlist="$_BB_ITEMLIST" rc
-  _sp_guard_and_resolve "$itemlist" "c2c-" || { _BB_LINK_ALIAS=""; return; }
-  _c2c_paths "${sp_resolved[@]}"; rc=$?
-  _BB_LINK_ALIAS=""
-  return $rc
-}
+handle_c2c_upload() { _bb_item_upload "c2c-" _c2c_paths "$1"; }
 
 # Merge the given files into ONE encrypted text blob and upload it.
 # Shared by c2c- (numbered items) and the fx *.upload.text.* functions

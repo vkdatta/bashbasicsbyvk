@@ -30,6 +30,12 @@ void *xrealloc(void *p, size_t n) {
     return p;
 }
 
+uint64_t fnv(const char *s) {          /* FNV-1a, the one string hash */
+    uint64_t h = 1469598103934665603ULL;
+    for (; *s; s++) h = (h ^ (unsigned char)*s) * 1099511628211ULL;
+    return h;
+}
+
 char *path_join(const char *dir, const char *name) {
     size_t dl = strlen(dir), nl = strlen(name);
     int slash = !(dl > 0 && dir[dl - 1] == '/');

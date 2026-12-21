@@ -380,13 +380,6 @@ _api_cmd_alias() {       # a-N [alias]      a-1-3 and a-1,3 not supported here: 
 }
 
 # ── formatting
-_api_hsize() {           # bytes → "3.2 MB"
-  awk -v b="${1:-0}" 'BEGIN {
-    split("B KB MB GB TB", u, " "); i = 1
-    while (b >= 1024 && i < 5) { b /= 1024; i++ }
-    if (i == 1) printf "%d %s", b, u[i]; else printf "%.1f %s", b, u[i]
-  }'
-}
 
 _api_trunc() {
   local t="$1" m="$2"
@@ -426,7 +419,7 @@ _api_rowtext() {
   local i="$1" k=$(( $1 - 1 )) icon="📦" left
   if [ -z "${_API_PRE[$k]+x}" ]; then          # the parts that never change are built once per refresh
     [ "${_API_KIND[$k]}" = copy ] && icon="📄"
-    printf -v "_API_PRE[$k]"  '%s %-28s %9s ' "$icon" "$(_api_trunc "$(_api_name "$k")" 28)" "$(_api_hsize "${_API_BYTES[$k]}")"
+    printf -v "_API_PRE[$k]"  '%s %-28s %9s ' "$icon" "$(_api_trunc "$(_api_name "$k")" 28)" "$(_xui_hsize "${_API_BYTES[$k]}")"
     printf -v "_API_POST[$k]" ' left   until %s' "$(_bb_fmt_when "${_API_EXPIRES[$k]}")"
   fi
   _api_now_ms
@@ -525,12 +518,8 @@ _api_redraw_fresh() {
 
 # ── commands
 _api_pick() {            # _api_pick <N>  → _api_k (0-based index)
-  local num="$1"
-  if ! [[ "$num" =~ ^[0-9]+$ ]] || [ "$num" -lt 1 ] || [ "$num" -gt "${#items[@]}" ]; then
-    echo "🔴  Invalid link number: $num"; return 1
-  fi
-  _api_k=$((num - 1))
-  return 0
+  _bvk_row_ok "$1" "link" || return 1
+  _api_k=$(($1 - 1))
 }
 
 _api_show() {            # details of link idx
@@ -539,7 +528,7 @@ _api_show() {            # details of link idx
   [ "${_API_KIND[$k]}" = copy ] && { _kind_txt='text paste'; _kind_ico=📄; }
   [ "$_API_SVC" = backup ] && { _kind_txt='backup'; _kind_ico=💾; }
   [ "$_API_SVC" = saved ]  && { _kind_txt='saved item'; _kind_ico=💾; }
-  echo "$_kind_ico $(_api_name "$k")   ($_kind_txt, $(_api_hsize "${_API_BYTES[$k]}"))"
+  echo "$_kind_ico $(_api_name "$k")   ($_kind_txt, $(_xui_hsize "${_API_BYTES[$k]}"))"
   echo "   created : $(_bb_fmt_when "${_API_CREATED[$k]}")"
   echo "   expires : $(_bb_fmt_when "${_API_EXPIRES[$k]}")   ($(_bb_fmt_duration "$(_api_left "$k")") left)"
   echo "   life    : $(_bb_fmt_duration $(( (${_API_EXPIRES[$k]} - ${_API_CREATED[$k]}) / 1000 ))) in total · $(_bb_fmt_duration $(( (_API_NOW - ${_API_CREATED[$k]}) / 1000 ))) used · paid for ${_API_PAID[$k]} hour(s)"

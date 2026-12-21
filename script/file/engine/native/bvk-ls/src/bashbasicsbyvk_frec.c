@@ -39,11 +39,6 @@ typedef struct {
     size_t cap, n;
 } smap_t;
 
-static uint64_t fnv(const char *s) {
-    uint64_t h = 1469598103934665603ULL;
-    for (; *s; s++) h = (h ^ (unsigned char)*s) * 1099511628211ULL;
-    return h;
-}
 
 static void smap_init(smap_t *m, size_t want) {
     size_t cap = 16;

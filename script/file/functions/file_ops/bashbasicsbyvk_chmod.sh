@@ -106,9 +106,7 @@ chm_row() {
   local k=$_XUI_SLOT i=$1 name pad c u cells=() gp
   gp=$(( _CHM_DW - (${#i} > 2 ? ${#i} : 2) )); (( gp < 0 )) && gp=0      # blanks that make a short row number as wide as the widest (the shared gutter pads to 2)
   name="${_CHM_PATHS[$k]##*/}"; [ -d "${_CHM_PATHS[$k]}" ] && name+="/"
-  (( ${#name} > _CHM_NW )) && name="${name:0:_CHM_NW-1}…"
-  _bvk_dispw "$name"
-  printf -v pad '%*s' $(( _CHM_NW > _BVK_W ? _CHM_NW - _BVK_W : 0 )) ''
+  _xui_grid_fit "$name" "$_CHM_NW"; name="$_GRID_NAME" pad="$_GRID_PAD"
   for c in R W X; do
     u=0; (( i == _CHM_ROW )) && [ "$c" = "$_CHM_COL" ] && u=1
     _chm_cell "$k" "$c" "$u"; cells+=("$_CHM_CELL")
@@ -154,14 +152,7 @@ _chm_nav() {                 # KEY -> 0 when the key was taken here
   _chm_cell_set "$n" "$col"
   return 0
 }
-_chm_click() {               # a tap on a row at column _MS_X: on a cell it sets the line to that cell (the screen then accepts it); 1 = not a cell
-  local c=$(( _MS_X - 1 - _CHM_C0 )) k
-  local -a cols=(R W X)
-  (( c >= 0 )) || return 1
-  k=$(( c / 4 )); (( k <= 2 )) || return 1
-  _chm_cell_set "$_MS_ITEM" "${cols[k]}"
-  return 0
-}
+_chm_click() { _xui_grid_click "$_CHM_C0" _chm_cell_set R W X; }      # a tap on a cell sets the line to it; 1 = not a cell
 
 # ── switching ────────────────────────────────────────────────────────────────────────────────────────
 _chm_toggle() {              # SLOT COL -> chmod, then read the file again;  0 = done (the message is in _CHM_MSG)

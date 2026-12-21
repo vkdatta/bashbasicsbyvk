@@ -16,3 +16,4 @@ icons|python3 -I tests/static/t_icons.py
 notice|python3 -I tests/static/t_notice.py
 platform_msgs|python3 -I tests/static/t_platform_msgs.py
 smartload|python3 -I tests/static/t_smartload.py
+dupes|python3 -I tests/static/t_dupes.py

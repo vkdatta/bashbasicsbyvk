@@ -43,3 +43,16 @@ _fxdel_run_selected() {
     for item in "${failed[@]}"; do echo "  • $item"; done
   fi
 }
+
+# THE "about to delete" question over selected_items; returns what _fxdel_run_selected returned
+_fxdel_ask_delete() {
+  _sel_summary selected_items "🚮 About to delete"
+  _sel_preview selected_items
+  _fxdel_run_selected
+}
+# the confirm step of a _mc_steps delete flow (1 = back, 2 = cancel; anything else = done)
+_fxdel_s_confirm() {
+  local rc; _fxdel_ask_delete; rc=$?
+  case "$rc" in 1|2) return "$rc" ;; esac
+  return 0
+}

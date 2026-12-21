@@ -1,48 +1,26 @@
-create_files() {
-  _bvk_read filelist "Enter filenames (separated by ,): " || return 3     # u = back to Create:
-  IFS=',' read -ra files <<< "$filelist"
-  local skipped=0
-  _ov_begin
-  for file in "${files[@]}"; do
-    file="${file#"${file%%[![:space:]]*}"}"; file="${file%"${file##*[![:space:]]}"}"
-    [ -z "$file" ] && continue
+create_files() { _create_names file "File" "Enter filenames (separated by ,): "; }
+create_dirs() { _create_names dir "Folder" "Enter folder names (separated by ,): "; }
 
-    local newname
-    if _bvk_name_too_long "$file"; then _bvk_name_refuse "$file" "File"; skipped=$((skipped+1)); continue; fi
-    _ov_resolve "$path/$file" file || continue
-    newname="${_OV_TARGET##*/}"
-    if touch -- "$path/$newname" 2>/dev/null; then
-      _ov_done 0; echo "💫 Created file: $newname"
-    else
-      _ov_done 1
-      echo "🔴 Could not create file: $newname (no permission, or the folder is read-only)"
-    fi
+_create_names() {               # KIND(file|dir) NOUN PROMPT
+  local kind=$1 noun=$2 list name newname made skipped=0
+  local -a names=()
+  _bvk_read list "$3" || return 3     # u = back to Create:
+  IFS=',' read -ra names <<< "$list"
+  _ov_begin
+  for name in "${names[@]}"; do
+    name="${name#"${name%%[![:space:]]*}"}"; name="${name%"${name##*[![:space:]]}"}"      # "a, b" makes "a" and "b", not "a" and " b"
+    [ -z "$name" ] && continue
+    if _bvk_name_too_long "$name"; then _bvk_name_refuse "$name" "$noun"; skipped=$((skipped+1)); continue; fi
+    _ov_resolve "$path/$name" "$kind" || continue
+    newname="${_OV_TARGET##*/}"; made=0
+    if [ "$kind" = dir ]; then mkdir -p -- "$path/$newname" 2>/dev/null || made=1
+    else touch -- "$path/$newname" 2>/dev/null || made=1; fi
+    _ov_done "$made"
+    if [ "$made" = 0 ]; then echo "💫 Created ${noun,,}: $newname"
+    else echo "🔴 Could not create ${noun,,}: $newname (no permission, or the folder is read-only)"; fi
   done
   _dsize_invalidate 2>/dev/null
-  [ "$skipped" -gt 0 ] && echo " $skipped file(s) not created because their names exceed 255 bytes (the accepted standard)."
-  return 0
-}
-
-create_dirs() {
-  _ov_begin
-  _bvk_read dirlist "Enter folder names (separated by ,): " || return 3   # u = back to Create:
-  IFS=',' read -ra dirs <<< "$dirlist"
-  local skipped=0 dir newname
-  for dir in "${dirs[@]}"; do
-    dir="${dir#"${dir%%[![:space:]]*}"}"; dir="${dir%"${dir##*[![:space:]]}"}"      # "a, b" makes "a" and "b", not "a" and " b"
-    [ -z "$dir" ] && continue
-    if _bvk_name_too_long "$dir"; then _bvk_name_refuse "$dir" "Folder"; skipped=$((skipped+1)); continue; fi
-    _ov_resolve "$path/$dir" dir || continue
-    newname="${_OV_TARGET##*/}"
-    if mkdir -p -- "$path/$newname" 2>/dev/null; then
-      _ov_done 0; echo "💫 Created folder: $newname"
-    else
-      _ov_done 1
-      echo "🔴 Could not create folder: $newname (no permission, or the folder is read-only)"
-    fi
-  done
-  _dsize_invalidate 2>/dev/null
-  [ "$skipped" -gt 0 ] && echo " $skipped folder(s) not created because their names exceed 255 bytes (the accepted standard)."
+  [ "$skipped" -gt 0 ] && echo " $skipped ${noun,,}(s) not created because their names exceed 255 bytes (the accepted standard)."
   return 0
 }
 

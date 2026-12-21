@@ -38,14 +38,6 @@ _dd_s_pick() {
   _pick_groups -i 🚮 -w to "dates" "delete" "dates" "$path" files keys label key_of selected_items
   case $? in 0) return 0 ;; 1) return 1 ;; 2) return 2 ;; *) return 3 ;; esac       # u = back to the level question
 }
-_dd_s_confirm() {
-  local rc
-  _sel_summary selected_items "🚮 About to delete"
-  _sel_preview selected_items
-  _fxdel_run_selected; rc=$?
-  case "$rc" in 1|2) return "$rc" ;; esac
-  return 0
-}
 
 _fx_adf_delete_by_date() {
   local -a files=()
@@ -55,7 +47,7 @@ _fx_adf_delete_by_date() {
   local lvl
   local -A label=() key_of=()
   local -a keys=()
-  _mc_steps _dd_s_level _dd_s_pick _dd_s_confirm
+  _mc_steps _dd_s_level _dd_s_pick _fxdel_s_confirm
   case $? in 0) ;; 1) echo "🔙 Back"; return ;; 2) return 1 ;; *) return ;; esac
 }
 _fx_adf_register_fx "delete.by.date" "_fx_adf_delete_by_date"

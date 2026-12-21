@@ -47,19 +47,9 @@ _cs_gc() { _cs_locate || return 127; "$_CS_BIN" "$@"; }
 # ── the saved profiles
 _cs_cfg_file() { printf '%s' "${XDG_CONFIG_HOME:-$HOME/.config}/bashbasicsbyvk/cloudshell/accounts.txt"; }
 
-_cs_accounts_load() {
-  _CS_ACCOUNTS=(); local f l; f="$(_cs_cfg_file)"
-  [ -f "$f" ] || return 0
-  while IFS= read -r l || [ -n "$l" ]; do
-    l="${l%$'\r'}"; [ -n "$l" ] && _CS_ACCOUNTS+=("$l")
-  done < "$f"
-}
+_cs_accounts_load() { _bvk_lines_load _CS_ACCOUNTS "$(_cs_cfg_file)"; }
 
-_cs_accounts_save() {
-  local f; f="$(_cs_cfg_file)"
-  mkdir -p "${f%/*}" 2>/dev/null || { echo "❌ cannot write ${f%/*}"; return 1; }
-  if [ "${#_CS_ACCOUNTS[@]}" -gt 0 ]; then printf '%s\n' "${_CS_ACCOUNTS[@]}" > "$f"; else : > "$f"; fi
-}
+_cs_accounts_save() { _bvk_lines_save _CS_ACCOUNTS "$(_cs_cfg_file)"; }
 
 # _cs_accounts_add "a@x.com, b@y.com"  → adds every valid new e-mail, says what it did; rc 0 when something was added; _CS_NEW = the added ones
 _cs_accounts_add() {

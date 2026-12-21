@@ -102,20 +102,44 @@ _xui_row() { _vp_row "$1" _XUI_SLOT; }
 # ── multi-row selection
 _xui_pick_header() { _tpl_clear; _tpl_set menu_name "$_XUI_PICK_TITLE"; _tpl_section YWW6WZ menu_header; }    # a title only: the step-menu header (YWW6WZ)
 
+# ── grid screens (a name column + [x] cells: chm, xl)
+_xui_grid_fit() {            # NAME WIDTH -> _GRID_NAME (cut with …) + _GRID_PAD (blanks to WIDTH)
+  _GRID_NAME=$1
+  (( ${#_GRID_NAME} > $2 )) && _GRID_NAME="${_GRID_NAME:0:$2-1}…"
+  _bvk_dispw "$_GRID_NAME"
+  printf -v _GRID_PAD '%*s' $(( $2 > _BVK_W ? $2 - _BVK_W : 0 )) ''
+}
+_xui_grid_click() {          # FIRST_CELL_X SET_FN COL... : the 4-wide cell under _MS_X -> SET_FN ROW COL; 1 = not a cell
+  local c=$(( _MS_X - 1 - $1 )) k set=$2; shift 2
+  local -a cols=("$@")
+  (( c >= 0 )) || return 1
+  k=$(( c / 4 )); (( k < ${#cols[@]} )) || return 1
+  "$set" "$_MS_ITEM" "${cols[k]}"
+}
+# THE "is N a row of items[]" check: _bvk_row_ok N NOUN
+_bvk_row_ok() {
+  [[ "$1" =~ ^[0-9]+$ ]] && [ "$1" -ge 1 ] && [ "$1" -le "${#items[@]}" ] && return 0
+  echo "🔴  Invalid $2 number: $1"; return 1
+}
 _xui_parse_sel() { _vp_parse_sel _XUI_SEL "$1"; }   # "1,3-5 | a | a-2" -> _XUI_SEL (display rows)
 
 # _xui_select_rows "PROMPT" "title line" [typed]     typed = "r-1,3" style shortcut (no redraw)
 _xui_select_rows() {
-  local prompt="$1" title="$2" typed="${3:-}"
+  local title="$2" typed="${3:-}"
   [ "${#items[@]}" -gt 0 ] || { echo "📜  Nothing to choose from."; return 1; }
   if [[ "$typed" == *-* ]]; then _xui_parse_sel "${typed#*-}"; return; fi
-  local _multi_allow_a=true _multi_header_hook=_xui_pick_header _prompt="$prompt"
+  _XUI_PICK_TITLE="$title"
+  _bvk_ask_rows "$1" _xui_pick_header
+  _xui_parse_sel "$_BVK_ROWS"
+}
+# THE multi-row question over items[]: _bvk_ask_rows PROMPT HEADER_FN -> _BVK_ROWS (the typed answer)
+_bvk_ask_rows() {
+  local _multi_allow_a=true _multi_header_hook="$2" _prompt="$1"
   local -A _msel_set=()
   local _buf _pos
-  _XUI_PICK_TITLE="$title"
   _vp_mode="items"
   _multi_prompt_loop
-  _xui_parse_sel "$_buf"
+  _BVK_ROWS="$_buf"
 }
 
 # _xui_pick_rows "<icon> <Title>" [typed]   the same look as the folder view's Delete picker: title, "Select items to <action>",

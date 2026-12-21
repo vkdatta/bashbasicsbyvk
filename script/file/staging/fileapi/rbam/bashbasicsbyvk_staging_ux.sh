@@ -42,19 +42,7 @@ _ux_core() {
 }
 
 # the ux- nuke time (Settings), falling back to the config file, then 30 days
-_bb_ux_nuke_seconds() {
-  # one-shot time picked at the credit prompt wins for this share
-  if [[ "${_BB_TTL_OVERRIDE:-}" =~ ^[0-9]{1,9}$ ]] && [ "$_BB_TTL_OVERRIDE" -ge "$_BB_NUKE_MIN" ] && [ "$_BB_TTL_OVERRIDE" -le "$_BB_NUKE_MAX" ]; then
-    printf '%s' "$_BB_TTL_OVERRIDE"; return
-  fi
-  local v="${ux_nuke_time_seconds:-}"
-  if [ -z "$v" ]; then
-    local cf="${XDG_CONFIG_HOME:-$HOME/.config}/bashbasicsbyvk/config"
-    [ -r "$cf" ] && v=$(sed -n 's/^ux_nuke_time_seconds=\([0-9]\{1,9\}\)$/\1/p' "$cf" 2>/dev/null | tail -n 1)
-  fi
-  if [[ "$v" =~ ^[0-9]{1,9}$ ]] && [ "$v" -ge "$_BB_NUKE_MIN" ] && [ "$v" -le "$_BB_NUKE_MAX" ]; then printf '%s' "$v"
-  else printf '%s' 2592000; fi
-}
+_bb_ux_nuke_seconds() { _bb_svc_ttl ux; }
 
 # _ux_http METHOD PATH [json-body] -> _UX_STATUS / _UX_BODY. Credentials go to curl on stdin, never argv. (The call itself is _bb_call.)
 _ux_http() {
@@ -383,12 +371,4 @@ _ux_do_share() {
 }
 
 # ux-<items> [as <alias>]
-handle_ux_upload() {
-  local raw="$1"
-  _bb_split_alias "${raw#ux-}" || return
-  local itemlist="$_BB_ITEMLIST" rc
-  _sp_guard_and_resolve "$itemlist" "ux-" || { _BB_LINK_ALIAS=""; return; }
-  _ux_do_share "${sp_resolved[@]}"; rc=$?
-  _BB_LINK_ALIAS=""; _BB_TTL_OVERRIDE=""; _BB_OVERSIZE_OK=""
-  return $rc
-}
+handle_ux_upload() { _bb_item_upload "ux-" _ux_do_share "$1"; }

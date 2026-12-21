@@ -7,10 +7,5 @@
 #  Format follows the compress_format setting (any archive format id, or ask).
 # ════════════════════════════════════════════════════════════════════════════
 
-_fx_adf_zip_select_csv() {
-  open_csv_menu || return
-  [ -z "$csv_file" ] && return
-  _csv_resolve_report "Compressing" || return
-  _compress_paths "${selected_items[@]}"
-}
+_fx_adf_zip_select_csv() { _csv_run "Compressing" _compress_paths; }
 _fx_adf_register_fx "zip.select.items.csv" "_fx_adf_zip_select_csv"

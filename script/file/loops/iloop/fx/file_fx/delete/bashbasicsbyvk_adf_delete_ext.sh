@@ -13,14 +13,6 @@ _de_s_pick() {
   _pick_groups -i 🚮 -w to "extensions" "delete" "extensions" "$path" files exts label ext_of selected_items
   case $? in 0) return 0 ;; 1) return 1 ;; 2) return 2 ;; *) return 3 ;; esac
 }
-_de_s_confirm() {
-  local rc
-  _sel_summary selected_items "🚮 About to delete"
-  _sel_preview selected_items
-  _fxdel_run_selected; rc=$?
-  case "$rc" in 1|2) return "$rc" ;; esac
-  return 0
-}
 
 _fx_adf_delete_by_ext() {
   local -a files=()
@@ -44,7 +36,7 @@ _fx_adf_delete_by_ext() {
     else label["$e"]=".$e  (${count[$e]} file(s))"; fi
   done
 
-  _mc_steps _de_s_pick _de_s_confirm
+  _mc_steps _de_s_pick _fxdel_s_confirm
   case $? in 0) ;; 1) echo "🔙 Back"; return ;; 2) return 1 ;; *) return ;; esac
 }
 _fx_adf_register_fx "delete.by.extension" "_fx_adf_delete_by_ext"

@@ -149,6 +149,7 @@ home_menu() { _lm_stub bashbasicsbyvk_home.sh home_menu "$@"; }
 handle_refresh() { _lm_stub bashbasicsbyvk_refresh.sh handle_refresh "$@"; }
 create_files() { _lm_stub bashbasicsbyvk_create.sh create_files "$@"; }
 create_dirs() { _lm_stub bashbasicsbyvk_create.sh create_dirs "$@"; }
+_create_names() { _lm_stub bashbasicsbyvk_create.sh _create_names "$@"; }
 handle_create() { _lm_stub bashbasicsbyvk_create.sh handle_create "$@"; }
 delete_items() { _lm_stub bashbasicsbyvk_delete.sh delete_items "$@"; }
 _fa_delete() { _lm_stub bashbasicsbyvk_fileact.sh _fa_delete "$@"; }
@@ -219,6 +220,7 @@ _day_dest() { _lm_stub bashbasicsbyvk_organise.sh _day_dest "$@"; }
 organise_by_year() { _lm_stub bashbasicsbyvk_organise.sh organise_by_year "$@"; }
 organise_by_year_month() { _lm_stub bashbasicsbyvk_organise.sh organise_by_year_month "$@"; }
 organise_by_year_month_date() { _lm_stub bashbasicsbyvk_organise.sh organise_by_year_month_date "$@"; }
+_organise_dated() { _lm_stub bashbasicsbyvk_organise.sh _organise_dated "$@"; }
 unorganise() { _lm_stub bashbasicsbyvk_organise.sh unorganise "$@"; }
 organise_by_az() { _lm_stub bashbasicsbyvk_organise.sh organise_by_az "$@"; }
 organise_menu() { _lm_stub bashbasicsbyvk_organise.sh organise_menu "$@"; }
@@ -487,6 +489,7 @@ _st_duration_open() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_duration_op
 credit_prompt_settings() { _lm_stub bashbasicsbyvk_settings_groups.sh credit_prompt_settings "$@"; }
 backup_type_settings() { _lm_stub bashbasicsbyvk_settings_groups.sh backup_type_settings "$@"; }
 backup_mode_settings() { _lm_stub bashbasicsbyvk_settings_groups.sh backup_mode_settings "$@"; }
+_st_keep_open() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_keep_open "$@"; }
 snapshot_type_settings() { _lm_stub bashbasicsbyvk_settings_groups.sh snapshot_type_settings "$@"; }
 backup_nuke_settings() { _lm_stub bashbasicsbyvk_settings_groups.sh backup_nuke_settings "$@"; }
 _st_grp_backup_build() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_grp_backup_build "$@"; }
@@ -710,6 +713,7 @@ _tm_bar() { _lm_stub bashbasicsbyvk_tabmenu.sh _tm_bar "$@"; }
 _tm_desc_line() { _lm_stub bashbasicsbyvk_tabmenu.sh _tm_desc_line "$@"; }
 _tm_count_line() { _lm_stub bashbasicsbyvk_tabmenu.sh _tm_count_line "$@"; }
 _tm_head() { _lm_stub bashbasicsbyvk_tabmenu.sh _tm_head "$@"; }
+_tm_footer_group() { _lm_stub bashbasicsbyvk_tabmenu.sh _tm_footer_group "$@"; }
 _tm_footer() { _lm_stub bashbasicsbyvk_tabmenu.sh _tm_footer "$@"; }
 _tm_viewport() { _lm_stub bashbasicsbyvk_tabmenu.sh _tm_viewport "$@"; }
 _tm_tab_redraw() { _lm_stub bashbasicsbyvk_tabmenu.sh _tm_tab_redraw "$@"; }
@@ -842,6 +846,7 @@ _bb_upload_init() { _lm_stub bashbasicsbyvk_staging_upload.sh _bb_upload_init "$
 _bb_upload_commit() { _lm_stub bashbasicsbyvk_staging_upload.sh _bb_upload_commit "$@"; }
 _bb_fast_send() { _lm_stub bashbasicsbyvk_staging_upload.sh _bb_fast_send "$@"; }
 _up_do_multipart_upload() { _lm_stub bashbasicsbyvk_staging_upload.sh _up_do_multipart_upload "$@"; }
+_bb_item_upload() { _lm_stub bashbasicsbyvk_staging_upload.sh _bb_item_upload "$@"; }
 handle_up_upload() { _lm_stub bashbasicsbyvk_staging_upload.sh handle_up_upload "$@"; }
 handle_c2c_upload() { _lm_stub bashbasicsbyvk_staging_upload.sh handle_c2c_upload "$@"; }
 _c2c_paths() { _lm_stub bashbasicsbyvk_staging_upload.sh _c2c_paths "$@"; }
@@ -944,6 +949,9 @@ _file_picker() { _lm_stub bashbasicsbyvk_csv.sh _file_picker "$@"; }
 open_csv_menu() { _lm_stub bashbasicsbyvk_csv.sh open_csv_menu "$@"; }
 open_zip_menu() { _lm_stub bashbasicsbyvk_csv.sh open_zip_menu "$@"; }
 _csv_trim() { _lm_stub bashbasicsbyvk_csv.sh _csv_trim "$@"; }
+_csv_run() { _lm_stub bashbasicsbyvk_csv.sh _csv_run "$@"; }
+_bvk_lines_load() { _lm_stub bashbasicsbyvk_csv.sh _bvk_lines_load "$@"; }
+_bvk_lines_save() { _lm_stub bashbasicsbyvk_csv.sh _bvk_lines_save "$@"; }
 _csv_resolve_items() { _lm_stub bashbasicsbyvk_csv.sh _csv_resolve_items "$@"; }
 _csv_print_failures() { _lm_stub bashbasicsbyvk_csv.sh _csv_print_failures "$@"; }
 _csv_resolve_report() { _lm_stub bashbasicsbyvk_csv.sh _csv_resolve_report "$@"; }
@@ -993,7 +1001,6 @@ _api_cmd_copy() { _lm_stub bashbasicsbyvk_api.sh _api_cmd_copy "$@"; }
 _api_cmd_regen() { _lm_stub bashbasicsbyvk_api.sh _api_cmd_regen "$@"; }
 _api_cmd_key() { _lm_stub bashbasicsbyvk_api.sh _api_cmd_key "$@"; }
 _api_cmd_alias() { _lm_stub bashbasicsbyvk_api.sh _api_cmd_alias "$@"; }
-_api_hsize() { _lm_stub bashbasicsbyvk_api.sh _api_hsize "$@"; }
 _api_trunc() { _lm_stub bashbasicsbyvk_api.sh _api_trunc "$@"; }
 _api_name() { _lm_stub bashbasicsbyvk_api.sh _api_name "$@"; }
 _api_now_ms() { _lm_stub bashbasicsbyvk_api.sh _api_now_ms "$@"; }
@@ -1065,12 +1072,12 @@ _fx_adf_map_select_csv() { _lm_stub bashbasicsbyvk_adf_map_csv.sh _fx_adf_map_se
 _fx_adf_bookmark_select_csv() { _lm_stub bashbasicsbyvk_adf_bookmark_csv.sh _fx_adf_bookmark_select_csv "$@"; }
 _fxdel_list_files() { _lm_stub bashbasicsbyvk_adf_delete_common.sh _fxdel_list_files "$@"; }
 _fxdel_run_selected() { _lm_stub bashbasicsbyvk_adf_delete_common.sh _fxdel_run_selected "$@"; }
+_fxdel_ask_delete() { _lm_stub bashbasicsbyvk_adf_delete_common.sh _fxdel_ask_delete "$@"; }
+_fxdel_s_confirm() { _lm_stub bashbasicsbyvk_adf_delete_common.sh _fxdel_s_confirm "$@"; }
 _de_s_pick() { _lm_stub bashbasicsbyvk_adf_delete_ext.sh _de_s_pick "$@"; }
-_de_s_confirm() { _lm_stub bashbasicsbyvk_adf_delete_ext.sh _de_s_confirm "$@"; }
 _fx_adf_delete_by_ext() { _lm_stub bashbasicsbyvk_adf_delete_ext.sh _fx_adf_delete_by_ext "$@"; }
 _dd_s_level() { _lm_stub bashbasicsbyvk_adf_delete_date.sh _dd_s_level "$@"; }
 _dd_s_pick() { _lm_stub bashbasicsbyvk_adf_delete_date.sh _dd_s_pick "$@"; }
-_dd_s_confirm() { _lm_stub bashbasicsbyvk_adf_delete_date.sh _dd_s_confirm "$@"; }
 _fx_adf_delete_by_date() { _lm_stub bashbasicsbyvk_adf_delete_date.sh _fx_adf_delete_by_date "$@"; }
 _fx_adf_zip_select_csv() { _lm_stub bashbasicsbyvk_adf_zip_csv.sh _fx_adf_zip_select_csv "$@"; }
 _fx_adf_unzip_select_csv() { _lm_stub bashbasicsbyvk_adf_unzip_csv.sh _fx_adf_unzip_select_csv "$@"; }
@@ -1130,6 +1137,7 @@ _ghx_load_repo() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_load_repo "$@"; }
 _ghx_load_branches() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_load_branches "$@"; }
 _ghx_reload() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_reload "$@"; }
 ghp_build() { _lm_stub bashbasicsbyvk_adf_github.sh ghp_build "$@"; }
+_ghx_repo_tags() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_repo_tags "$@"; }
 ghp_row() { _lm_stub bashbasicsbyvk_adf_github.sh ghp_row "$@"; }
 ghp_header() { _lm_stub bashbasicsbyvk_adf_github.sh ghp_header "$@"; }
 ghp_footer() { _lm_stub bashbasicsbyvk_adf_github.sh ghp_footer "$@"; }
@@ -1137,6 +1145,7 @@ _ghp_cmd() { _lm_stub bashbasicsbyvk_adf_github.sh _ghp_cmd "$@"; }
 _ghx_pick_repo() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_pick_repo "$@"; }
 ghr_build() { _lm_stub bashbasicsbyvk_adf_github.sh ghr_build "$@"; }
 ghr_row() { _lm_stub bashbasicsbyvk_adf_github.sh ghr_row "$@"; }
+_ghx_empty_note() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_empty_note "$@"; }
 ghr_header() { _lm_stub bashbasicsbyvk_adf_github.sh ghr_header "$@"; }
 ghr_footer() { _lm_stub bashbasicsbyvk_adf_github.sh ghr_footer "$@"; }
 _ghx_pick_names() { _lm_stub bashbasicsbyvk_adf_github.sh _ghx_pick_names "$@"; }
@@ -1339,8 +1348,12 @@ _xui_fresh() { _lm_stub bashbasicsbyvk_xui.sh _xui_fresh "$@"; }
 _xui_tab_redraw() { _lm_stub bashbasicsbyvk_xui.sh _xui_tab_redraw "$@"; }
 _xui_row() { _lm_stub bashbasicsbyvk_xui.sh _xui_row "$@"; }
 _xui_pick_header() { _lm_stub bashbasicsbyvk_xui.sh _xui_pick_header "$@"; }
+_xui_grid_fit() { _lm_stub bashbasicsbyvk_xui.sh _xui_grid_fit "$@"; }
+_xui_grid_click() { _lm_stub bashbasicsbyvk_xui.sh _xui_grid_click "$@"; }
+_bvk_row_ok() { _lm_stub bashbasicsbyvk_xui.sh _bvk_row_ok "$@"; }
 _xui_parse_sel() { _lm_stub bashbasicsbyvk_xui.sh _xui_parse_sel "$@"; }
 _xui_select_rows() { _lm_stub bashbasicsbyvk_xui.sh _xui_select_rows "$@"; }
+_bvk_ask_rows() { _lm_stub bashbasicsbyvk_xui.sh _bvk_ask_rows "$@"; }
 _xui_action_header() { _lm_stub bashbasicsbyvk_xui.sh _xui_action_header "$@"; }
 _xui_pick_rows() { _lm_stub bashbasicsbyvk_xui.sh _xui_pick_rows "$@"; }
 _xui_ask() { _lm_stub bashbasicsbyvk_xui.sh _xui_ask "$@"; }

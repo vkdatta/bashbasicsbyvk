@@ -35,6 +35,7 @@ void *xmalloc(size_t n);
 void *xrealloc(void *p, size_t n);
 
 /* "dir" + "/" + "name", no doubled slash. Caller frees. */
+uint64_t fnv(const char *s);
 char *path_join(const char *dir, const char *name);
 /* Go filepath.Base semantics (trailing slashes stripped, "" -> "."). */
 const char *path_base(const char *p, size_t *len);
