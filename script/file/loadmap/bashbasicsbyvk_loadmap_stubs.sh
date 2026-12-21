@@ -18,6 +18,7 @@ _LM_NEEDS[bashbasicsbyvk_chmodsettings.sh]="bashbasicsbyvk_settings_ui.sh"
 _LM_NEEDS[bashbasicsbyvk_deps.sh]="bashbasicsbyvk_choose.sh"
 _LM_NEEDS[bashbasicsbyvk_rules.sh]="bashbasicsbyvk_tabmenu.sh"
 _LM_NEEDS[bashbasicsbyvk_switch.sh]="bashbasicsbyvk_tabmenu.sh"
+_LM_NEEDS[bashbasicsbyvk_colorpick.sh]="bashbasicsbyvk_settings_ui.sh bashbasicsbyvk_colormath.sh"
 _LM_NEEDS[bashbasicsbyvk_xui_gdpmenucommands.sh]="bashbasicsbyvk_gdrive.sh"
 _LM_NEEDS[bashbasicsbyvk_alien_daemon.sh]="bashbasicsbyvk_planetary_resources.sh bashbasicsbyvk_staging_snapshot.sh"
 _LM_NEEDS[bashbasicsbyvk_upgrade.sh]="bashbasicsbyvk_tabmenu.sh"
@@ -448,6 +449,7 @@ _st_own_key_hint() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_own_key_hint "$@
 _st_hint_text() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_hint_text "$@"; }
 _st_wipe() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_wipe "$@"; }
 _st_ftr_hit() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_ftr_hit "$@"; }
+_st_rel() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_rel "$@"; }
 _st_click() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_click "$@"; }
 _st_crumb_tap() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_crumb_tap "$@"; }
 _st_wheel() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_wheel "$@"; }
@@ -469,6 +471,7 @@ _st_pre() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_pre "$@"; }
 _st_nav() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_nav "$@"; }
 _st_click_hook() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_click_hook "$@"; }
 _st_wheel_hook() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_wheel_hook "$@"; }
+_st_drag_hook() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_drag_hook "$@"; }
 _st_toolarge() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_toolarge "$@"; }
 _st_byte() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_byte "$@"; }
 _st_type_key() { _lm_stub bashbasicsbyvk_settings_ui.sh _st_type_key "$@"; }
@@ -793,6 +796,32 @@ _sw_tab_redraw() { _lm_stub bashbasicsbyvk_switch.sh _sw_tab_redraw "$@"; }
 _sw_perform_switch() { _lm_stub bashbasicsbyvk_switch.sh _sw_perform_switch "$@"; }
 switch_menu() { _lm_stub bashbasicsbyvk_switch.sh switch_menu "$@"; }
 _sw_menu_body() { _lm_stub bashbasicsbyvk_switch.sh _sw_menu_body "$@"; }
+_cx_parse() { _lm_stub bashbasicsbyvk_colormath.sh _cx_parse "$@"; }
+_cx_hex_of() { _lm_stub bashbasicsbyvk_colormath.sh _cx_hex_of "$@"; }
+_cx_lum() { _lm_stub bashbasicsbyvk_colormath.sh _cx_lum "$@"; }
+_cx_ratio() { _lm_stub bashbasicsbyvk_colormath.sh _cx_ratio "$@"; }
+_cx_contrast() { _lm_stub bashbasicsbyvk_colormath.sh _cx_contrast "$@"; }
+_cx_ratio_text() { _lm_stub bashbasicsbyvk_colormath.sh _cx_ratio_text "$@"; }
+_cx_hsv2rgb() { _lm_stub bashbasicsbyvk_colormath.sh _cx_hsv2rgb "$@"; }
+_cx_rgb2hsv() { _lm_stub bashbasicsbyvk_colormath.sh _cx_rgb2hsv "$@"; }
+_cx_fix() { _lm_stub bashbasicsbyvk_colormath.sh _cx_fix "$@"; }
+_cx_truecolor() { _lm_stub bashbasicsbyvk_colormath.sh _cx_truecolor "$@"; }
+_cx_q256() { _lm_stub bashbasicsbyvk_colormath.sh _cx_q256 "$@"; }
+_cx_sgr() { _lm_stub bashbasicsbyvk_colormath.sh _cx_sgr "$@"; }
+_cx_dim() { _lm_stub bashbasicsbyvk_colormath.sh _cx_dim "$@"; }
+_cpk_color() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_color "$@"; }
+_cpk_set_rgb() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_set_rgb "$@"; }
+_cpk_size() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_size "$@"; }
+_cpk_cells() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_cells "$@"; }
+_cpk_marked_row() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_marked_row "$@"; }
+_cpk_build() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_build "$@"; }
+_cpk_act() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_act "$@"; }
+_cpk_use() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_use "$@"; }
+_cpk_step() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_step "$@"; }
+_cpk_nav() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_nav "$@"; }
+_cpk_point() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_point "$@"; }
+_cpk_cmd() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_cmd "$@"; }
+_bvk_color_pick() { _lm_stub bashbasicsbyvk_colorpick.sh _bvk_color_pick "$@"; }
 _svc_say() { _lm_stub bashbasicsbyvk_staging_svc.sh _svc_say "$@"; }
 _svc_upload() { _lm_stub bashbasicsbyvk_staging_svc.sh _svc_upload "$@"; }
 _svc_vault_key() { _lm_stub bashbasicsbyvk_staging_svc.sh _svc_vault_key "$@"; }

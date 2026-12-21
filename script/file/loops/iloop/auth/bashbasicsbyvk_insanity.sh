@@ -54,7 +54,7 @@ _in_label() {
 # _in_bar LEVEL WIDTH -> _IN_BAR  (coloured, ends with a reset).  Cell i of a filled bar has the colour of its own place on the
 # 0-100 scale, so a bar at 70 runs green -> orange -> yellow; above 100 the whole bar is pulled towards violet.
 _in_bar() {
-  local lv=$1 w=$2 i fill shift=0 pos out="" dim=$'\033[2m'
+  local lv=$1 w=$2 i fill shift=0 pos out="" dim="${_BVK_DIM:-$'\033[2m'}"
   (( lv < 0 )) && lv=0
   if (( lv > 100 )); then fill=$w; shift=$(( (lv - 100) * 3 )); else fill=$(( (lv * w + 50) / 100 )); (( lv > 0 && fill == 0 )) && fill=1; fi
   for (( i = 0; i < w; i++ )); do
@@ -123,22 +123,22 @@ _in_get() {
 # ── the row.  Prints ONE line (with its newline), or nothing when no -auth user is active.
 _in_row() {
   [ -s "${XDG_CONFIG_HOME:-$HOME/.config}/bashbasicsbyvk/auth/active" ] || return 0
-  _in_get
+  _in_get; declare -F _bvk_dim_get >/dev/null 2>&1 && _bvk_dim_get
   local cols=${COLUMNS:-80} w=20 lv txt
   (( cols < 60 )) && w=12
   if [ -z "$_IN_PLAN" ]; then                                               # nothing known yet (no fork: the header is redrawn all the time)
     local i dots=""; for (( i = 0; i < w; i++ )); do dots+="·"; done
-    printf '🧠 \033[2m%s\033[0m  –\n' "$dots"; return 0
+    printf '🧠 %s%s\033[0m  –\n' "${_BVK_DIM:-$'\033[2m'}" "$dots"; return 0
   fi
   if [ "$_IN_PLAN" = free ] || [ "$_IN_LEVEL" = "-" ] || [ -z "$_IN_LEVEL" ]; then   # animal realm: blurred
     txt="🔒 Upgrade to see your insanity levels"
     (( cols < 52 )) && { w=8; txt="🔒 Upgrade to see insanity"; }
     _in_blur "$w"
-    printf '🧠 %s  \033[2m%s\033[0m\n' "$_IN_BAR" "$txt"
+    printf '🧠 %s  %s%s\033[0m\n' "$_IN_BAR" "${_BVK_DIM:-$'\033[2m'}" "$txt"
     return 0
   fi
   lv=$_IN_LEVEL; [[ "$lv" =~ ^[0-9]+$ ]] || lv=0
   _in_bar "$lv" "$w"; _in_label "$lv"
   _in_rgb "$lv"; _in_esc "$_IN_R" "$_IN_G" "$_IN_B"
-  printf '🧠 %s  %s%s\033[0m  \033[2m%s\033[0m\n' "$_IN_BAR" "$_IN_ESC" "$lv" "$_IN_LABEL"
+  printf '🧠 %s  %s%s\033[0m  %s%s\033[0m\n' "$_IN_BAR" "$_IN_ESC" "$lv" "${_BVK_DIM:-$'\033[2m'}" "$_IN_LABEL"
 }

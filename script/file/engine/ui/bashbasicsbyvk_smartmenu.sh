@@ -861,7 +861,7 @@ _sm_run() {
 _cm_read_fallback() {
   local __cmf_ok="$1" __cmf_p="$2" __cmf_i="$3" __cmf_v="$4" __cmf_c="$5" __cmf_rc __cmf_lab="" __cmf_a
   shift 5
-  for __cmf_a in "$@"; do [[ "$__cmf_a" == -[!-]*s* ]] && { __cmf_lab="Working"; break; }; done   # read -s: what is typed is a secret, the loading bar must not print it
+  for __cmf_a in "$@"; do [[ "$__cmf_a" == -[!-]* && "$__cmf_a" == *s* ]] && { __cmf_lab="Working"; break; }; done   # read -s (also a bare -s, -rs, -sp ...): what is typed is a secret, the loading bar must not print it
   _lt_ready text
   if [ "$__cmf_ok" = 1 ] && [ -t 0 ] && [ -t 1 ] && [ "${VK_CMD_EDITOR:-1}" != 0 ] \
      && declare -F _cm_text_read >/dev/null 2>&1; then

@@ -130,14 +130,16 @@ Search filter  (=)|r:true	The search also looks inside every sub-folder below th
 Colors|*	Choose the background and the text colour of the terminal. Changes apply immediately and are saved for the next start. Your files are not affected.
 Colors|bg	Pick the colour behind the text. The standard is black. A dark background is easier on the eyes at night; you may prefer something lighter outdoors. You can also type your own colour code.
 Colors|fg	Pick the colour of the letters. White is the standard, green gives the classic coder look. Choose a colour that stands out clearly from your background so the text stays easy to read.
-Background color|*	Set the colour behind the text. Pick black for the standard look or choose Custom to type any colour as a six-character code such as 1E1E1E.
+Background color|*	Set the colour behind the text. Pick black for the standard look or choose Custom to open the color picker. If the letters would become hard to read on it (under 4.5 : 1), you are asked first and the text color is adjusted for you.
 Background color|default	Return to the standard pure black background. A safe choice with good contrast for almost any text colour.
-Background color|custom	Type your own colour as a six-character hex code, for example 202020 for dark grey. If the code is not valid the old colour stays. Make sure the text colour is still easy to read on it.
-Text color|*	Set the colour of the letters. White is normal, green is the coder look, electric blue is a bright sky blue, or choose Custom to type any six-character colour code.
+Background color|custom	Open the color picker: tap or drag on the spectrum, turn the hue, or type hex 1e1e2e or rgb 30,30,46. If the text would become hard to read on it you are asked before anything changes.
+Text color|*	Set the colour of the letters. White is normal, green is the coder look, electric blue is a bright sky blue, or choose Custom to open the color picker. A colour that is hard to read on your background (under 4.5 : 1) is asked about first.
 Text color|normal	Use plain white text, the standard. Very readable on dark backgrounds.
 Text color|coder	Use green text, the classic coder look. Pleasant at night and recognisable, but make sure the background stays dark.
 Text color|electric	Use electric blue text (62C2FC), a bright sky blue that stays easy to read on a black or dark background. Pleasant at night; keep the background dark so the letters stand out.
-Text color|custom	Type your own text colour as a six-character hex code, such as FFD700 for gold. If it is invalid the old colour stays. Pick something that contrasts well with your background.
+Text color|custom	Open the color picker for your own text colour. The screen shows how readable it is on your background; if it is too faint you are asked before the background is adjusted.
+Pick a color|*	Choose a colour: tap or drag on the big square (saturation across, brightness down) and on the hue bar, or use the arrow keys. Type hue, pick, hex, rgb or copy. Enter or the Use this color row confirms; u goes back without choosing.
+Pick a color|use	Confirm the colour shown in the swatch and return to where you came from.
 Files & archives|*	Settings for compressed files: which kind the program creates and what it does with hidden files when it packs a folder.
 Files & archives|compress	Decide which kind of compressed file is created when you pack items with z-. A zip opens everywhere, including on Windows and phones; tar.gz is common on Linux; tar.xz, 7z and tar.zst squeeze harder or faster; .skill is a zip for AI assistants. You can also be asked every time.
 Files & archives|ziphidden	Decide whether hidden files that sit inside a folder you pack are included in the compressed file. Items you pick yourself are always included; the setting only covers hidden files found inside folders.

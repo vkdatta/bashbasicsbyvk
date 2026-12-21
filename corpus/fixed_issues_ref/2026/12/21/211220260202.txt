@@ -1,0 +1,48 @@
+1. ISSUE IN BRIEF
+The Exclude List screen (xl) printed each row number twice (`1)   1) 📁 foldername contains npx`). BB-181220260300-3 had fixed the same look in the file menu. The Change Mode screen (chmod) showed the same fault. An audit of every row function found no other.
+
+1. HOW DID YOU DEBUG
+Read the last 30 corpus lines and the note of BB-181220260300-3: it removed one `_VP_NUMBERED=()` reset, which only exempts the smart-menu row functions. Read `_vp_rowtext_run` (adds the gutter) and `xl_row` (prints its own `%*d) `). Listed every row function (22: `<prefix>_row` of every `_xui_screen` and every `_vp_rowtext_fn`) and every printf into `_vp_line`: only xl_row and chm_row print a number. Reproduced the screenshot in the real app through a pty (General rules npx / vkcloud / npm / google-cloud-sdk) on the old tree, then on the fixed one. tests/static/t_rows.py already had a hand-made-number check but its pattern `%[0-9]*[ds])` missed `%*d)`; widened to `%[-0-9*]*[ds])`: 2 findings on the old code, 0 now.
+
+1. CAUSE
+Two owners of one number: the viewport adds the gutter for every row function, xl_row and chm_row also printed it. The earlier fix treated the symptom in one screen and kept the whitelist (_VP_NUMBERED) that lets a row function opt out; nothing checked the other row functions.
+
+1. FIX
+exclude.sh xl_row, chmod.sh chm_row: no number in the row text. A short padding `$gp` keeps every row as wide as _XE_C0 / _CHM_C0 expect on a list of 100+ rows (the shared gutter pads to 2). tests/static/t_rows.py: the hand-made-number pattern also matches `%*d)`. Lesson: fix the one owner of the number, then scan every row function, not the screen in the report.
+
+2. ISSUE IN BRIEF
+The smart loading bar (smartload.sh and its hooks) was audited: 25 defects fixed, 1 design limit left open. Severity order is in the list below (High first).
+
+2. HOW DID YOU DEBUG
+Read smartload.sh in full and every hook (_lt_enter, _lt_ready, the read / echo / printf shims, _sl_hold users, _rf_go, infinity_run). Each suspect was reproduced first: pattern and label unit runs in bash, and live pty probes with a small harness (function launch, wiped / not wiped bar, animator stopped with SIGSTOP, SIGTERM during launch, SIGKILL leftovers, a silent `sleep` child, a 70000-letter write to a dead animator). After the fix the same probes were re-run (function launch: no bar; dead animator: returns in 0.9 s; busy animator: wipe present; SIGTERM: wiped, cursor shown; helper child: 0 bar frames after the program printed, was 255; stale files of a dead pid swept, live pid kept; a link planted at the label name is not written through). New static suite `smartload` reports 23 findings on the old code, 0 now. NOT run: the pty suites (decision matrix: after delivery).
+
+2. CAUSE
+See each item: no single root. The common thread is that the bar's helper process and its files were treated as always healthy (dead animator, silent animator, shared /tmp, odd environment values) and that one cleaner for label text did not exist.
+
+2. FIX
+One item per line (severity | what | fix):
+  2.1 [High] Typed secret shown in the loading bar: _cm_read_fallback tested `-[!-]*s*`, which needs a SECOND s, so `_bvk_read -s` (read -r -s -p) was not seen as secret and the label read `Working on <password>`. FIX: smartmenu.sh: `== -[!-]* && == *s*`.
+  2.2 [High] Override label of _sl_enter (3rd argument) was written unchecked: an ESC / CSI / newline in it reached the terminal from the animator (screen clear, cursor moves). FIX: smartload.sh: ONE cleaner `_sl_clean` (CSI, control chars, blanks) for typed text, row names, overrides and the launch name.
+  2.3 [Medium] Predictable /tmp names: the label file bvk-sl.UID.PID.msg was opened with `>` and followed a link planted there (arbitrary file overwrite); the debug log also followed links; fifos were created with the default mode. FIX: smartload.sh: mkfifo -m 600, label file created exclusively (noclobber, umask 077, a leftover removed first), debug log refused when it is a link.
+  2.4 [Medium] VK_SMARTLOAD_GRACE_MS / VK_SMARTLOAD_LAUNCH_MAX_MS were tested in (( )): a leading zero is OCTAL (0500 = 320 ms, 08 / 09 = arithmetic error text at start-up); 20 digits overflowed. FIX: smartload.sh: at most 6 digits, `10#` base.
+  2.5 [Medium] The bar track was cut with ${track:0:n}: in a C / POSIX locale that counts bytes and splits the 3-byte glyph (garbled bar). FIX: smartload.sh: left / right built from printf spaces and replaced by the glyph (locale independent).
+  2.6 [Medium] _sl_launch of a shell function or builtin: no child process exists, so the bar drew for up to 8 s over the function's own output. FIX: smartload.sh: `type -t` must be `file`, else no bar.
+  2.7 [Medium] _sl_send wrote to the control pipe without looking at the animator: with a dead animator 64 KB of `A` fill the pipe and the app blocks for ever. FIX: smartload.sh: `kill -0 $_SL_PID` first.
+  2.8 [Medium] _sl_shutdown only wiped when a wait was open: a start-up bar (launch) or a held wait's bar stayed on the screen and the animator was killed with the cursor hidden. FIX: smartload.sh: always `_sl_wipe` first.
+  2.9 [Medium] _sl_wipe returned silently when the animator did not answer in 0.3 s (busy, stopped): the animator had been told to stop, the bar stayed and the cursor stayed hidden. FIX: smartload.sh: no answer = erase blind (harmless on a clean row).
+  2.10 [Medium] A silent helper process of the app (older child) was taken for the launched program: the bar kept drawing over the program's output until the 8 s cap (255 frames measured). FIX: smartload.sh: _sl_kid_wrote follows the NEWEST child on every tick and no longer remembers one.
+  2.11 [Low] The temp files of an app that died (SIGKILL, crash, closed terminal) were never removed. FIX: smartload.sh: _sl_sweep at start removes ours whose pid is gone.
+  2.12 [Low] mkfifo of ctl + ack failed half way: the one that was made stayed. FIX: smartload.sh: _sl_rm_files on every init failure.
+  2.13 [Low] _sl_release without a hold sent B: the delay restarted while a bar was showing, and the later wipe saw 'not due' and left the bar. FIX: smartload.sh: an unbalanced release is ignored.
+  2.14 [Low] Stale label: an Enter while held back returned before the label was made, so the bar after _sl_release named the PREVIOUS wait. FIX: smartload.sh: _sl_enter makes the label before the hold check.
+  2.15 [Low] `[$(_sl_from 2)]` in debug lines was evaluated on every Enter, wait close, hold and release even with debugging off (two to four forks per key). FIX: smartload.sh: every such line guarded by `[ -n "$_SL_DBG" ]`.
+  2.16 [Low] The animator's `owned` flag survived into the next wait (B / L / D did not reset it): a spurious delay restart. FIX: smartload.sh: B, L, D reset owned.
+  2.17 [Low] Width and label cut were measured once: a resize during a long wait left a bar wider than the screen. FIX: smartload.sh: _sl_geom, repeated every 2 s.
+  2.18 [Low] Leading blanks of a row name stayed in the label (`Working on    foo`). FIX: smartload.sh: _sl_clean trims both ends.
+  2.19 [Low] A typed name starting with a digit (`2024-report.xlsx`) was dropped as if it were a row number. FIX: smartload.sh: only digits, commas, blanks and dashes are skipped.
+  2.20 [Low] On a very narrow terminal the label shrank to a lone `…` after the bar. FIX: smartload.sh: no room = no label.
+  2.21 [Low] `done <"/proc/$1/io" 2>/dev/null` put the redirect in the wrong order: the shell's own 'No such file' text would print (hidden only because the animator's stderr is /dev/null). FIX: smartload.sh: `2>` first.
+  2.22 [Low] Dead state _SL_LAUNCH: set and cleared, never read (R10). FIX: smartload.sh: removed.
+  2.23 [Low] Comment said a child counts with the terminal on fd 0, 1 or 2; the code (and R7a) check stdout / stderr. FIX: smartload.sh: comment corrected.
+  2.24 [Low] The full-screen list lacked more, most, ncdu, fzf, lynx, w3m, tmux, screen, nnn, lf, vimdiff: the bar could show in their first moments. FIX: smartload.sh: added (R7a).
+  2.25 [Medium] OPEN, design limit: a program that is slow to start (over the delay) and then writes a line leaves a fragment of the bar on that line (`HELLO░█████░░░░] Starting prog…`); the program writes over the bar's first cells and moves on, so the animator's wipe lands on the next row. FIX: Not fixed: needs an owner decision (see FIX). Options for the owner: (a) draw the bar only for programs known to be silent at start; (b) after the delay show the bar on the row BELOW the cursor with a scroll guard; (c) accept and erase the fragment with a CPR query (competes with the program for input). Tests: tests/static/t_smartload.py, t_rows.py.

@@ -1,0 +1,11 @@
+ISSUE IN BRIEF
+Colours were typed as hex in Settings with no check that text stays readable on the background, the dim ("blur") description text used the terminal's faint attribute with no contrast guarantee, and there was no shared colour picker.
+
+HOW DID YOU DEBUG
+Read colors.sh, settings_ui.sh, mouse.sh, viewport.sh and the attached stand-alone picker; checked the integer contrast maths by hand with a smoke script (black/white 21.0, 767676 on white 4.54, 777777 on white 4.47). Nothing run from the test suites before delivery; verified by reading and bash -n only.
+
+CAUSE
+No contrast rule existed; colour changes were applied directly. Dim text used SGR 2, whose real colour depends on the terminal. The picker lived outside the app with single-letter commands that collide with app commands (h, r, c, q).
+
+FIX
+New engine/ui/bashbasicsbyvk_colormath.sh (WCAG ratio, hsv, auto-fix to 7:1 or best possible, computed dim colour >= 4.5:1) and engine/ui/bashbasicsbyvk_colorpick.sh (_bvk_color_pick VAR -t -i -w -n -r, a screen on _st_run; commands hue pick hex rgb copy declared in cmdmap/colorpick, so footer, cc and suggestions show them). colors.sh: _col_set asks before any pair under 4.5:1 and then changes the other colour; Custom rows open the picker; _bvk_dim_get replaces SGR 2 in settings_ui, browse, viewport hint, insanity. settings_ui.sh gained graphic rows, nav/pointer hooks and opt-in drag (?1002) in mouse.sh/viewport.sh. Lesson: new picker commands must not be single letters.

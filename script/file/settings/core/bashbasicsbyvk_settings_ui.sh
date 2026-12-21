@@ -35,7 +35,12 @@ declare -F _lt_b >/dev/null 2>&1 || { _lt_b(){ :; }; _lt_e(){ :; }; _lt_enter(){
 #  Row kinds   t checkbox [x]/[ ] (many can be on)   r radio [o]/[ ] (one is on)   a action ›   h heading
 #              p plain choice row (numbered, no mark; like r in a choice menu)
 #              i info row (display only; VALUE = the number shown in front, "" = none)   s rule line (display only)
-#  (headings, info rows and rule lines are not numbered, never highlighted, never chosen)
+#              g graphic row (display only): the LABEL is a ready-made line (colours and all), drawn as it is: never cut, never numbered.
+#                The TAG names the row to the screen's own pointer hook (_ST_POINTFN).  The colour picker's spectrum is made of them.
+#  (headings, info rows, graphic rows and rule lines are not numbered, never highlighted, never chosen)
+#  A screen that owns the pointer passes two more arguments to _st_run: nav_fn KEY (the arrow / page keys; rc 0 = taken, 1 = the default
+#  list move) and point_fn ACT ROW [DIR] (ACT = press | wheel | drag; ROW = the index of the touched row in _st_lbl, may lie outside the list
+#  while a drag leaves it).  Giving point_fn also asks the terminal for motion reports (_ED_DRAG) and paints only the last of a burst.
 #  Optional, set by the caller as locals/globals before _st_run (bashbasicsbyvk_choose.sh uses all of them):
 #     _st_start_num                   number of the row the highlight starts on (default: none)
 #     _st_radio_follow=1              the [o] of a radio row follows the highlight instead of the stored state
@@ -80,7 +85,7 @@ _st_tab_bar_v() {
   printf -v "$1" '%s' "$_tb"
 }
 
-_st_selectable() { case "${_st_kind[$1]:-h}" in h|i|s) return 1 ;; esac; return 0; }   # h heading · i info row · s rule: shown, never numbered or chosen
+_st_selectable() { case "${_st_kind[$1]:-h}" in h|i|s|g) return 1 ;; esac; return 0; }   # h heading · i info row · s rule · g graphic row: shown, never numbered or chosen
 
 # "=" filter: keep only the rows whose label matches $fq (a local of _st_run).
 # Same rule as the file filter: partial = anywhere in the label, exact = label
@@ -94,7 +99,7 @@ _st_filter_rows() {
   if [ "$wide" = 1 ]; then xm=partial; q="${q//_/ }"; fi
   local -a k=() L=() V=() O=() T=()
   for (( i=0; i<n; i++ )); do
-    case "${_st_kind[$i]}" in i|s) k+=("${_st_kind[$i]}"); L+=("${_st_lbl[$i]}"); O+=(0); V+=("${_st_val[$i]}"); T+=(""); continue ;; esac    # display-only rows are not filtered
+    case "${_st_kind[$i]}" in i|s|g) k+=("${_st_kind[$i]}"); L+=("${_st_lbl[$i]}"); O+=(0); V+=("${_st_val[$i]}"); T+=("${_st_tag[$i]}"); continue ;; esac    # display-only rows are not filtered (a graphic row keeps its tag: the pointer hook finds it by it)
     if [ "${_st_kind[$i]}" = h ]; then
       hi=$i; hshown=0; hmatch=0
       l="${_st_lbl[$i]}"; l="${l,,}"
@@ -186,7 +191,8 @@ _st_tty_cooked() {
 # The cursor is left at the end of the "Select:" line (no trailing newline).
 _st_draw() {
   [ "${_SL_WANT:-0}" = 1 ] && _sl_ready          # smartload: the wait is over; wipe its bar before this screen is drawn
-  local rows cols n=${#_st_lbl[@]} vis i out="" line mark val f1 f2 marks=0 nl=$'\r\033[2K'
+  local rows cols n=${#_st_lbl[@]} vis i out="" line mark val f1 f2 marks=0 nl=$'\r\033[2K' _dm
+  declare -F _bvk_dim_get >/dev/null 2>&1 && _bvk_dim_get; _dm="${_BVK_DIM:-$'\033[2m'}"          # the dim text colour: worked out so it reads at 4.5 : 1 or better (colors.sh), faint mode where that is not loaded
   # This screen paints its suggestion INSIDE its own block.  _st_run made _vp_hint_row / _vp_hint_n LOCAL (0), but bash dynamic scope lets a
   # screen opened from here (Cloud Surf, Links, RBAM ... = the viewport: _vp_geometry -> _bvk_hint_area_on) assign THROUGH that local and leave 1 in
   # it.  Back here, _bvk_draw_input -> _input_hint_sync then painted a second copy of the suggestion on the blank row.  So every draw says it again.
@@ -259,7 +265,7 @@ _st_draw() {
   local _di=0
   for _dl in "${_ST_DESC_LN[@]}"; do
     if [ -n "$_ST_TABBAR" ] && (( _di == 0 )); then _desc+="$_dl"$'\n'      # the tab bar is not dimmed
-    else _desc+=$'\033[2m'"$_dl"$'\033[0m\n'; fi
+    else _desc+="$_dm$_dl"$'\033[0m\n'; fi
     _di=$(( _di + 1 ))
   done              # what this screen is, in plain words (between the header and the rule)
   _desc="${_desc%$'\n'}"
@@ -269,9 +275,10 @@ _st_draw() {
     if [ "${_st_kind[$i]}" = h ]; then
       line="    ── ${_st_lbl[$i]}"
       line="${line:0:cols-1}"
-      _lst+=$'\033[2m'"$line"$'\033[0m\n'
+      _lst+="$_dm$line"$'\033[0m\n'
       continue
     fi
+    if [ "${_st_kind[$i]}" = g ]; then _lst+="${_st_lbl[$i]}"$'\n'; continue; fi            # a graphic row: ready-made, never cut at the screen width (the screen sizes it)
     if [ "${_st_kind[$i]}" = s ]; then _lst+="$_ST_RULE"$'\n'; continue; fi      # a rule between two blocks of rows
     if [ "${_st_kind[$i]}" = i ]; then                                         # an info row: the number sits in the same column as the numbered rows below it
       if [ -n "$val" ]; then _tpl_row_prefix "$val"; line="${_TPL_ROWP}${_st_lbl[$i]}"
@@ -299,7 +306,7 @@ _st_draw() {
   _lst="${_lst%$'\n'}"
   _ST_TAIL=0
   if (( _ST_HINT_N > 0 )); then
-    for hl in "${_BVK_HINT_LN[@]}"; do _sug+=$'\033[2m'"$hl"$'\033[0m\n'; done
+    for hl in "${_BVK_HINT_LN[@]}"; do _sug+="$_dm$hl"$'\033[0m\n'; done
     _ST_TAIL=$(( _ST_HINT_N + 1 ))     # the suggestion rows + a blank line (the trailing newline of the value), only while there is a suggestion
   fi
   # The gap rule: one blank row between the footer and the Select line (or the suggestion).  When footer 2 is empty, that row IS footer 2
@@ -386,11 +393,15 @@ _st_ftr_hit() {
 # click a row = highlight it and type its number · double click = and open / switch it · ▲ / ▼ = page.  _ST_CLICK_ACT=1: a row was opened.
 # click the path in the title ("Settings › Display": the part before the last ›) = go back to that screen (_st_crumb_tap), one tap like the file list's nav path.
 _ST_CLICK_ACT=0
+# the list row under the pointer: _ST_REL = _MS_Y counted from the first list row on screen (0 = the first; below 0 / past the last = outside the list).
+# _BVK_CROW is the prompt's row: the engine asks for it at a press and at a wheel event; a drag reuses the one of its press.  Shares _st_run's locals.
+_ST_REL=0
+_st_rel() { _ST_REL=$(( _MS_Y - ( _BVK_CROW - ( prev - 9 - _ST_DESC_N - _ST_TAIL ) - 4 - _ST_TAIL ) )); }
 _st_click() {
   _ST_CLICK_ACT=0
   (( prev > 9 + _ST_DESC_N + _ST_TAIL )) || return 0
   local vis=$(( prev - 9 - _ST_DESC_N - _ST_TAIL )) rel i d=$(( _BVK_CROW - _MS_Y )) t=$_ST_TAIL
-  rel=$(( _MS_Y - ( _BVK_CROW - vis - 4 - t ) ))     # 0 = the first list row on screen
+  _st_rel; rel=$_ST_REL                              # 0 = the first list row on screen
   # a tap on the typed text (the Select: row) never gets here: _bvk_edit_press takes it (cursor to the tap / the touch handed back)
   if [ -n "${_ST_TABBAR:-}" ] && (( d == prev - 4 )); then                         # the tab bar (row 3 of the block): a tap on another tab switches to it
     _BVK_LAST_ITEM=""
@@ -399,6 +410,10 @@ _st_click() {
   elif (( d == 1 + t || d == 2 + t )); then _BVK_LAST_ITEM=""                    # the gap of a footer row (a key is the engine's: _bvk_edit_footer via _st_ftr_hit)
   elif (( rel >= 0 && rel < vis )); then
     i=$(( top + rel ))
+    if [ "${_st_kind[$i]:-}" = g ]; then               # a graphic row: what a touch on it means is the screen's own business (the colour picker)
+      _BVK_LAST_ITEM=""; [ -n "${_ST_POINTFN:-}" ] && "$_ST_POINTFN" press "$i"
+      return 0
+    fi
     _st_selectable "$i" || return 0
     cur=$i; _st_navbuf
     if _bvk_mouse_dbl "st:$i"; then
@@ -429,6 +444,9 @@ _st_crumb_tap() {
 # on the first / last row, the touch goes back to the terminal so it can scroll (see _bvk_mouse_pass).   $1 = -1 up · 1 down
 _st_wheel() {
   _bvk_mouse_wheel_outside "$prev" 0 && return 0
+  if [ -n "${_ST_POINTFN:-}" ]; then                    # a screen that owns the pointer (a swipe on a phone arrives as a wheel with the finger's position)
+    _st_rel; "$_ST_POINTFN" wheel $(( top + _ST_REL )) "$1"; return 0
+  fi
   local before="$cur"
   _st_move "$1" "${_BVK_WHEEL_STEP:-3}"
   _st_navbuf
@@ -549,8 +567,9 @@ _st_paste_text() {      # a pasted text goes into the row in ONE step; it is acc
   else _st_type "$_st_d"; _st_follow; need=0; fi
 }
 
-# _st_run "Title" build_fn act_fn ["legacy hint"] [cmd_fn] [word_fn]
+# _st_run "Title" build_fn act_fn ["legacy hint"] [cmd_fn] [word_fn] [nav_fn] [point_fn]
 #   cmd_fn BUF — optional: gets typed text before the number/command rules; return 0 = handled
+#   nav_fn KEY / point_fn ACT ROW — optional, a screen that owns the arrow keys / the pointer (see the header: row kind g)
 # ── the loop of a Settings screen: HOOKS around THE typed-line loop (_bvk_edit_run, bashbasicsbyvk_viewport.sh)
 # Nothing here reads a key: the engine does (editing keys, paste + burst paste, mouse, the hand-back, the typed line drawn by _bvk_draw_input).  These
 # are the rows, the highlight, the filter and the commands of a screen.  They run in _st_run's scope (its locals: buf pos cur top prev need ...).
@@ -560,6 +579,9 @@ _st_turn() {          # top of every turn: rebuild the rows if something changed
   if (( _st_began )); then                                                      # only AFTER an event: a screen opened from a handler that is leaving (_st_back=1) must still draw
     (( _st_quit )) && return 1
     (( _st_back )) && { _st_back=0; return 1; }                                 # the handler finished this screen (a choice was made)
+    # a pointer screen: a drag or a swipe sends a report per cell it crosses and a redraw is slower than that.  While more input is already
+    # waiting only the LAST event is painted (every event has changed the state first, so nothing is lost; the last one finds nothing waiting).
+    [ -n "${_ST_POINTFN:-}" ] && IFS= builtin read -rs -t 0 && return 0
   fi
   _st_began=1
   # rows are rebuilt only when something changed (a choice, a filter edit) — never for plain ↑ ↓ PgUp PgDn Home End, which only move the highlight
@@ -599,6 +621,7 @@ _st_pre() {           # before an editing key: the cursor follows a text set els
 }
 _st_nav() {           # a named key that is not an editing key
   _st_ev
+  [ -n "${_ST_NAVFN:-}" ] && "$_ST_NAVFN" "$1" && return 0            # a screen that owns the arrow keys (the colour picker) takes them first
   case "$1" in
     up)    need=0; _st_move -1; _st_navbuf ;;
     down)  need=0; _st_move 1;  _st_navbuf ;;
@@ -616,6 +639,7 @@ _st_nav() {           # a named key that is not an editing key
 }
 _st_click_hook() { _st_ev; need=0; _st_click; (( _ST_CLICK_ACT )) && need=1; return 0; }
 _st_wheel_hook() { _st_ev; need=0; _st_wheel "$([ "$1" = up ] && echo -1 || echo 1)"; return 0; }
+_st_drag_hook()  { _st_ev; need=0; _st_rel; "$_ST_POINTFN" drag $(( top + _ST_REL )); return 0; }     # the engine's _ED_DRAG: the press before it asked for _BVK_CROW
 _st_toolarge()   { _bvk_too_large_text "$1"; _st_msg="$_BVK_NOTICE"; _st_draw; }
 _st_byte() {          # Enter and Space; every other byte is typed by _st_type_key.  rc 0 handled · 1 leave this screen · 2 not mine
   _st_ev
@@ -721,6 +745,7 @@ _st_run() {
   [ -n "${BVK_WF_DIR:-}" ] && declare -F _wf_screen >/dev/null 2>&1 && _wf_screen "$title"
   local _ST_CMDFN="$cmdfn"      # the screen declares its typed commands with "$_ST_CMDFN --cc"  (key|description|prio|shown|short per line)
   local _ST_WORDFN="${6:-}" _ST_WORDNUM=-1   # optional: "$_ST_WORDFN word" sets _ST_WORDNUM = the row a typed answer word belongs to (_st_follow highlights it)
+  local _ST_NAVFN="${7:-}" _ST_POINTFN="${8:-}"   # optional: the screen owns the arrow keys / the pointer.  Local, like _ST_CMDFN: a question opened from here never inherits them
   local cur=-1 top=0 prev=0 n buf="" pos=0 posb="" _st_wasf=0 num path_title fq="" _sdq="" need=1 page="${_vp_page_step:-10}" navbuf=0 typed=0
   local parent_title="${_st_title_now:-}"
   # This screen draws its suggestion INSIDE its own block (_st_draw, _ST_HINT).  _vp_hint_row is the main menu's global flag "the prompt has the
@@ -745,6 +770,7 @@ _st_run() {
   local _ED_BUF=buf _ED_POS=pos _ED_MODE=list _ED_REDRAW=_st_cursor _ED_EDITED=_st_edited _ED_SIG_REDRAW=_st_sig_cursor _ED_SIG_EDITED=_st_sig_edited _ED_PASTE=_st_paste_text
   local _ED_TURN=_st_turn _ED_TICK=_st_tick _ED_PRE=_st_pre _ED_CLICK=_st_click_hook _ED_FTR_HIT=_st_ftr_hit _ED_WHEEL=_st_wheel_hook _ED_NAV=_st_nav _ED_BYTE=_st_byte _ED_TYPE=_st_type_key
   local _ED_TOOLARGE=_st_toolarge _ED_DEFER_ENTER=1
+  [ -n "$_ST_POINTFN" ] && _ED_DRAG=_st_drag_hook                                  # a pointer screen also wants the pointer MOVING while a button is held
   _bvk_edit_run
   (( _ED_EOF )) && _st_quit=1                                                  # the input is gone (tty closed, SSH drop, pane killed): leave, never loop on it
 

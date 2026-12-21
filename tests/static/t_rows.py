@@ -71,7 +71,7 @@ for p in bvk.bash_files():
         if re.search(r'\$_vp_rowtext_fn\s+"\$', l) and not l.lstrip().startswith('#'):
             R.add('rows:gutter:%s:%d' % (bvk.rel(p), ln), 'call a row function through _vp_rowtext_run (it adds the gutter), not directly: %s' % l.strip()[:90])
 HAND = re.compile(r"""(echo|printf)\s+(-[a-z]+\s+)?["'](\$\{?[A-Za-z_]+\}?|%s|%d)\)\s""")
-GUT = re.compile(r"""['"] ?%[0-9]*[ds]\) """)
+GUT = re.compile(r"""['"] ?%[-0-9*]*[ds]\) """)                # also %*d) (xl_row and chm_row printed "1)   1) ..." with it: BB-211220260202-1)
 for p in bvk.bash_files():
     if bvk.is_stub_file(p): continue
     if p.endswith('bashbasicsbyvk_tpl.sh'): continue

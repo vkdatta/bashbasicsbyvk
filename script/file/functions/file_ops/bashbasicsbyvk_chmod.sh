@@ -103,7 +103,8 @@ chm_build() {
 }
 chm_row() {
   _xui_slot "$1"
-  local k=$_XUI_SLOT i=$1 name pad c u cells=()
+  local k=$_XUI_SLOT i=$1 name pad c u cells=() gp
+  gp=$(( _CHM_DW - (${#i} > 2 ? ${#i} : 2) )); (( gp < 0 )) && gp=0      # blanks that make a short row number as wide as the widest (the shared gutter pads to 2)
   name="${_CHM_PATHS[$k]##*/}"; [ -d "${_CHM_PATHS[$k]}" ] && name+="/"
   (( ${#name} > _CHM_NW )) && name="${name:0:_CHM_NW-1}…"
   _bvk_dispw "$name"
@@ -112,7 +113,7 @@ chm_row() {
     u=0; (( i == _CHM_ROW )) && [ "$c" = "$_CHM_COL" ] && u=1
     _chm_cell "$k" "$c" "$u"; cells+=("$_CHM_CELL")
   done
-  printf -v _vp_line ' %*d) %s%s  %s %s %s' "$_CHM_DW" "$i" "$name" "$pad" "${cells[0]}" "${cells[1]}" "${cells[2]}"
+  printf -v _vp_line '%*s%s%s  %s %s %s' "$gp" '' "$name" "$pad" "${cells[0]}" "${cells[1]}" "${cells[2]}"     # no number here: _vp_rowtext_run adds the one gutter (2 digits wide); $gp keeps every row as wide as _CHM_C0 expects (a list of 100+ rows)
 }
 chm_header() { _tm_head -n "$_CHM_MSG" chm; }            # template V3PX4Y (CHMOD|owner · CHMOD|group · CHMOD|others)
 chm_footer() { _tm_footer; }                          # u q h cc: every other key is listed by cc

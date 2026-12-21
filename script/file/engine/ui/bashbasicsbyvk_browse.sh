@@ -646,20 +646,21 @@ _desc_print_dim() {          # _desc_print_dim TEXT_OR_KEY — a dim, wrapped de
   [ -n "${_ST_DESC[$txt]:-}" ] && txt="${_ST_DESC[$txt]}"
   [[ "$txt" == *"|*" ]] && return 1                          # still a bare key: the table is not there, so show nothing rather than the key
   [ -n "$txt" ] && (( rows >= 18 )) || return 1            # nothing printed → rc 1 (the caller then adds no blank line)
+  declare -F _bvk_dim_get >/dev/null 2>&1 && _bvk_dim_get                                  # the dim colour that stays readable (4.5 : 1)
   if declare -F _st_desc_wrap >/dev/null 2>&1; then
     _st_desc_wrap "$txt" $(( cols - 2 ))
     dmax=$(( rows / 4 )); (( dmax < 2 )) && dmax=2
-    for (( i=0; i<${#_ST_DESC_ALL[@]} && i<dmax; i++ )); do printf '\033[2m%s\033[0m\n' "${_ST_DESC_ALL[$i]}"; done
+    for (( i=0; i<${#_ST_DESC_ALL[@]} && i<dmax; i++ )); do printf '%s%s\033[0m\n' "${_BVK_DIM:-$'\033[2m'}" "${_ST_DESC_ALL[$i]}"; done
   else
-    printf '\033[2m%s\033[0m\n' "$txt"
+    printf '%s%s\033[0m\n' "${_BVK_DIM:-$'\033[2m'}" "$txt"
   fi
   return 0
 }
 # _pick_suggest [NOUN]   the ONE suggestion line of every picker that can select a folder / set as it is (transfer, the fx item picker):
 #   it also makes s-N the picker's own word for its next prompt (_MC_PICK_SEL: cmdmap _cm_resolve, _mc_footer, cc)
 _pick_suggest() {
-  _MC_PICK_SEL=1
-  printf '\033[2mSuggestion: Use s-N command to pick %s\033[0m\n' "${1:-folders}"
+  _MC_PICK_SEL=1; declare -F _bvk_dim_get >/dev/null 2>&1 && _bvk_dim_get
+  printf '%sSuggestion: Use s-N command to pick %s\033[0m\n' "${_BVK_DIM:-$'\033[2m'}" "${1:-folders}"
 }
 # The layout is the template MG2374 (templates/bashbasicsbyvk_MG2374.sh.tpl).
 #   -i ICON   the icon of the title (default 🛷)        -w WORD  the word between WHAT and JOB (default for; delete says to)

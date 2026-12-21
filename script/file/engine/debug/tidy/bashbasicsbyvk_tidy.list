@@ -26,6 +26,7 @@
 7P68NA | list menu     | map:auth                         | cmdmap/auth/bashbasicsbyvk_auth.map
 7P68NA | list menu     | map:auth_sub                     | cmdmap/auth_sub/bashbasicsbyvk_auth_sub.map
 7P68NA | list menu     | map:auth_user                    | cmdmap/auth_user/bashbasicsbyvk_auth_user.map
+7P68NA | list menu     | map:colorpick                    | cmdmap/colorpick/bashbasicsbyvk_colorpick.map
 7P68NA | list menu     | map:snapshot                     | cmdmap/snapshot/bashbasicsbyvk_snapshot.map
 7P68NA | list menu     | map:xui                          | cmdmap/xui/bashbasicsbyvk_xui.map
 7P68NA | list menu     | map:xui_cfw                      | cmdmap/xui_cfw/bashbasicsbyvk_xui_cfw.map
@@ -50,6 +51,7 @@ MG2374 | pick screen   | fn:local_navigator               | functions/transfer/b
 4QLVME | run loop      | fn:_mc_run_loop                  | engine/ui/bashbasicsbyvk_menuchrome.sh
 4QLVME | run loop      | fn:handle_file                   | loops/rloop/run/bashbasicsbyvk_run.sh
 4QLVME | run loop      | fn:handle_version                | loops/rloop/version/bashbasicsbyvk_version.sh
+373QS6 | settings list | fn:_bvk_color_pick               | engine/ui/bashbasicsbyvk_colorpick.sh
 373QS6 | settings list | fn:_st_choice_open               | settings/core/bashbasicsbyvk_settings_groups.sh
 373QS6 | settings list | fn:_st_duration_open             | settings/core/bashbasicsbyvk_settings_groups.sh
 373QS6 | settings list | fn:_st_run                       | settings/core/bashbasicsbyvk_settings_ui.sh

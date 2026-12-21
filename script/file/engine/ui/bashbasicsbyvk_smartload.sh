@@ -90,7 +90,6 @@ _SL_NEWLABEL=""
 _SL_SIGT=0            # µs: when the animator's clock was last (re)started
 _SL_GRACE=500000      # µs a wait must last before the bar shows (0.5 s, for every kind of Enter and for a program's start-up: what the header, the tests and VK_SMARTLOAD_GRACE_MS say)
 _SL_LCAP=8000000      # µs: the start-up bar never lasts longer than this
-_SL_LAUNCH=0          # 1 = a user program is starting / running (see _sl_launch)
 _SL_KIDS=""; _SL_KT=0  # _sl_children: the answer, and when /proc was last scanned
 _SL_DBG=""; _SL_T0=0   # VK_SMARTLOAD_DEBUG=1: the log file, and the µs the app started
 _SL_OWNER=""; _SL_SILENT=""   # _sl_owned: who owns the terminal / which child holds it but has not written yet (for the log)
@@ -112,7 +111,7 @@ _sl_target() {
 
 # is a child program of the app using the terminal?  (a tool with its own prompts / progress bar: gitpush, bvk-xfer, rclone, git ...)
 # Then it is NOT a wait: no bar is drawn while it runs.  A child counts when it was exec'd (its command line differs from the app's: a subshell
-# of the app is not one), has the terminal on fd 0, 1 or 2, and is not a plain silent utility.  Needs /proc; without it: always 1 (old behaviour).
+# of the app is not one), has the terminal on fd 1 or 2 (stdout / stderr), has written something, and is not a plain silent utility.  Needs /proc; without it: always 1 (old behaviour).
 _SL_PTS=""; _SL_PCMD=""
 
 # the child pids of $1 → _SL_KIDS.  /proc/<pid>/task/<pid>/children needs CONFIG_PROC_CHILDREN, which many Android kernels lack: then /proc/*/stat is scanned
@@ -139,7 +138,7 @@ _sl_wrote() {
   local line w=-1
   while IFS= builtin read -r line; do
     case "$line" in "wchar: "*) w="${line#wchar: }"; break ;; esac
-  done <"/proc/$1/io" 2>/dev/null
+  done 2>/dev/null <"/proc/$1/io"            # 2> first: a process that is gone must not print "No such file"
   [[ "$w" =~ ^[0-9]+$ ]] || return 0
   (( w > 0 ))
 }
@@ -170,22 +169,39 @@ _sl_owned() {
 }
 
 # start-up of a user program (animator side): has it written anything yet?   0 = yes, or it can not be told (the bar must go and stay away) · 1 = still silent / not started.
-# $1 app pid  $2 the animator's own pid.  `kid` is a local of the animator (found once, then kept): the program is the first child that is neither the animator nor
-# a plain fork of the app (same command line).  Written = wchar in /proc/<kid>/io is above 0: a fresh process has written nothing, whatever the interpreter reads.
+# $1 app pid  $2 the animator's own pid.  The program is the NEWEST child of the app that is neither the animator nor a plain fork of the app (same command line):
+# it was started a moment ago, while a helper the app keeps (an engine, a background job) is older.  It is looked for on every call, not remembered: the first call may come
+# before the program has been forked.  Written = wchar in /proc/<kid>/io is above 0: a fresh process has written nothing, whatever the interpreter reads.
 _sl_kid_wrote() {
-  local parent="$1" me="$2" c; local -a cmd
-  if [ -z "$kid" ]; then
-    _sl_children "$parent" 0
-    for c in $_SL_KIDS; do
-      [ "$c" = "$me" ] && continue
-      cmd=(); builtin mapfile -d '' -t cmd <"/proc/$c/cmdline" 2>/dev/null
-      [ "${#cmd[@]}" -gt 0 ] || continue
-      [ "${cmd[*]}" = "$_SL_PCMD" ] && continue
-      kid="$c"; break
-    done
-    [ -n "$kid" ] || return 1
-  fi
-  _sl_wrote "$kid"                            # exited, or /proc/<pid>/io is not readable: counts as written (no bar)
+  local parent="$1" me="$2" c best=0; local -a cmd
+  _sl_children "$parent" 0
+  for c in $_SL_KIDS; do
+    [ "$c" = "$me" ] && continue
+    cmd=(); builtin mapfile -d '' -t cmd <"/proc/$c/cmdline" 2>/dev/null
+    [ "${#cmd[@]}" -gt 0 ] || continue
+    [ "${cmd[*]}" = "$_SL_PCMD" ] && continue
+    (( c > best )) && best=$c
+  done
+  (( best > 0 )) || return 1
+  _sl_wrote "$best"                           # exited, or /proc/<pid>/io is not readable: counts as written (no bar)
+}
+
+# the animator: size the bar to the screen and cut the label to what is left of the row.  Called for the first frame and again every 2 s, so a resize is followed.
+# It works on the locals of _sl_anim: tty cols room W BW maxmsg msgraw msg blk.
+_sl_geom() {
+  cols="$(command stty size <"$tty" 2>/dev/null)"; cols="${cols##* }"
+  [[ "$cols" =~ ^[0-9]+$ ]] && (( cols > 0 )) || cols=60
+  W=22; BW=5
+  room=$(( cols - 14 )); (( room < 12 )) && room=12
+  (( W > room - 4 )) && W=$(( room - 4 ))
+  (( W < 8 )) && W=8
+  (( BW > W / 3 )) && BW=$(( W / 3 ))
+  (( BW < 2 )) && BW=2
+  maxmsg=$(( cols - W - 14 ))
+  msg="${msgraw}…"
+  if (( maxmsg < 2 )); then msg=""                                        # no room for a label: the bar alone, not a lone "…"
+  elif [ "${#msg}" -gt "$maxmsg" ]; then msg="${msg:0:$(( maxmsg - 1 ))}…"; fi
+  builtin printf -v blk '%*s' "$BW" ''; blk="${blk// /█}"
 }
 
 # the animator (a background copy of the shell; it only ever draws)
@@ -195,17 +211,17 @@ _sl_anim() {
   exec </dev/null >/dev/null 2>&1           # holds no pipe, no file and no terminal of the foreground
   trap '' INT QUIT                          # Ctrl-C belongs to the foreground
   declare -F _lt_off >/dev/null 2>&1 && _lt_off     # the animator's own work is not work
-  local armed=0 paused=0 drawn=0 owned=0 t_arm=0 t_last=0 now tick cmd="" st launch=0 kid="" g="$grace" lcap="$_SL_LCAP" o_prev="" s_prev=""
-  local W=22 BW=5 pos=0 dir=1 n=0 cols room maxmsg msg="" track blk left right line el t
+  local armed=0 paused=0 drawn=0 owned=0 t_arm=0 t_last=0 now tick cmd="" st launch=0 g="$grace" lcap="$_SL_LCAP" o_prev="" s_prev=""
+  local W=22 BW=5 pos=0 dir=1 n=0 cols room maxmsg msgraw="" msg="" blk left right line el t
   while :; do
     if (( armed && ! paused )); then tick=0.05; else tick=5; fi
     cmd=""
     builtin read -r -t "$tick" -N1 -u "$cfd" cmd 2>/dev/null
     case "$cmd" in
-      B) armed=1; paused=0; drawn=0; launch=0; t_arm=${EPOCHREALTIME/[.,]/}; t_last=$t_arm; o_prev=""; s_prev=""; _sl_dbg "animator: armed (wait, delay $(( g / 1000 )) ms)" ;;
-      L) armed=1; paused=0; drawn=0; launch=1; kid=""; t_arm=${EPOCHREALTIME/[.,]/}; t_last=$t_arm; _sl_dbg "animator: armed (a program is starting, delay $(( g / 1000 )) ms)" ;;   # a user program is starting
+      B) armed=1; paused=0; drawn=0; launch=0; owned=0; t_arm=${EPOCHREALTIME/[.,]/}; t_last=$t_arm; o_prev=""; s_prev=""; _sl_dbg "animator: armed (wait, delay $(( g / 1000 )) ms)" ;;
+      L) armed=1; paused=0; drawn=0; launch=1; owned=0; t_arm=${EPOCHREALTIME/[.,]/}; t_last=$t_arm; _sl_dbg "animator: armed (a program is starting, delay $(( g / 1000 )) ms)" ;;   # a user program is starting
       A) armed=1; paused=0; t_last=${EPOCHREALTIME/[.,]/} ;;
-      D) armed=0; paused=0; drawn=0; launch=0; _sl_dbg "animator: disarmed" ;;
+      D) armed=0; paused=0; drawn=0; launch=0; owned=0; _sl_dbg "animator: disarmed" ;;
       P) paused=1; builtin printf '%s\n' "$drawn" >&"$afd"; (( drawn )) && _sl_dbg "animator: bar stopped for a write / wipe"; drawn=0 ;;      # the foreground wipes the row when it is 1
     esac
     kill -0 "$parent" 2>/dev/null || break  # the app is gone: end too
@@ -232,27 +248,19 @@ _sl_anim() {
       # first frame: size the bar to the screen and read the label.  The bar is drawn on the cursor's OWN row (never a row below it), so it
       # can never scroll the screen, not even on the last row; auto-wrap is switched off while it is drawn, so a long label is clipped
       # at the right edge instead of wrapping.
-      cols="$(command stty size <"$tty" 2>/dev/null)"; cols="${cols##* }"
-      [[ "$cols" =~ ^[0-9]+$ ]] && (( cols > 0 )) || cols=60
-      W=22; BW=5
-      room=$(( cols - 14 )); (( room < 12 )) && room=12
-      (( W > room - 4 )) && W=$(( room - 4 ))
-      (( W < 8 )) && W=8
-      (( BW > W / 3 )) && BW=$(( W / 3 ))
-      (( BW < 2 )) && BW=2
-      maxmsg=$(( cols - W - 14 )); (( maxmsg < 0 )) && maxmsg=0
-      msg=""; IFS= builtin read -r msg <"$msgf" 2>/dev/null
-      msg="${msg}…"
-      [ "${#msg}" -gt "$maxmsg" ] && msg="${msg:0:$(( maxmsg > 1 ? maxmsg - 1 : 0 ))}…"
-      printf -v track '%*s' "$W" ''; track="${track// /░}"
-      printf -v blk '%*s' "$BW" ''; blk="${blk// /█}"
+      msgraw=""; IFS= builtin read -r msgraw <"$msgf" 2>/dev/null
+      _sl_geom
       pos=0; dir=1; n=0
       drawn=1
       _sl_dbg "animator: bar DRAWN after $(( (now - t_arm) / 1000 )) ms, label '$msg'"
+    elif (( n > 0 && n % 40 == 0 )); then
+      _sl_geom; (( pos > W - BW )) && pos=$(( W - BW ))                  # the terminal may have been resized during a long wait
     fi
     n=$(( n + 1 ))
     if (( n % 2 )); then                     # the block moves every other tick (a sweep takes about 3 s)
-      left="${track:0:pos}"; right="${track:0:$(( W - pos - BW ))}"
+      # the track is built from spaces, never cut with ${x:0:n}: in a C / POSIX locale that counts BYTES and would split the 3-byte glyph
+      builtin printf -v left '%*s' "$pos" ''; left="${left// /░}"
+      builtin printf -v right '%*s' "$(( W - pos - BW ))" ''; right="${right// /░}"
       el=$(( (now - t_arm) / 1000000 )); t=""
       (( el >= 2 )) && t="  ${el}s"
       line=$'\033[36m['"$left$blk$right"$']\033[0m '"$msg$t"
@@ -268,7 +276,7 @@ _sl_anim() {
 
 # ── the foreground side
 
-_sl_send() { builtin printf '%s' "$1" >&"$_SL_CTLFD" 2>/dev/null; }
+_sl_send() { kill -0 "$_SL_PID" 2>/dev/null || return 0; builtin printf '%s' "$1" >&"$_SL_CTLFD" 2>/dev/null; }     # nobody reading: the pipe would fill up (64 KB of "A") and block the app for ever
 
 _sl_spawn() {
   [ -n "$_SL_ON" ] || return 1
@@ -286,8 +294,11 @@ _sl_wipe() {
   kill -0 "$_SL_PID" 2>/dev/null || return 0
   while builtin read -r -t 0 -u "$_SL_ACKFD" st 2>/dev/null; do builtin read -r -t 0.01 -u "$_SL_ACKFD" st 2>/dev/null || break; done
   _sl_send P
-  builtin read -r -t 0.3 -u "$_SL_ACKFD" st 2>/dev/null || return 0
-  [ "$st" = 1 ] && { builtin printf '\033[K\033[?25h' >"$_SL_TTY" 2>/dev/null; _sl_dbg "wiped the bar (before: $(_sl_from 2))"; }
+  if ! builtin read -r -t 0.3 -u "$_SL_ACKFD" st 2>/dev/null; then
+    st=1                                      # no answer in 0.3 s (busy scanning /proc, stopped): a bar may be showing, and it has been told to stop: erase blind (harmless on a clean row)
+    [ -n "$_SL_DBG" ] && _sl_dbg "the animator did not answer: wiping blind  [$(_sl_from 2)]"
+  fi
+  [ "$st" = 1 ] && { builtin printf '\033[K\033[?25h' >"$_SL_TTY" 2>/dev/null; [ -n "$_SL_DBG" ] && _sl_dbg "wiped the bar (before: $(_sl_from 2))"; }
   return 0
 }
 
@@ -298,30 +309,38 @@ _sl_wipe_if_due() {
   return 0
 }
 
-# "Working on <what was chosen>"
-_sl_label() {   # $1 typed text  $2 the row's name  $3 a ready-made label (wins)
-  local t="$1" l="$2"
-  [ -n "${3:-}" ] && { _SL_NEWLABEL="$3"; return 0; }
-  if [ -z "$l" ] && (( ${#t} > 1 )); then case "$t" in enter|space|click|left|right|[0-9]*) ;; *) l="$t" ;; esac; fi   # "y", "3", "enter" say nothing
+# the text of a label made safe to print on the terminal: colours (CSI), every other control character (a bare ESC would start a sequence), blanks at both ends → _SL_CLEAN
+_sl_clean() {
+  local l="$1"
   if [[ "$l" == *$'\033'* ]]; then local _e=$'\033'; while [[ "$l" =~ ${_e}\[[0-9\;\?]*[A-Za-z] ]]; do l="${l/"${BASH_REMATCH[0]}"/}"; done; fi   # colours of a menu row
   l="${l//[[:cntrl:]]/ }"
-  while [[ "$l" =~ ^[[:space:]]*([0-9]+\)|\[[\ xXo]\]|[-*•>])[[:space:]]+ ]]; do l="${l:${#BASH_REMATCH[0]}}"; done    # "3) [ ] Label": the number and the mark say nothing
-  l="${l%"${l##*[![:space:]]}"}"; l="${l:0:40}"
+  l="${l#"${l%%[![:space:]]*}"}"; l="${l%"${l##*[![:space:]]}"}"
+  _SL_CLEAN="$l"
+}
+
+# "Working on <what was chosen>"
+_sl_label() {   # $1 typed text  $2 the row's name  $3 a ready-made label (wins; it is cleaned like the others)
+  local t="${1:-}" l="${2:-}" _num='^[0-9][0-9, -]*$'
+  if [ -n "${3:-}" ]; then _sl_clean "$3"; _SL_NEWLABEL="${_SL_CLEAN:0:40}"; [ -n "$_SL_NEWLABEL" ] || _SL_NEWLABEL="Working"; return 0; fi
+  if [ -z "$l" ] && (( ${#t} > 1 )); then case "$t" in enter|space|click|left|right) ;; *) [[ "$t" =~ $_num ]] || l="$t" ;; esac; fi   # "y", "3", "1,3-5", "enter" say nothing; a name that starts with a digit does ("2024-report.xlsx")
+  _sl_clean "$l"; l="$_SL_CLEAN"
+  while [[ "$l" =~ ^([0-9]+\)|\[[\ xXo]\]|[-*•>])[[:space:]]+ ]]; do l="${l:${#BASH_REMATCH[0]}}"; done    # "3) [ ] Label": the number and the mark say nothing
+  _sl_clean "$l"; l="${_SL_CLEAN:0:40}"
   if [ -n "$l" ]; then _SL_NEWLABEL="Working on $l"; else _SL_NEWLABEL="Working"; fi
 }
 
 # ENTER was pressed (hooked into _lt_enter): a wait begins.   $1 typed text   $2 the chosen row's name   $3 label override
 _sl_enter() {
   [ -n "$_SL_ON" ] || return 0
-  if [ "${BASHPID:-$$}" != "$_SL_MAIN" ]; then _sl_dbg "Enter IGNORED: it happened in a subshell / pipeline (pid ${BASHPID}), a wait can only open in the main shell  [$(_sl_from 2)]"; return 0; fi
+  if [ "${BASHPID:-$$}" != "$_SL_MAIN" ]; then [ -n "$_SL_DBG" ] && _sl_dbg "Enter IGNORED: it happened in a subshell / pipeline (pid ${BASHPID}), a wait can only open in the main shell  [$(_sl_from 2)]"; return 0; fi
   (( _SL_WANT )) && (( _SL_HOLD == 0 )) && _sl_wipe_if_due        # Enter twice without a prompt in between
   _SL_WANT=1
-  if (( _SL_HOLD > 0 )); then _sl_dbg "Enter ignored: held back (hold=$_SL_HOLD), somebody draws its own progress  [$(_sl_from 2)]"; return 0; fi
-  kill -0 "$_SL_PID" 2>/dev/null || _sl_spawn || return 0
-  _sl_label "${1:-}" "${2:-}" "${3:-}"
+  _sl_label "${1:-}" "${2:-}" "${3:-}"                            # also while held back: the bar that comes back after _sl_release must name THIS wait, not the one before
   if [ "$_SL_NEWLABEL" != "$_SL_LABEL" ]; then _SL_LABEL="$_SL_NEWLABEL"; builtin printf '%s' "$_SL_LABEL" >"$_SL_MSG" 2>/dev/null; fi
+  if (( _SL_HOLD > 0 )); then [ -n "$_SL_DBG" ] && _sl_dbg "Enter ignored: held back (hold=$_SL_HOLD), somebody draws its own progress  [$(_sl_from 2)]"; return 0; fi
+  kill -0 "$_SL_PID" 2>/dev/null || _sl_spawn || return 0
   _SL_SIGT=${EPOCHREALTIME/[.,]/}
-  _sl_dbg "ENTER opens a wait: key='${1:-}' row='${2:-}' label='$_SL_LABEL'  [$(_sl_from 2)]"
+  [ -n "$_SL_DBG" ] && _sl_dbg "ENTER opens a wait: key='${1:-}' row='${2:-}' label='$_SL_LABEL'  [$(_sl_from 2)]"
   _sl_send B
   return 0
 }
@@ -329,22 +348,22 @@ _sl_enter() {
 # a program the person chose to run (their script, a binary, a compiled file): it is not our app's environment.  The wait is only its start-up, up to its first
 # write (see the header); then nothing draws until it exits.   _sl_launch <label> <command and arguments...>   (returns the program's status)
 _sl_launch() {
-  local _ll="$1" _lrc
+  local _ll="$1" _lrc _lk
   shift
-  if [ -z "$_SL_ON" ] || [ "${BASHPID:-$$}" != "$_SL_MAIN" ] || (( _SL_HOLD > 0 )) || [ "${VK_SMARTLOAD_LAUNCH:-1}" = 0 ]; then
-    _sl_dbg "launch of '$_ll': no start-up bar (subshell, held back or VK_SMARTLOAD_LAUNCH=0)"
+  _lk="$(builtin type -t "${1:-}" 2>/dev/null)"        # only an external program has a process whose first write ends the bar; a function / builtin runs in THIS shell and prints through it
+  if [ -z "$_SL_ON" ] || [ "${BASHPID:-$$}" != "$_SL_MAIN" ] || (( _SL_HOLD > 0 )) || [ "${VK_SMARTLOAD_LAUNCH:-1}" = 0 ] || [ "$_lk" != file ]; then
+    [ -n "$_SL_DBG" ] && _sl_dbg "launch of '$_ll': no start-up bar (subshell, held back, VK_SMARTLOAD_LAUNCH=0 or not an external program: '${_lk:-?}')"
     _sl_ready; "$@"; return $?
   fi
   _sl_ready                                                  # the app's own wait ends here: the program is not ours
   kill -0 "$_SL_PID" 2>/dev/null || _sl_spawn || { "$@"; return $?; }
-  _ll="${_ll//[[:cntrl:]]/ }"; _ll="${_ll:0:40}"
+  _sl_clean "$_ll"; _ll="${_SL_CLEAN:0:40}"
   if [ -n "$_ll" ]; then _SL_NEWLABEL="Starting $_ll"; else _SL_NEWLABEL="Starting"; fi
   if [ "$_SL_NEWLABEL" != "$_SL_LABEL" ]; then _SL_LABEL="$_SL_NEWLABEL"; builtin printf '%s' "$_SL_LABEL" >"$_SL_MSG" 2>/dev/null; fi
-  _SL_LAUNCH=1; _SL_SIGT=${EPOCHREALTIME/[.,]/}
-  _sl_dbg "LAUNCH of '$_ll' (bar only until its first write)  [$(_sl_from 2)]"
+  _SL_SIGT=${EPOCHREALTIME/[.,]/}
+  [ -n "$_SL_DBG" ] && _sl_dbg "LAUNCH of '$_ll' (bar only until its first write)  [$(_sl_from 2)]"
   _sl_send L
   "$@"; _lrc=$?
-  _SL_LAUNCH=0
   _sl_dbg "launch of '$_ll' ended, status $_lrc"
   _sl_wipe                                                   # a bar that was still showing (a silent program) goes before the app draws again
   _sl_send D
@@ -357,7 +376,7 @@ _sl_ready() {
   (( _SL_WANT )) || return 0
   [ "${BASHPID:-$$}" = "$_SL_MAIN" ] || return 0
   _SL_WANT=0
-  _sl_dbg "wait CLOSED after $(( (${EPOCHREALTIME/[.,]/} - _SL_SIGT) / 1000 )) ms since its last restart, by  [$(_sl_from 2)]"
+  [ -n "$_SL_DBG" ] && _sl_dbg "wait CLOSED after $(( (${EPOCHREALTIME/[.,]/} - _SL_SIGT) / 1000 )) ms since its last restart, by  [$(_sl_from 2)]"
   (( _SL_HOLD > 0 )) && return 0
   _sl_wipe_if_due
   _sl_send D
@@ -371,7 +390,7 @@ _sl_pulse() {
   local now=${EPOCHREALTIME/[.,]/} dt
   dt=$(( now - _SL_SIGT ))
   (( dt < _SL_PULSE_US )) && return 0       # a burst of output: the animator's clock is fresh, no bar can be showing
-  (( dt >= 200000 )) && _sl_dbg "output after $(( dt / 1000 )) ms of silence restarts the delay  [$(_sl_from 2)]"
+  (( dt >= 200000 )) && [ -n "$_SL_DBG" ] && _sl_dbg "output after $(( dt / 1000 )) ms of silence restarts the delay  [$(_sl_from 2)]"
   (( dt >= _SL_GRACE )) && _sl_wipe
   _SL_SIGT=$now
   _sl_send A
@@ -382,14 +401,15 @@ _sl_pulse() {
 _sl_hold() {
   [ -n "$_SL_ON" ] || return 0
   _SL_HOLD=$(( _SL_HOLD + 1 ))
-  _sl_dbg "HOLD ($_SL_HOLD): bar kept away  [$(_sl_from 2)]"
+  [ -n "$_SL_DBG" ] && _sl_dbg "HOLD ($_SL_HOLD): bar kept away  [$(_sl_from 2)]"
   if (( _SL_HOLD == 1 && _SL_WANT )); then _sl_wipe_if_due; _sl_send D; fi
   return 0
 }
 _sl_release() {
   [ -n "$_SL_ON" ] || return 0
-  (( _SL_HOLD > 0 )) && _SL_HOLD=$(( _SL_HOLD - 1 ))
-  _sl_dbg "release (hold=$_SL_HOLD), wait is $( ((_SL_WANT)) && echo open: delay starts again || echo not open )  [$(_sl_from 2)]"
+  if (( _SL_HOLD == 0 )); then [ -n "$_SL_DBG" ] && _sl_dbg "release IGNORED: no hold is on (an unbalanced release must not restart the delay)  [$(_sl_from 2)]"; return 0; fi
+  _SL_HOLD=$(( _SL_HOLD - 1 ))
+  [ -n "$_SL_DBG" ] && _sl_dbg "release (hold=$_SL_HOLD), wait is $( ((_SL_WANT)) && echo open: delay starts again || echo not open )  [$(_sl_from 2)]"
   if (( _SL_HOLD == 0 && _SL_WANT )); then _SL_SIGT=${EPOCHREALTIME/[.,]/}; _sl_send B; fi
   return 0
 }
@@ -397,7 +417,7 @@ _sl_release() {
 # the app is leaving (exit, or exec of a shell): nothing may keep drawing
 _sl_shutdown() {
   [ -n "$_SL_ON" ] && [ "$$" = "$_SL_MAIN" ] || return 0
-  (( _SL_WANT )) && _sl_wipe_if_due
+  _sl_wipe                                    # always: a start-up bar (_sl_launch) or the bar of a held wait shows while no wait is open, and KILL below could not clean it up (bar and hidden cursor stayed)
   _SL_WANT=0
   [ -n "$_SL_PID" ] && kill -KILL "$_SL_PID" 2>/dev/null
   _SL_PID=""; _SL_ON=""
@@ -407,6 +427,20 @@ _sl_shutdown() {
   return 0
 }
 
+# the temp files of an app that died without cleaning up (SIGKILL, a crash, a closed terminal): the pid in their name is gone
+_sl_sweep() {
+  local f p
+  for f in "$1"/bvk-sl."${UID:-0}".*.ctl; do
+    [ -p "$f" ] || continue
+    p="${f##*/bvk-sl.${UID:-0}.}"; p="${p%.ctl}"
+    [[ "$p" =~ ^[0-9]+$ ]] || continue
+    kill -0 "$p" 2>/dev/null && continue
+    command rm -f "$1/bvk-sl.${UID:-0}.$p".ctl "$1/bvk-sl.${UID:-0}.$p".ack "$1/bvk-sl.${UID:-0}.$p".msg
+  done
+}
+# remove the three files of base $1, only those that are ours
+_sl_rm_files() { local f; for f in "$1.ctl" "$1.ack" "$1.msg"; do [ -O "$f" ] && command rm -f "$f"; done; return 0; }
+
 _sl_init() {
   [ "${VK_SMARTLOAD:-1}" = 0 ] && return 0
   [ -n "${EPOCHREALTIME:-}" ] || return 0               # bash < 5: no µs clock without a fork
@@ -415,17 +449,26 @@ _sl_init() {
   type -P mkfifo >/dev/null 2>&1 || return 0
   local d="${TMPDIR:-/tmp}" g="${VK_SMARTLOAD_GRACE_MS:-}"
   [ -d "$d" ] && [ -w "$d" ] || return 0
-  [[ "$g" =~ ^[0-9]+$ ]] && (( g >= 50 && g <= 5000 )) && _SL_GRACE=$(( g * 1000 ))
-  g="${VK_SMARTLOAD_LAUNCH_MAX_MS:-}"; [[ "$g" =~ ^[0-9]+$ ]] && (( g >= 500 && g <= 60000 )) && _SL_LCAP=$(( g * 1000 ))
+  # a number with a leading zero is OCTAL in (( )): 0500 was 320 ms and 08 an error; at most 6 digits, so nothing overflows
+  [[ "$g" =~ ^[0-9]{1,6}$ ]] && { g=$(( 10#$g )); (( g >= 50 && g <= 5000 )) && _SL_GRACE=$(( g * 1000 )); }
+  g="${VK_SMARTLOAD_LAUNCH_MAX_MS:-}"; [[ "$g" =~ ^[0-9]{1,6}$ ]] && { g=$(( 10#$g )); (( g >= 500 && g <= 60000 )) && _SL_LCAP=$(( g * 1000 )); }
   if [ "${VK_SMARTLOAD_DEBUG:-}" = 1 ]; then
-    _SL_DBG="${VK_SMARTLOAD_DEBUG_FILE:-$d/bvk-smartload.log}"; _SL_T0=${EPOCHREALTIME/[.,]/}
-    builtin printf '=== smartload debug, pid %s, delay %s ms, %s\n' "$$" "$(( _SL_GRACE / 1000 ))" "$(date '+%F %T')" >>"$_SL_DBG" 2>/dev/null || _SL_DBG=""
+    _SL_DBG="${VK_SMARTLOAD_DEBUG_FILE:-$d/bvk-smartload.log}"
+    [ -L "$_SL_DBG" ] && _SL_DBG=""                     # never write through a link planted at the well-known name
+    if [ -n "$_SL_DBG" ]; then
+      _SL_T0=${EPOCHREALTIME/[.,]/}
+      builtin printf '=== smartload debug, pid %s, delay %s ms, %s\n' "$$" "$(( _SL_GRACE / 1000 ))" "$(date '+%F %T')" >>"$_SL_DBG" 2>/dev/null || _SL_DBG=""
+    fi
   fi
+  _sl_sweep "$d"
   _SL_BASE="$d/bvk-sl.${UID:-0}.$$"
-  command mkfifo "$_SL_BASE.ctl" "$_SL_BASE.ack" 2>/dev/null || return 0
+  command mkfifo -m 600 "$_SL_BASE.ctl" "$_SL_BASE.ack" 2>/dev/null || { _sl_rm_files "$_SL_BASE"; return 0; }     # one of the two may exist: do not leave it behind
   _SL_MSG="$_SL_BASE.msg"
-  { exec {_SL_CTLFD}<>"$_SL_BASE.ctl"; } 2>/dev/null || { command rm -f "$_SL_BASE".ctl "$_SL_BASE".ack; return 0; }
-  { exec {_SL_ACKFD}<>"$_SL_BASE.ack"; } 2>/dev/null || { exec {_SL_CTLFD}>&-; command rm -f "$_SL_BASE".ctl "$_SL_BASE".ack; return 0; }
+  # the label file is made HERE, private and never through a link (the name is predictable and /tmp is shared): later writes only fill it
+  { [ -e "$_SL_MSG" ] || [ -L "$_SL_MSG" ]; } && command rm -f "$_SL_MSG"      # a leftover of a dead app with the same pid
+  ( umask 077; set -C; : >"$_SL_MSG" ) 2>/dev/null || { _sl_rm_files "$_SL_BASE"; return 0; }
+  { exec {_SL_CTLFD}<>"$_SL_BASE.ctl"; } 2>/dev/null || { _sl_rm_files "$_SL_BASE"; return 0; }
+  { exec {_SL_ACKFD}<>"$_SL_BASE.ack"; } 2>/dev/null || { exec {_SL_CTLFD}>&-; _sl_rm_files "$_SL_BASE"; return 0; }
   _SL_MAIN=$$
   if [ "${VK_SMARTLOAD_AUTOHOLD:-1}" != 0 ] && [ -d "/proc/$$" ]; then      # no children file needed: _sl_children scans /proc without it
     _SL_PTS="$(command readlink "/proc/$$/fd/1" 2>/dev/null)"; [ -e "$_SL_PTS" ] || _SL_PTS=""
@@ -450,7 +493,7 @@ _sl_fs() {
   _sl_release
   return "$_rc"
 }
-for _sl_n in nano pico micro vi vim nvim view emacs hx kak joe less man top htop btop mc ranger; do
+for _sl_n in nano pico micro vi vim nvim vimdiff view emacs hx kak joe less more most man top htop btop mc ranger nnn lf ncdu fzf lynx w3m tmux screen; do
   eval "$_sl_n() { _sl_fs $_sl_n \"\$@\"; }"
 done
 unset _sl_n

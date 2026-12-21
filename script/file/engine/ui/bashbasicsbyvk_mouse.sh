@@ -52,11 +52,12 @@ _bvk_mouse_enabled() {
 _bvk_mouse_on() {
   _bvk_mouse_enabled || return 0
   builtin printf '\033[?1000h\033[?1006h'; _BVK_MOUSE_ON=1; _BVK_MOUSE_PASS=0
+  [ -n "${_ED_DRAG:-}" ] && builtin printf '\033[?1002h'          # a loop that wants the pointer MOVING while a button is held (the colour picker): _ED_DRAG
   return 0
 }
 _bvk_mouse_off() {
   (( _BVK_MOUSE_ON )) || return 0
-  builtin printf '\033[?1006l\033[?1000l'; _BVK_MOUSE_ON=0
+  builtin printf '\033[?1002l\033[?1006l\033[?1000l'; _BVK_MOUSE_ON=0
   return 0
 }
 
@@ -72,7 +73,8 @@ _bvk_now_ms() {
 }
 
 # _bvk_mouse_decode SEQ   SEQ is what _read_key_seq returned (without the ESC).
-#   returns 1 when it is not a mouse report; else 0 and sets _MS_ACT = press | wheelup | wheeldown | ignore, _MS_X, _MS_Y (1-based)
+#   returns 1 when it is not a mouse report; else 0 and sets _MS_ACT = press | drag | wheelup | wheeldown | ignore, _MS_X, _MS_Y (1-based)
+#   drag = the left button held while the pointer moves; reported only to a loop that set _ED_DRAG (see _bvk_mouse_on), else ignore
 _bvk_mouse_decode() {
   local s="$1" re='^\[<([0-9]+);([0-9]+);([0-9]+)([Mm])$' b
   _MS_ACT=ignore
@@ -83,6 +85,7 @@ _bvk_mouse_decode() {
   if   (( b & 64 )); then
     case $(( b & 3 )) in 0) _MS_ACT=wheelup ;; 1) _MS_ACT=wheeldown ;; esac
   elif (( (b & 35) == 0 )); then _MS_ACT=press        # the left button, not a drag, not wheel
+  elif (( (b & 35) == 32 )) && [ -n "${_ED_DRAG:-}" ]; then _MS_ACT=drag     # motion with the left button down
   fi
   return 0
 }

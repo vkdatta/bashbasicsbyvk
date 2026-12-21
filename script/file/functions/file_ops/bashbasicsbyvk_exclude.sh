@@ -343,7 +343,8 @@ _xe_cell() {                 # SLOT COL UNDERLINED(0|1) -> _XE_CELL: [x] green w
 }
 xl_row() {
   _xui_slot "$1"
-  local k=$_XUI_SLOT i=$1 name pad c u cells=()
+  local k=$_XUI_SLOT i=$1 name pad c u cells=() gp
+  gp=$(( _XE_DW - (${#i} > 2 ? ${#i} : 2) )); (( gp < 0 )) && gp=0      # blanks that make a short row number as wide as the widest (the shared gutter pads to 2)
   name="${_XE_ROW_TXT[$k]}"
   (( ${#name} > _XE_NW )) && name="${name:0:_XE_NW-1}…"
   _bvk_dispw "$name"
@@ -352,7 +353,7 @@ xl_row() {
     u=0; (( i == _XE_ROW )) && [ "$c" = "$_XE_COL" ] && u=1
     _xe_cell "$k" "$c" "$u"; cells+=("$_XE_CELL")
   done
-  printf -v _vp_line ' %*d) %s%s  %s %s' "$_XE_DW" "$i" "$name" "$pad" "${cells[0]}" "${cells[1]}"
+  printf -v _vp_line '%*s%s%s  %s %s' "$gp" '' "$name" "$pad" "${cells[0]}" "${cells[1]}"     # no number here: _vp_rowtext_run adds the one gutter (2 digits wide); $gp keeps every row as wide as _XE_C0 expects (a list of 100+ rows)
 }
 xl_header() { _tm_head -t "🚫 Exclude List for $(_xe_noun "$_XE_SCOPE")" -f "$_XE_SCOPE" -n "$_XE_MSG" xl; }     # template V3PX4Y
 xl_footer() { _tm_footer "|" "a:add" "r:remove" "e:edit"; }

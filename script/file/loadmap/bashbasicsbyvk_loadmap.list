@@ -94,7 +94,9 @@ bashbasicsbyvk_switch.sh|||sw: recents and bookmarks
 @call _pr_wake_local_daemon | local daemon: after the first paint (it used to be a start-up step before it)
 @call _snap_daemon_start | alien daemon: after the first paint
 
+bashbasicsbyvk_colormath.sh|||integer WCAG contrast + hsv maths: the 4.5:1 rule of Settings > Colors and the picker; loaded on first use
 [no]
+bashbasicsbyvk_colorpick.sh|bashbasicsbyvk_colormath.sh,bashbasicsbyvk_settings_ui.sh||THE colour picker (_bvk_color_pick): any function opens it; loaded on first use
 bashbasicsbyvk_373QS6.sh.tpl|||data: layout template 373QS6 (templates/, read by the processor; tidy prints the ID)
 bashbasicsbyvk_7P68NA.sh.tpl|||data: layout template 7P68NA (templates/, read by the processor; tidy prints the ID)
 bashbasicsbyvk_7UH852.sh.tpl|||data: layout template 7UH852 (templates/, read by the processor; tidy prints the ID)
@@ -117,6 +119,7 @@ bashbasicsbyvk_rulesmenucommands.sh|||command-map commands of one menu (loaded b
 bashbasicsbyvk_settingsmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
 bashbasicsbyvk_snapshotmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
 bashbasicsbyvk_switchmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
+bashbasicsbyvk_colorpickmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
 bashbasicsbyvk_transfermenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
 bashbasicsbyvk_upgrademenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
 bashbasicsbyvk_xuimenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
@@ -292,6 +295,7 @@ bashbasicsbyvk_sast|||stand-alone command, run as its own process
 bashbasicsbyvk_sys|||stand-alone command (sys, and sys --device for the dependency installer), run as its own process
 bashbasicsbyvk_select_expr|||tool, run as its own process
 bashbasicsbyvk_settings.map|||command-map wiring, read as data
+bashbasicsbyvk_colorpick.map|||command-map wiring, read as data
 bashbasicsbyvk_snapshot.map|||command-map wiring, read as data
 bashbasicsbyvk_staging_jslib.js|||data / text
 bashbasicsbyvk_staging_pending_xfer|||tool, run as its own process

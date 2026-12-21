@@ -1067,6 +1067,8 @@ _bvk_draw_input() {   # PROMPT TEXT POS
 #   _ED_PARK          fn: cursor onto the first row of the typed line (default _bvk_blk_park)
 #   _ED_CLICK         fn: a press that is NOT on the typed text (_MS_KIND / _MS_ITEM set); rc 2 | 3 = accept
 #   _ED_WHEEL         fn up|down            _ED_NAV   fn KNAME: a named key that is not an editing key (up down pgup pgdn home end left right)
+#   _ED_DRAG         fn: the pointer moved with the left button held (_MS_X _MS_Y set).  Setting it also asks the terminal for motion reports
+#                     (?1002, _bvk_mouse_on); a loop that does not set it never sees one.  The colour picker's spectrum is the user.
 #   _ED_NAVPARK       1 = park the cursor before _ED_NAV and redraw after it when the text is a block
 #   _ED_DEFER_ENTER   1 = a paste that arrives with its Enter: the Enter is handled as the NEXT key (_ED_BYTE sees ""), not as the end of the loop
 #   _ED_BYTE          fn KEY: a byte the editing keys did not take; rc 0 handled · 1 accept · 2 not mine (default: type it)
@@ -1088,7 +1090,7 @@ _bvk_tty_cooked() {
 }
 # EVERY loop starts with  local $_BVK_ED_HOOKS  before it sets its own hooks: variables are dynamically scoped, so a loop that runs inside a hook of
 # another (the choice box runs "h" = Home from Settings' Enter) would otherwise inherit the hooks it does not set (drift.sh checks it).
-_BVK_ED_HOOKS="_ED_BUF _ED_POS _ED_MODE _ED_REDRAW _ED_EDITED _ED_PASTE _ED_SIG_REDRAW _ED_SIG_EDITED _ED_START _ED_TURN _ED_TICK _ED_WINCH _ED_PRE _ED_PARK _ED_CLICK _ED_WHEEL _ED_NAV _ED_NAVPARK _ED_BYTE _ED_TYPE _ED_TOOLARGE _ED_STTY _ED_DEFER_ENTER _ED_FTR_HIT"
+_BVK_ED_HOOKS="_ED_BUF _ED_POS _ED_MODE _ED_REDRAW _ED_EDITED _ED_PASTE _ED_SIG_REDRAW _ED_SIG_EDITED _ED_START _ED_TURN _ED_TICK _ED_WINCH _ED_PRE _ED_PARK _ED_CLICK _ED_WHEEL _ED_DRAG _ED_NAV _ED_NAVPARK _ED_BYTE _ED_TYPE _ED_TOOLARGE _ED_STTY _ED_DEFER_ENTER _ED_FTR_HIT"
 _bvk_edit_type() {   # a typed character: ctrl bytes never get in; the length limit is the same for every prompt
   _is_ctrl_char "$1" && return 0
   local cur="${!_ED_BUF}" n=0
@@ -1178,6 +1180,7 @@ _bvk_edit_run() {
           press)     _bvk_edit_press; case $? in 2|3) break ;; esac ;;
           wheelup)   [ -n "${_ED_WHEEL:-}" ] && "$_ED_WHEEL" up ;;
           wheeldown) [ -n "${_ED_WHEEL:-}" ] && "$_ED_WHEEL" down ;;
+          drag)      [ -n "${_ED_DRAG:-}" ] && "$_ED_DRAG" ;;
         esac
         continue
       fi
@@ -1220,6 +1223,7 @@ _bvk_edit_run() {
     esac
   done
   [ "${_ED_WINCH:-0}" = 1 ] && trap - WINCH
+  [ -n "${_ED_DRAG:-}" ] && (( ${_BVK_MOUSE_ON:-0} )) && builtin printf '\033[?1002l'      # motion reports were this loop's own; the loop below us (if the mouse stays on) never asked
   [ "$_ed_paste_was" = 1 ] || _bvk_paste_off
   declare -F _bvk_mouse_off >/dev/null 2>&1 && [ "$_ed_mouse_was" = 1 ] || { declare -F _bvk_mouse_off >/dev/null 2>&1 && _bvk_mouse_off; }
   _te_end
@@ -1312,7 +1316,8 @@ _bvk_hint_resize() {
   return 0
 }
 _bvk_hint_paint() {   # $1 text ("" = wipe)  $2 sgr (default dim).  Row 0 of the area is the gap under the footer and is never written; the text goes below it, a gap row under the text.
-  local n i j up sgr="${2:-2}" out="" ln cap=${_vp_hint_cap:-1}
+  local n i j up sgr="${2:-}" out="" ln cap=${_vp_hint_cap:-1}
+  if [ -z "$sgr" ]; then declare -F _bvk_dim_get >/dev/null 2>&1 && _bvk_dim_get; sgr="${_BVK_DIM_P:-2}"; fi          # the default text is the computed dim colour (4.5 : 1), not the terminal's faint
   _BVK_HINT_N=0; [ -n "$1" ] && _bvk_hint_wrap "$1" "$cap"
   if (( _BVK_HINT_N > 0 )); then _bvk_hint_resize $(( 1 + _BVK_HINT_N + ${_vp_hint_gapb:-1} )); else _bvk_hint_resize 1; fi
   n=${_vp_hint_n:-1}

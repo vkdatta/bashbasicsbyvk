@@ -17,6 +17,7 @@ organise | organise_menu          | menu   | u
 infinity | infinity_stones_menu   | menu   | u
 home     | home_menu              | menu   | u
 settings | settings_menu          | menu   | u
+colorpick| _bvk_color_pick        | menu   | u
 prompt   | -                      | prompt | u
 rename   | _rename_single_mutation| prompt | u
 auth      | auth_menu              | menu   | u
