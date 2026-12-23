@@ -1,0 +1,11 @@
+ISSUE IN BRIEF
+With sort order Newest first, the folder made by Extract appeared among older items instead of at the top.
+
+HOW DID YOU DEBUG
+Read the owner's screen recording. Reproduced with a tar.gz made with "tar -czf x -C dir .": the destination folder took the old date. Ran _decompress_paths before and after the fix.
+
+CAUSE
+An archive holding a "./" entry makes tar write that entry's stored date onto the destination folder. Sorting is by modification date, so the new folder ranked by the archive's age.
+
+FIX
+bashbasicsbyvk_staging_archive.sh, _decompress_paths: touch the destination folder after a successful extract. Dates of the files inside stay as archived.

@@ -4,10 +4,13 @@
     bashbasicsbyvk_imgview FILE
 
 Half-block rendering: one character cell = two vertical pixels (upper half = foreground colour, lower half = background colour, 24-bit).
-The picture is shrunk to fit the terminal, never enlarged.  Pillow is the only dependency; it is asked for through the central
-installer (bashbasicsbyvk_deps, feature `run.image`), never installed here.  Exit: 0 drawn, 1 not drawn (message printed).
+A raster picture is shrunk to fit the terminal, never enlarged.  An SVG / SVGZ is rasterised by rsvg-convert to fill the terminal (a vector loses
+nothing when enlarged), on white so black line art stays visible.  Pillow and rsvg-convert are asked for through the central installer
+(bashbasicsbyvk_deps, features `run.image` / `run.svg`), never installed here.  Exit: 0 drawn, 1 not drawn (message printed).
 """
+import io
 import shutil
+import subprocess
 import sys
 
 RESET = "\033[0m"
@@ -36,15 +39,51 @@ def _pillow():
         return None
 
 
-def render(Image, path):
-    img = Image.open(path).convert("RGB")
-
+def _area():
+    """(width, height) in pixels that fit the terminal: one column per pixel, two pixels per row, two rows kept for the prompt."""
     term = shutil.get_terminal_size()
-    tw = term.columns
-    th = max(1, term.lines - 2)
+    return term.columns, max(1, term.lines - 2) * 2
+
+
+def _rsvg():
+    """The path of rsvg-convert, installed through the central installer when it is missing; None when that is not possible."""
+    exe = shutil.which("rsvg-convert")
+    if exe:
+        return exe
+    try:
+        import bashbasicsbyvk_deps as deps
+    except ImportError:
+        print("❌ rsvg-convert is missing and the installer was not found next to this tool - reinstall bashbasicsbyvk.", file=sys.stderr)
+        return None
+    if not deps.ensure("run.svg", context="Viewing an SVG in the terminal"):
+        return None
+    return shutil.which("rsvg-convert")
+
+
+def rasterise(path):
+    """An SVG / SVGZ as PNG bytes that fill the terminal area; None when it cannot be drawn (message printed)."""
+    exe = _rsvg()
+    if exe is None:
+        return None
+    w, h = _area()
+    try:
+        done = subprocess.run([exe, "-a", "-w", str(w), "-h", str(h), "-b", "white", "-f", "png", path], capture_output=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        print("❌ This SVG takes too long to draw.", file=sys.stderr)
+        return None
+    if done.returncode != 0 or not done.stdout:
+        print("❌ rsvg-convert could not draw this SVG.", file=sys.stderr)
+        return None
+    return io.BytesIO(done.stdout)
+
+
+def render(Image, source):
+    img = Image.open(source).convert("RGB")
+
+    tw, max_h = _area()
 
     # Half-block rendering: one character = two vertical pixels.  Never enlarge; keep the original pixel resolution when it fits.
-    scale = min(tw / img.width, (th * 2) / img.height, 1.0)
+    scale = min(tw / img.width, max_h / img.height, 1.0)
     new_w = max(1, int(img.width * scale))
     new_h = max(1, int(img.height * scale))
 
@@ -76,7 +115,12 @@ def main():
     if Image is None:
         return 1
     try:
-        render(Image, sys.argv[1])
+        source = sys.argv[1]
+        if source.lower().endswith((".svg", ".svgz")):
+            source = rasterise(source)
+            if source is None:
+                return 1
+        render(Image, source)
     except (OSError, ValueError, Image.DecompressionBombError) as e:
         print(f"❌ Cannot show '{sys.argv[1].rsplit('/', 1)[-1]}' as a picture: {e}", file=sys.stderr)
         return 1

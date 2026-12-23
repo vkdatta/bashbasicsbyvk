@@ -378,11 +378,8 @@ run_file() {
         pdf|epub|mobi|azw3)
             _rf_view "$file"
             ;;
-        png|jpg|jpeg|jpe|gif|bmp|webp|tif|tiff|ico|ppm|pgm)
+        png|jpg|jpeg|jpe|gif|bmp|webp|tif|tiff|ico|ppm|pgm|svg|svgz)
             _rf_image "$file"
-            ;;
-        svg)
-            _rf_view "$file"        # Pillow cannot read vector files: the desktop's viewer, else the XML as text
             ;;
         doc|docx|xls|xlsx|ppt|pptx)
             _rf_view "$file"

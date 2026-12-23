@@ -215,6 +215,7 @@ _decompress_paths() {
     _ov_done "$rc"
 
     if [ $rc -eq 0 ]; then
+      touch -c -- "$dest_dir"     # tar stamps it with the archive's "./" date: a folder made now must sort as newest
       echo "  💫 Done"
       succeeded=$((succeeded + 1))
     else

@@ -1,0 +1,11 @@
+ISSUE IN BRIEF
+Localhost failed with Address already in use; Force retry did not free the port and ended in a Python traceback.
+
+HOW DID YOU DEBUG
+Read the owner's output and bashbasicsbyvk_localhost.sh. Ran the new port functions on Linux against a live server, with and without lsof and fuser. Not run on Android.
+
+CAUSE
+Busy and freed were judged from socket listing tools, which may show nothing on Android. The port looked free, the kill found no process, "freed" was printed and the retry failed.
+
+FIX
+bashbasicsbyvk_localhost.sh: port_busy does a real bind; port_pids also reads own process command lines and only targets listeners; kill_port succeeds only if the bind works; otherwise the next free port is offered. Request log is no longer hidden in a temp file.

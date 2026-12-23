@@ -1,0 +1,11 @@
+ISSUE IN BRIEF
+Run on an SVG file should draw it in the terminal, as Run on a picture does.
+
+HOW DID YOU DEBUG
+Read run_file and bashbasicsbyvk_imgview. Tested imgview with a stand-in rsvg-convert; the real one is not available here.
+
+CAUSE
+Pillow cannot read vector files, so Run sent SVG to the desktop viewer.
+
+FIX
+imgview rasterises SVG / SVGZ with rsvg-convert and draws it; deps.list gains rsvg and feature run.svg; run_file routes svg and svgz to _rf_image.
