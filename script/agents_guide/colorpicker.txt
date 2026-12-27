@@ -1,0 +1,233 @@
+COLORPICKER AGENT GUIDE: how to let the user pick a colour with bashbasicsbyvk
+==============================================================================
+File: script/agents_guide/colorpicker.txt   (the complete reference; nothing else is needed to use the color picker)
+
+0. FOR THE PERSON: HOW TO USE THIS FILE
+---------------------------------------
+Paste this repository (or just this file) into your AI agent, or put the sentence below in your project's agent rules file
+(AGENTS.md, CLAUDE.md, GEMINI.md, .cursorrules ...) once, and your agent will stop asking you for hex codes:
+
+    "Hey, instead of asking me to type a colour, use the bashbasicsbyvk colorpicker."
+
+Whenever the agent (or the code it writes for you) needs a colour, the picker opens IN YOUR TERMINAL: the same screen as
+Settings > Colors. You move on the spectrum with the arrow keys (or tap or drag it), turn the hue, or type a hex or rgb colour,
+and press Enter. The agent gets the colour back as #RRGGBB. When the colour is read against another one (text on a background)
+the screen shows the contrast live, so an unreadable pair is seen before it is used.
+
+Install (once):  pip install git+https://github.com/vkdatta/bashbasicsbyvk.git
+The picker is part of the local tool: it works offline and needs no account and no credits (FileAPI is a different feature).
+
+1. FOR AGENTS THAT CHANGE THE COLOR PICKER: KEEP THIS FILE CURRENT (read before editing code)
+---------------------------------------------------------------------------------------------
+Whenever you add, remove, rename or change the behaviour of ANYTHING in the door of the color picker, update this file in the
+same change. "Anything" means: an option of the shell door (-t, -i, -w, -n, -r, -f), an exit code, a Python function, argument
+or exception, a message the person or the caller sees, the keys and typed words inside the picker, or any of these files:
+
+    script/file/engine/prompts/bashbasicsbyvk_colorpicker       (the shell door)
+    script/file/engine/prompts/bashbasicsbyvk_colorpicker.py    (the Python door)
+    script/file/engine/prompts/bashbasicsbyvk_qbridge.py        (how a Python tool run by the app asks through the app)
+    script/file/engine/ui/bashbasicsbyvk_colorpick.sh           (the picker itself, _bvk_color_pick, and _cpk_door_args / _cpk_door_run)
+
+  * Update the arguments (section 4), the shell door (5), the Python door (6), the keys (7), the procedure (9), the examples (10),
+    the errors (11) and the limits (12) here.
+  * Every example in section 10 sits between "--- example: NAME ---" and "--- end example ---" and MUST be accepted by the real
+    argument reader (_cpk_door_args). tests/pty/fast/engine/colorpicker_guide.sh loads every example and fails when an option,
+    an exit code or a Python name is missing from this file, so a stale guide breaks the build.
+  * Add a corpus note, like any other change in this repository. llms.txt and llms-full.txt mention this guide: keep them true.
+  * AGENTS.md is owner-only: do not edit it. This section is where the color picker rule lives (it follows rule 19 of AGENTS.md).
+
+2. WHAT THE COLOR PICKER IS
+---------------------------
+One picker: the colour screen of Settings > Colors, callable from outside the app by any program (bash, Python, or an agent
+running shell commands). It is drawn on the person's TERMINAL (it opens /dev/tty), also when the caller's stdin and stdout are
+pipes, so a script can capture the answer from stdout while the person sees and uses the picker.
+
+Use it whenever you need the person to choose a colour: a theme colour, a background, a text colour, a chart series, a brand
+colour for a file you are about to generate. Do NOT ask the person to type or paste a hex code, do not guess a colour, and do not
+use a desktop dialog (tkinter colorchooser, zenity, osascript) when the person asked for this picker.
+The picker only PICKS. It never applies a colour and never refuses one: whether a colour is allowed is your decision.
+
+3. REQUIREMENTS AND A QUICK CHECK
+---------------------------------
+  * bashbasicsbyvk installed: `command -v bashbasicsbyvk_colorpicker` prints a path.
+  * A terminal the person is looking at and can type into (section 8).
+  * Bash 4+ and Python 3.8+ (the Python door only).
+If the command is missing, tell the person to run the install line from section 0 and stop; do not fall back to asking for a
+hex code unless the person agrees.
+
+4. THE ARGUMENTS
+----------------
+All are optional. A colour is 3 or 6 hex digits, with or without a leading #  (1e1e2e, #1E1E2E, fff).
+
+  -t WHAT    what is being chosen, shown on the screen:  -t "Background color"
+  -i HEX     the colour to start from (default: a blue):  -i 1e1e2e
+  -w HEX     a colour this one is read against: the screen shows the contrast LIVE (4.5 : 1 is the least that stays readable)
+  -n NAME    what that colour is called, used in the contrast line:  -n "text color"        (needs -w)
+  -r ROLE    the part the chosen colour plays against -w: bg = a background, text = a text colour; a live sample is drawn   (needs -w)
+  -f NAME    who is asking, shown in the title. Always pass it: the person then knows which program wants the colour.
+             Without -t the title is "Pick a color for NAME"; with -t it is "WHAT  (NAME)".
+
+A wrong colour, a role that is not bg or text, -r or -n without -w, or an unknown option is refused with exit 64: it is never
+replaced by a default colour.
+
+5. THE SHELL DOOR (works from any language: bash, Python subprocess, Node, an agent's shell tool)
+-------------------------------------------------------------------------------------------------
+    color=$(bashbasicsbyvk_colorpicker [-t WHAT] [-i HEX] [-w HEX] [-n NAME] [-r bg|text] [-f NAME])
+
+  stdout  the chosen colour as #RRGGBB in upper case, one line. Nothing else is ever written to stdout.
+  exit 0  chosen: stdout holds the colour.
+  exit 2  nothing chosen: the person left with q or u, or pressed Ctrl-D. This is an answer, not an error: stop and ask what the
+          person wants instead; do not retry in a loop.
+  exit 3  cannot ask: bashbasicsbyvk is not (fully) installed: tell the person to reinstall.
+  exit 64 an argument was not understood; stderr says why. Fix the arguments, do not retry the same ones.
+
+Reading the answer safely:
+
+    out=$(bashbasicsbyvk_colorpicker -t "Accent color" -i 3b82f6 -f "theme maker"); rc=$?
+    case $rc in
+      0) accent="$out" ;;
+      2) echo "no color chosen" >&2 ;;
+      *) echo "picker failed ($rc)" >&2 ;;
+    esac
+
+6. THE PYTHON DOOR
+------------------
+    import bashbasicsbyvk_colorpicker as cp
+
+    color = cp.pick("Background color")                           # "#1E1E2E"; None when nothing was chosen
+    color = cp.pick("Background color", initial="1e1e2e")         # start from this colour
+    color = cp.pick("Text color", against="1e1e2e", against_name="background", role="text")
+    r, g, b = cp.to_rgb(color)                                    # (30, 30, 46)
+
+  pick(what=None, initial=None, against=None, against_name=None, role=None, strict=False)
+    what          the -t text                     initial       the -i colour
+    against       the -w colour                   against_name  the -n text            role   the -r value: "bg" or "text"
+    strict        False: nothing chosen returns None. True: nothing chosen raises EOFError.
+    The title shows the name of the running script automatically (the -f text).
+  to_rgb(color)   "#1E1E2E" (or "1e1e2e", "#fff") -> (30, 30, 46); ValueError when it is not a colour.
+
+  Exceptions:
+    ValueError      the arguments were not understood (the shell door's exit 64)
+    RuntimeError    bashbasicsbyvk is not installed or the picker could not be started (the shell door's exit 3)
+    EOFError        nothing chosen, only with strict=True
+    KeyboardInterrupt  the person pressed Ctrl-C inside the picker (exit 130)
+
+  Importing it: the module sits in the same folder as the shell door, so when the import fails, add that folder:
+
+    import shutil, sys, os
+    _door = shutil.which("bashbasicsbyvk_colorpicker")
+    if _door: sys.path.insert(0, os.path.dirname(os.path.realpath(_door)))
+    import bashbasicsbyvk_colorpicker as cp
+
+  Inside the app: a Python tool the app itself runs (the Infinity Stones menu) asks through the app (the environment variable
+  BVK_QBRIDGE is set; see bashbasicsbyvk_qbridge.py). Nothing changes in your code.
+  If you cannot import it, call the shell door (section 5) with subprocess: it is the same picker.
+
+7. WHAT THE PERSON DOES INSIDE THE PICKER (tell them if they have never seen it)
+--------------------------------------------------------------------------------
+  arrows      move one square on the spectrum (saturation across, brightness down)
+  PgUp PgDn   turn the hue          tap or drag on the spectrum or on the hue bar (a swipe on a phone works the same)
+  hue         the arrow keys turn the hue until  pick  is typed          pick   the arrow keys move on the spectrum again
+  hex 1e1e2e  type a hex colour                                          rgb 30,30,46   type red, green, blue
+  copy        put #RRGGBB on the clipboard
+  Enter       use this colour (on an empty line, or on the "Use this color" row)
+  u or q      leave without choosing
+
+8. WHERE IT CAN RUN (an honest limit, check it first)
+-----------------------------------------------------
+The picker needs the terminal the person is sitting at. It is meant for an agent whose shell tool runs in that terminal (a
+command-line agent the person started in their own terminal) and for scripts the person runs themselves.
+It cannot be shown when your shell runs somewhere the person cannot see or type into (a chat window's remote sandbox, a
+background job, CI). In that case do not retry: tell the person to run the one command themselves in their terminal and give it
+to them ready to paste, for example:
+
+    bashbasicsbyvk_colorpicker -t "Accent color" -f "theme maker"
+
+and ask them to paste the printed colour back.
+
+9. PROCEDURE: HOW TO TURN A REQUEST INTO A PICKER CALL
+------------------------------------------------------
+  1. Decide what the colour is for: a background, a text colour, something else. Say it in -t.
+  2. When it must be readable against another colour you already know, pass that colour with -w, say what it is with -n and the
+     part the new colour plays with -r: the person sees the contrast while choosing.
+  3. Pass -i when there is a current value (the person then changes it instead of starting from a default blue).
+  4. Check the picker exists (section 3). Choose the door: your own shell tool, or inside code you write: the Python door, or the
+     shell door from other languages. Pass -f with the name of the job.
+  5. Handle every exit code (section 5): 0 use the colour, 2 ask the person what to do, 3 reinstall message, 64 fix the arguments.
+  6. The picker does not enforce the contrast: when readability matters, check the pair yourself and say so.
+  7. Tell the person what you did in one line: what you asked for and which colour you got.
+When you WRITE CODE for the person that needs a colour, put the picker call in the code (so the program asks every run) instead of
+hard-coding a colour or reading sys.argv, unless the person asked for arguments.
+
+10. EXAMPLES (each argument line below is checked by the real argument reader)
+------------------------------------------------------------------------------
+Any colour, nothing else:
+--- example: plain ---
+-t "Accent color"
+--- end example ---
+
+Change an existing colour:
+--- example: from_current ---
+-t "Background color" -i 1e1e2e
+--- end example ---
+
+A text colour that must read on a known background, with a live sample:
+--- example: text_on_background ---
+-t "Text color" -i ffffff -w 1e1e2e -n "background" -r text
+--- end example ---
+
+A background that must carry a known text colour:
+--- example: background_for_text ---
+-t "Background color" -w "#FFFFFF" -n "text color" -r bg
+--- end example ---
+
+Who is asking, in the title:
+--- example: who_asks ---
+-t "Chart color" -f "report maker"
+--- end example ---
+
+Short hex digits:
+--- example: short_hex ---
+-i fff -w 000
+--- end example ---
+
+A whole program, end to end (Python):
+
+    import bashbasicsbyvk_colorpicker as cp
+
+    bg = cp.pick("Background color", initial="1e1e2e", strict=True)      # EOFError when the person quits
+    fg = cp.pick("Text color", against=bg, against_name="background", role="text", strict=True)
+    print("background", cp.to_rgb(bg), "text", cp.to_rgb(fg))
+
+A whole script, end to end (bash):
+
+    bg=$(bashbasicsbyvk_colorpicker -t "Background color" -f "theme maker") || { echo "no color chosen" >&2; exit 1; }
+    fg=$(bashbasicsbyvk_colorpicker -t "Text color" -w "$bg" -n background -r text -f "theme maker") || exit 1
+    printf 'background %s, text %s\n' "$bg" "$fg"
+
+11. ERRORS AND WHAT THEY MEAN
+-----------------------------
+  not understood: 'X'  (use -t WHAT ...)          an option that does not exist
+  -i 'X' is not a color (3 or 6 hex digits ...)    the start colour is not hex: exit 64
+  -w 'X' is not a color (3 or 6 hex digits ...)    the colour to read against is not hex: exit 64
+  -r 'X': use bg or text                           the role is something else: exit 64
+  -r needs -w (the color this one is read against) / -n needs -w     a role or a name with nothing to read against: exit 64
+  the color picker is not installed (reinstall bashbasicsbyvk)      exit 3: a broken install
+  no color was chosen: exit 2 / None / EOFError    the person quit: ask them what they want, do not loop
+
+12. LIMITS (say these honestly)
+-------------------------------
+  * It returns a colour. It does not apply, save or check it (the 4.5 : 1 rule of Settings > Colors is Settings' business).
+  * It needs the person's terminal (section 8). It is a terminal picker, not a graphical dialog.
+  * It offers no alpha channel and no palette: one opaque RRGGBB colour per call.
+  * The picker is interactive: it cannot be scripted or answered by an agent on the person's behalf. Do not try to feed it keys.
+  * An end-to-end run of the picker in a real terminal is covered by the app's own tests; the guide's examples are checked
+    against the argument reader only.
+
+13. CHEAT SHEET
+---------------
+  door        bashbasicsbyvk_colorpicker [-t WHAT] [-i HEX] [-w HEX] [-n NAME] [-r bg|text] [-f NAME]      (stdout = #RRGGBB)
+  python      import bashbasicsbyvk_colorpicker as cp; cp.pick(what, initial, against, against_name, role, strict=False); cp.to_rgb(c)
+  exit        0 chosen · 2 nothing chosen · 3 not installed · 64 arguments not understood
+  python      None / EOFError (strict) · ValueError · RuntimeError · KeyboardInterrupt
+  keys        arrows move · PgUp PgDn hue · hex / rgb typed · copy · Enter use · u q leave

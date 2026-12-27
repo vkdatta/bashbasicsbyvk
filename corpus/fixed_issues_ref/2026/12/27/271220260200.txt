@@ -1,0 +1,35 @@
+1. ISSUE IN BRIEF
+Third-party programs and agents can call the file picker but have no way to ask the person for a colour; they have to ask for typed hex codes.
+
+1. HOW DID YOU DEBUG
+Read the filepicker doors, qbridge.py, _inf_q_filepicker and the guide test, then the existing _bvk_color_pick. Verified by running the new door in a pty: Enter returns #1E1E2E, "hex 00ff7f" then Enter returns #00FF7F, u and q exit 2, bad arguments exit 64, the python door returns the colour and raises ValueError. tests/pty/fast/engine/colorpicker_guide.sh passes. Not run: the full static suite on a real device.
+
+1. CAUSE
+_bvk_color_pick was reachable only from inside the app (Settings > Colors); no stand-alone door, python door or bridge handler existed.
+
+1. FIX
+New bashbasicsbyvk_colorpicker (shell door), bashbasicsbyvk_colorpicker.py (python door: pick, to_rgb), _3bvk_import_colorpicker.sh. One argument reader _cpk_door_args and runner _cpk_door_run in bashbasicsbyvk_colorpick.sh, shared by the door and the new _inf_q_colorpicker bridge handler (infinity_run.sh). Guide script/agents_guide/colorpicker.txt, test colorpicker_guide.sh (pty.list), llms.txt, llms-full.txt, README, four loadmap lines. Owner note: R19 could also name this guide; AGENTS.md was not edited.
+
+2. ISSUE IN BRIEF
+A workflow recorded with Settings hiding hidden files could later run with hidden files shown and act on files the person never saw (a delete workflow could delete them).
+
+2. HOW DID YOU DEBUG
+Read bashbasicsbyvk_wf.sh (recorder, _wf_run, _wf_off) and gdrive.sh, which already swaps settings by name. First version refused a run when a pinned setting differed (while SETTING = value); the owner wanted the settings switched for the run and restored after, so that version was removed. Tested in xlr8_flow.sh section 11: the file keeps every setting, a run applies them (grouping array too), a finished, failed or stopped run restores the person's own, no #@ lines changes nothing, unknown names are ignored, a setting changed during recording keeps its starting value and the person is told. The older failures of xlr8_flow.sh are identical on the untouched archive.
+
+2. CAUSE
+Nothing kept the setting state with a workflow, so a replay used whatever Settings held at that moment.
+
+2. FIX
+A workflow is now a folder NAME/ with NAME.xlr8 and NAME.meta (_wf_path; _wf_migrate_all moves older flat files in, #@ lines become the meta file). stop_record writes every setting save_settings saves into NAME.meta (_wf_settings_take / _wf_settings_header). New commands set (inside a workflow folder) and set-N (on the wf list) replace the stored settings after one yes/no question (handle_wf_set, _dp_when main _wf_view_open); Rename and Delete of a workflow act on the folder (_wf_rename, run.sh); browse.sh _wfv_dir/_wfv_is/_wfv_in, displayer icon; maincommands + maps + cc docs regenerated. _wf_run applies them in memory (_wf_settings_apply) after saving the person's values to BVK_WF_DIR/restore; _wf_off, which every run end passes through, restores them (_wf_settings_restore) and calls save_settings once. xlr8.txt section 7.1; tests in xlr8_flow.sh.
+
+3. ISSUE IN BRIEF
+Some menus showed [ ] / [o] / [x] and some did not (the file menu, the version menu and the print menu had plain numbered rows; Project info had [ ]). No rule decided it: the mark came from whichever helper drew the screen.
+
+3. HOW DID YOU DEBUG
+Traced the three screens the owner pasted: print menu (hand-drawn printf rows), run loops (_mc_run_loop / _mc_options, plain gutter), _eb_finish (_bvk_menu, Settings engine marks). Found one row gutter (_tpl_row_prefix) that every numbered row passes through, so the decision can live there. Checked in the real app in a pty: the file menu rows are "0) [ ] Run" and the highlighted one becomes "[o]"; file / folder rows stay unmarked. Static suite 19/19; fast pty suite compared with the untouched archive: the only new failure (cd_inplace) was a test expecting the old plain rows and was updated.
+
+3. CAUSE
+The marks were a property of the helper, not of what the screen shows.
+
+3. FIX
+Owner's rule: files / folders / items = display list (no mark); options = display option ([ ], [o] pick one, [x] pick many). Tags isDisplayList / isDisplayOption (bashbasicsbyvk_tpl.sh) wrap the row drawing call, scoped with a local, and _tpl_row_prefix adds "[ ] " for options. _mc_options (menus, run loops) = option; viewport, displayer, browse, settings_ui, _mc_keyed = list. The print menu now draws its rows through the gutter. The viewport turns the highlighted option row's [ ] into [o] (_vp_radio_mark, never in the cached row text), _sm_rowtext_multi shows [x] on selected rows. -p removed from option menus (filter scope, exclude x2, snapshot target/snapshot actions); kept on lists of items. tests/static/t_display.py (suite "display") fails a gutter call without a tag; AGENTS.md R6a states the rule for agents.

@@ -274,7 +274,7 @@ _xe_remove() {
     if [ "${#_XE_K[@]}" -eq 0 ]; then echo "No rules to remove."; return 0; fi
     local -a items=()
     for i in "${!_XE_ROW_TXT[@]}"; do items+=("$(( i + 1 )):${_XE_ROW_TXT[$i]}"); done
-    _bvk_menu pick -t "Remove from exclude list" -i "🚫" -n -p "${items[@]}" || return 0       # u = back to the exclude list, q = quit (the caller reads _bvk_back)
+    _bvk_menu pick -t "Remove from exclude list" -i "🚫" -n "${items[@]}" || return 0       # u = back to the exclude list, q = quit (the caller reads _bvk_back)
     [[ "$pick" =~ ^[0-9]+$ ]] || return 0
     _xe_drop $(( pick - 1 )) || return 0
   done
@@ -283,7 +283,7 @@ _xe_remove() {
 # A rule was picked in the list: Edit Rule (change its text) or Remove Rule.
 _xe_rule() {
   local i="$1" act value kind="${_XE_K[$1]}"
-  _bvk_menu act -t "${_XE_ROW_TXT[$i]}" -i "🚫" -n -p "e:Edit Rule" "r:Remove Rule" || return 0
+  _bvk_menu act -t "${_XE_ROW_TXT[$i]}" -i "🚫" -n "e:Edit Rule" "r:Remove Rule" || return 0
   case "$act" in
     r) _xe_drop "$i" ;;
     e) echo

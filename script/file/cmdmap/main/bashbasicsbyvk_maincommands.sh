@@ -123,6 +123,8 @@ cmd_def .dm.alien   exact  -   act    "Daemon: status of the snapshot (alien) da
 cmd_def .dm.alien.restart exact  -   act    "Daemon: restart the snapshot (alien) daemon"
 # ── workflows (xlr8)
 cmd_def wf       word   -              act    "Workflows — wf lists them, wf NAME [text] runs one"  "wf deploy"
+cmd_def set      exact  -              act    "Workflows: replace the settings of this workflow with your current settings (inside a workflow's folder)"
+cmd_def set-     prefix -              act    "Workflows: replace the settings of the workflows on the list with your current settings"  "set-1,3"
 cmd_def start_record exact bvk_main_exec tool "Record what you do as a workflow"
 cmd_def stop_record  exact bvk_main_exec tool "Finish recording and name the workflow"
 # ── tools
@@ -141,4 +143,6 @@ cmd_def kl       exact  bvk_main_exec  util   "Kill every process of this user (
 
 # ── commands that exist only in one state (AGENTS.md ADVERT: a state-dependent command MUST use _dp_when, or cc advertises it where it is refused)
 _gd_is_open() { [ "${_GD_ACTIVE:-0}" = 1 ]; }           # a Drive is open (gdrive.sh sets _GD_ACTIVE); [fg]-safe: reads only the flag
+_wf_view_open() { [ -n "${_WF_HOME:-}" ] && [[ "$path" == "$_WF_HOME" || "$path" == "$_WF_HOME"/* ]]; }          # the list is the workflows folder or one workflow's folder: reads only variables
+declare -F _dp_when >/dev/null 2>&1 && _dp_when main _wf_view_open set set-
 declare -F _dp_when >/dev/null 2>&1 && _dp_when main _gd_is_open gdx gd.info gd.i gd.rf gd.refresh gd.scan gd.clean gd.push gd.export gd.ex gd.recover gd.sw gd.switch gd.q gd.quota gd.x gd.exit

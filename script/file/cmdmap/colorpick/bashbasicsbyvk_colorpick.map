@@ -125,3 +125,5 @@ pick       .mapto()  pick       from bashbasicsbyvk_colorpickmenucommands.sh
 hex        .mapto()  hex        from bashbasicsbyvk_colorpickmenucommands.sh
 rgb        .mapto()  rgb        from bashbasicsbyvk_colorpickmenucommands.sh
 copy       .mapto()  copy       from bashbasicsbyvk_colorpickmenucommands.sh
+set        .mapto()  block()
+set-       .mapto()  block()

@@ -52,6 +52,8 @@ _LM_NEEDS[bashbasicsbyvk_clasp_findreplace.sh]="bashbasicsbyvk_findrun.sh bashba
 _LM_NEEDS[bashbasicsbyvk_exclude.sh]="bashbasicsbyvk_track.sh bashbasicsbyvk_tabmenu.sh"
 _LM_NEEDS[bashbasicsbyvk_wf.sh]="bashbasicsbyvk_xlr8.sh"
 _LM_WITH[bashbasicsbyvk_functions.sh]="bashbasicsbyvk_adf_rename_csv.sh bashbasicsbyvk_adf_move_csv.sh bashbasicsbyvk_adf_copy_csv.sh bashbasicsbyvk_adf_shortcut_csv.sh bashbasicsbyvk_adf_upload_csv.sh bashbasicsbyvk_adf_map_csv.sh bashbasicsbyvk_adf_bookmark_csv.sh bashbasicsbyvk_adf_delete_common.sh bashbasicsbyvk_adf_delete_ext.sh bashbasicsbyvk_adf_delete_date.sh bashbasicsbyvk_adf_zip_csv.sh bashbasicsbyvk_adf_unzip_csv.sh bashbasicsbyvk_adf_delete_csv.sh bashbasicsbyvk_adf_upload_text_csv.sh bashbasicsbyvk_adf_import_link.sh bashbasicsbyvk_adf_selection.sh bashbasicsbyvk_adf_selected.sh bashbasicsbyvk_adf_filter.sh bashbasicsbyvk_adf_gdrive.sh bashbasicsbyvk_adf_cfwp.sh bashbasicsbyvk_adf_github.sh bashbasicsbyvk_adf_cloudshell.sh"
+isDisplayList() { _lm_stub bashbasicsbyvk_tpl.sh isDisplayList "$@"; }
+isDisplayOption() { _lm_stub bashbasicsbyvk_tpl.sh isDisplayOption "$@"; }
 _tpl_row_prefix() { _lm_stub bashbasicsbyvk_tpl.sh _tpl_row_prefix "$@"; }
 _tpl_row() { _lm_stub bashbasicsbyvk_tpl.sh _tpl_row "$@"; }
 _tpl_file() { _lm_stub bashbasicsbyvk_tpl.sh _tpl_file "$@"; }
@@ -826,6 +828,8 @@ _cpk_nav() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_nav "$@"; }
 _cpk_point() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_point "$@"; }
 _cpk_cmd() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_cmd "$@"; }
 _bvk_color_pick() { _lm_stub bashbasicsbyvk_colorpick.sh _bvk_color_pick "$@"; }
+_cpk_door_args() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_door_args "$@"; }
+_cpk_door_run() { _lm_stub bashbasicsbyvk_colorpick.sh _cpk_door_run "$@"; }
 _svc_say() { _lm_stub bashbasicsbyvk_staging_svc.sh _svc_say "$@"; }
 _svc_upload() { _lm_stub bashbasicsbyvk_staging_svc.sh _svc_upload "$@"; }
 _svc_vault_key() { _lm_stub bashbasicsbyvk_staging_svc.sh _svc_vault_key "$@"; }
@@ -1240,6 +1244,7 @@ _inf_q_yn() { _lm_stub bashbasicsbyvk_infinity_run.sh _inf_q_yn "$@"; }
 _inf_q_choose() { _lm_stub bashbasicsbyvk_infinity_run.sh _inf_q_choose "$@"; }
 _inf_q_ask() { _lm_stub bashbasicsbyvk_infinity_run.sh _inf_q_ask "$@"; }
 _inf_q_filepicker() { _lm_stub bashbasicsbyvk_infinity_run.sh _inf_q_filepicker "$@"; }
+_inf_q_colorpicker() { _lm_stub bashbasicsbyvk_infinity_run.sh _inf_q_colorpicker "$@"; }
 _inf_serve_one() { _lm_stub bashbasicsbyvk_infinity_run.sh _inf_serve_one "$@"; }
 _inf_py() { _lm_stub bashbasicsbyvk_infinity_run.sh _inf_py "$@"; }
 bvk_gitpush() { _lm_stub bashbasicsbyvk_gitpush.sh bvk_gitpush "$@"; }
@@ -1554,6 +1559,17 @@ _wf_key() { _lm_stub bashbasicsbyvk_wf.sh _wf_key "$@"; }
 _wf_index() { _lm_stub bashbasicsbyvk_wf.sh _wf_index "$@"; }
 _wf_fail() { _lm_stub bashbasicsbyvk_wf.sh _wf_fail "$@"; }
 _wf_trip() { _lm_stub bashbasicsbyvk_wf.sh _wf_trip "$@"; }
+_wf_migrate_one() { _lm_stub bashbasicsbyvk_wf.sh _wf_migrate_one "$@"; }
+_wf_migrate_all() { _lm_stub bashbasicsbyvk_wf.sh _wf_migrate_all "$@"; }
+_wf_path() { _lm_stub bashbasicsbyvk_wf.sh _wf_path "$@"; }
+_wf_setting_names() { _lm_stub bashbasicsbyvk_wf.sh _wf_setting_names "$@"; }
+_wf_setting_get() { _lm_stub bashbasicsbyvk_wf.sh _wf_setting_get "$@"; }
+_wf_setting_put() { _lm_stub bashbasicsbyvk_wf.sh _wf_setting_put "$@"; }
+_wf_settings_take() { _lm_stub bashbasicsbyvk_wf.sh _wf_settings_take "$@"; }
+_wf_meta_text() { _lm_stub bashbasicsbyvk_wf.sh _wf_meta_text "$@"; }
+_wf_settings_header() { _lm_stub bashbasicsbyvk_wf.sh _wf_settings_header "$@"; }
+_wf_settings_apply() { _lm_stub bashbasicsbyvk_wf.sh _wf_settings_apply "$@"; }
+_wf_settings_restore() { _lm_stub bashbasicsbyvk_wf.sh _wf_settings_restore "$@"; }
 _wf_emit() { _lm_stub bashbasicsbyvk_wf.sh _wf_emit "$@"; }
 _wf_when_load() { _lm_stub bashbasicsbyvk_wf.sh _wf_when_load "$@"; }
 _wf_when_find() { _lm_stub bashbasicsbyvk_wf.sh _wf_when_find "$@"; }
@@ -1613,3 +1629,6 @@ _wf_run_here() { _lm_stub bashbasicsbyvk_wf.sh _wf_run_here "$@"; }
 _wf_check() { _lm_stub bashbasicsbyvk_wf.sh _wf_check "$@"; }
 _wf_find_doc() { _lm_stub bashbasicsbyvk_wf.sh _wf_find_doc "$@"; }
 handle_wf_cmd() { _lm_stub bashbasicsbyvk_wf.sh handle_wf_cmd "$@"; }
+_wf_set_do() { _lm_stub bashbasicsbyvk_wf.sh _wf_set_do "$@"; }
+handle_wf_set() { _lm_stub bashbasicsbyvk_wf.sh handle_wf_set "$@"; }
+_wf_rename() { _lm_stub bashbasicsbyvk_wf.sh _wf_rename "$@"; }

@@ -346,7 +346,7 @@ _snap_menu_device_view() {   # one device: its watched paths, and its snapshots
       a) _snap_menu_snaps "$lk" "$dev" "" "all paths" ;;
       [0-9]*)
         n="$a"; i=$((n-1))
-        _bvk_menu a -t "Snapshot target" -i "📸" -q "${T_PATH[$i]}" -n -p "o:Open its snapshots" "x:Stop snapshotting it" || continue
+        _bvk_menu a -t "Snapshot target" -i "📸" -q "${T_PATH[$i]}" -n "o:Open its snapshots" "x:Stop snapshotting it" || continue
         case "$a" in
           o) _snap_menu_snaps "$lk" "$dev" "${T_ID[$i]}" "${T_PATH[$i]}" ;;
           x) _bvk_yn a "Stop snapshotting '${T_PATH[$i]}'? Existing snapshots stay until they expire.$( [ "$is_self" = 1 ] || echo ' That device stops on its next sync.' )"
@@ -387,7 +387,7 @@ _snap_menu_snaps() {         # snapshots of a device (optionally of one path)
     _bvk_menu a -t "Snapshot list" -i "🕘" -q "$label — ${#S_ID[@]} snapshot(s), sorted: $_ms_l · times in $(_tz_label 2>/dev/null || date +%Z)" -n -p "${_rows[@]}" \
       || { _bvk_back && return 0; _bvk_quit; return 0; }
     i=$((a-1)); local nm; nm=$(_snap_name "${S_AT[$i]}")
-    _bvk_menu a -t "Snapshot" -i "🕘" -q "$nm" -n -p "r:Restore here (into a new folder named after it)" "e:Extend / shorten how long it is kept" "x:Nuke it" || continue
+    _bvk_menu a -t "Snapshot" -i "🕘" -q "$nm" -n "r:Restore here (into a new folder named after it)" "e:Extend / shorten how long it is kept" "x:Nuke it" || continue
     case "$a" in
       r) _svc_restore snapshot "${S_ID[$i]}" "$nm" "${path:-$PWD}/$nm" ;;
       e) _snap_extend "${S_ID[$i]}" "${S_AT[$i]}" "${S_EXP[$i]}" "" ;;

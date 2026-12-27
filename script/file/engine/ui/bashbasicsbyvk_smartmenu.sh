@@ -336,6 +336,9 @@ _sm_rowtext() { _vp_line="${_sm_rows_text[$(($1-1))]}"; }
 _sm_rowtext_multi() {
   local i="$1" base="${_sm_rows_text[$((i-1))]}" mark="  "
   [ "$i" -eq "${_hl_index:-0}" ] && _sm_row_selectable "$i" && mark="▶ "
+  if [ -n "${_msel_set[$i]:-}" ]; then      # a pick-many options menu: the checkbox shows the selection
+    local _p=') [ ] ' _r=') [x] '; base="${base/"$_p"/$_r}"
+  fi
   _vp_line="${mark}${base}"
 }
 _sm_header_fn() { local l; for l in "${_sm_hdr[@]}"; do builtin echo "$l"; done; return 0; }

@@ -268,3 +268,53 @@ _bvk_color_pick() {
   if [ -n "$_CPK_OUT" ]; then printf -v "$_cp_var" '%s' "$_CPK_OUT"; _cp_rc=0; fi
   return $_cp_rc
 }
+
+# ── the door for programs that are not the app: ONE reader of the arguments for bashbasicsbyvk_colorpicker (and its .py) and for a python tool the
+#   app runs (_inf_q_colorpicker).  The picker itself is _bvk_color_pick above; nothing is drawn or parsed anywhere else.
+#   _cpk_door_args [-t WHAT] [-i HEX] [-w HEX] [-n NAME] [-r bg|text] [-f WHO]   → _CPK_DA (the arguments _bvk_color_pick takes) · rc 64 = wrong: _CPK_DOOR_ERR
+#       -f   who is asking, shown in the title (a program's name): "Pick a color for WHO"; with -t:  "WHAT  (WHO)"
+#   _cpk_door_run  (the same arguments)  → rc 0 = chosen: _CPK_DOOR_OUT = #RRGGBB (upper case) · rc 2 = nothing chosen (u, q, Ctrl-D) · rc 64 = wrong arguments
+#   A colour the caller gives (-i / -w) must be 3 or 6 hex digits, with or without #: a wrong one is refused here, never replaced by a blue.
+declare -g _CPK_DOOR_OUT="" _CPK_DOOR_ERR=""
+declare -ga _CPK_DA=()
+_cpk_door_args() {
+  local _d_t="" _d_i="" _d_w="" _d_n="" _d_r="" _d_f=""
+  _CPK_DOOR_ERR=""; _CPK_DA=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -t) _d_t="${2-}"; shift $(( $# >= 2 ? 2 : 1 )) ;;
+      -i) _d_i="${2-}"; shift $(( $# >= 2 ? 2 : 1 )) ;;
+      -w) _d_w="${2-}"; shift $(( $# >= 2 ? 2 : 1 )) ;;
+      -n) _d_n="${2-}"; shift $(( $# >= 2 ? 2 : 1 )) ;;
+      -r) _d_r="${2-}"; shift $(( $# >= 2 ? 2 : 1 )) ;;
+      -f) _d_f="${2-}"; shift $(( $# >= 2 ? 2 : 1 )) ;;
+      *) _CPK_DOOR_ERR="not understood: '$1'  (use -t WHAT · -i HEX · -w HEX · -n NAME · -r bg|text · -f WHO)"; return 64 ;;
+    esac
+  done
+  if [ -n "$_d_i" ]; then _cx_parse "$_d_i" || { _CPK_DOOR_ERR="-i '$_d_i' is not a color (3 or 6 hex digits, like 1e1e2e)"; return 64; }; _d_i="$_CX_HEX"; fi
+  if [ -n "$_d_w" ]; then _cx_parse "$_d_w" || { _CPK_DOOR_ERR="-w '$_d_w' is not a color (3 or 6 hex digits, like ffffff)"; return 64; }; _d_w="$_CX_HEX"; fi
+  case "$_d_r" in
+    ""|bg|text) ;;
+    *) _CPK_DOOR_ERR="-r '$_d_r': use bg or text"; return 64 ;;
+  esac
+  [ -z "$_d_r" ] || [ -n "$_d_w" ] || { _CPK_DOOR_ERR="-r needs -w (the color this one is read against)"; return 64; }
+  [ -z "$_d_n" ] || [ -n "$_d_w" ] || { _CPK_DOOR_ERR="-n needs -w (the color it names)"; return 64; }
+  if   [ -n "$_d_f" ] && [ -n "$_d_t" ]; then _d_t="$_d_t  ($_d_f)"
+  elif [ -n "$_d_f" ];                   then _d_t="Pick a color for $_d_f"
+  elif [ -z "$_d_t" ];                   then _d_t="Pick a color"; fi
+  _CPK_DA=(-t "$_d_t")
+  [ -z "$_d_i" ] || _CPK_DA+=(-i "$_d_i")
+  [ -z "$_d_w" ] || _CPK_DA+=(-w "$_d_w")
+  [ -z "$_d_n" ] || _CPK_DA+=(-n "$_d_n")
+  [ -z "$_d_r" ] || _CPK_DA+=(-r "$_d_r")
+  return 0
+}
+_cpk_door_run() {
+  local _d_c=""
+  _CPK_DOOR_OUT=""
+  _cpk_door_args "$@" || return 64
+  local _st_crumb=""                                                             # not a Settings screen: no "Settings ›" in front of the title
+  _bvk_color_pick _d_c "${_CPK_DA[@]}" || return 2
+  _CPK_DOOR_OUT="#$_d_c"
+  return 0
+}

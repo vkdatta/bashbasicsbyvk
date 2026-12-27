@@ -26,10 +26,10 @@ handle_file() {
             1) _rf_view "$file"; return 1 ;;
             2) _hf_tracked "$file" _hf_edit "$file"; $wf && _wf_check "$file"; return 1 ;;
             3) bashbasicsbyvk_copy "$file"; return 1 ;;
-            4) _fa_delete "$file"; return 1 ;;
+            4) if $wf; then _fa_delete "${file%/*}"; else _fa_delete "$file"; fi; return 1 ;;     # a workflow is deleted with its folder (steps + settings)
             5) _hf_tracked "$file" _fa_erase "$file"; return 1 ;;
             6) _hf_tracked "$file" _fa_overwrite "$file"; return 1 ;;
-            7) _RN_NEW_PATH=""; rename_item "$file"; [ -n "$_RN_NEW_PATH" ] && _rc_record "$_RN_NEW_PATH"; return 1 ;;
+            7) _RN_NEW_PATH=""; if $wf; then _wf_rename "$file"; else rename_item "$file"; fi; [ -n "$_RN_NEW_PATH" ] && _rc_record "$_RN_NEW_PATH"; return 1 ;;
             8) _rf_share "$file"; return 1 ;;
             9) _lk_file_toggle "$file"; return 1 ;;
             10) copy_to_clipboard "${file##*/}"; return 1 ;;

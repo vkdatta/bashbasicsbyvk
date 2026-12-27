@@ -119,3 +119,5 @@ gd.exit    .mapto()  gd.exit    from bashbasicsbyvk_maincommands.sh
 .dm.restart .mapto()  .dm.restart from bashbasicsbyvk_maincommands.sh
 .dm.alien  .mapto()  .dm.alien  from bashbasicsbyvk_maincommands.sh
 .dm.alien.restart .mapto()  .dm.alien.restart from bashbasicsbyvk_maincommands.sh
+set        .mapto()  set        from bashbasicsbyvk_maincommands.sh
+set-       .mapto()  set-       from bashbasicsbyvk_maincommands.sh

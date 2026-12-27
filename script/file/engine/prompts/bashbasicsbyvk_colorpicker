@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# bashbasicsbyvk_colorpicker — THE colour picker for every tool that runs as its own process (bash or python): the app's own picker (the spectrum, the hue bar,
+# hex / rgb typed, a live contrast check), the same screen Settings > Colors uses.  The sibling of bashbasicsbyvk_filepicker / _yn / _ask / _choose.
+#
+#   hex=$(bashbasicsbyvk_colorpicker [-t WHAT] [-i HEX] [-w HEX] [-n NAME] [-r bg|text] [-f NAME_SHOWN_IN_THE_TITLE])
+#
+#   stdout = the chosen colour as #RRGGBB (upper case), one line; the picker is drawn on the TERMINAL, also when the caller's stdin / stdout are pipes.
+#   exit 0 = chosen · 2 = nothing chosen (u / q / Ctrl-D) · 3 = cannot ask (not installed: a broken install) · 64 = an argument was wrong (stderr says which)
+#
+#   -t  what is being chosen, shown on the screen ("Background color")      -i  the colour to start from (3 or 6 hex digits, with or without #)
+#   -w  a colour this one is read against: the screen shows the contrast LIVE (4.5 : 1 is the least that stays readable)    -n  what that colour is called ("text color")
+#   -r  the part the chosen colour plays against -w: bg = a background, text = a text colour (a live sample is drawn).  -r and -n need -w.
+#   -f  who is asking, shown in the title: always pass it, the person then knows which program wants the colour
+# The picker only PICKS: it never refuses a colour and never applies one.  What a colour may be used for is the caller's business.
+# The screen is _bvk_color_pick (bashbasicsbyvk_colorpick.sh), the arguments are read by _cpk_door_run there: nothing is drawn or parsed here.
+# shellcheck disable=SC1090
+declare -F _lm_fg >/dev/null 2>&1 || source "_3bvk_import_colorpicker.sh" 2>/dev/null
+declare -F _lm_fg >/dev/null 2>&1 || { echo "bashbasicsbyvk_colorpicker: the color picker is not installed (reinstall bashbasicsbyvk)." >&2; exit 3; }
+exec 3>&1                                                   # the caller's stdout: only the chosen colour goes there
+[ -t 0 ] || { [ -r /dev/tty ] && exec </dev/tty; }
+[ -t 1 ] || { [ -w /dev/tty ] && exec >/dev/tty; }
+_lm_fg >/dev/null || exit 3                                 # the app's [fg] files; their start-up output (apply_colors: colours + clear screen) is not the caller's business
+_lm_need bashbasicsbyvk_colorpick.sh
+_cpk_door_run "$@"; _cpk_rc=$?
+case "$_cpk_rc" in
+  0)  printf '%s\n' "$_CPK_DOOR_OUT" >&3; exit 0 ;;
+  64) echo "bashbasicsbyvk_colorpicker: $_CPK_DOOR_ERR" >&2; exit 64 ;;
+  *)  exit 2 ;;
+esac

@@ -1110,7 +1110,10 @@ _resolve_display_parts_core() {
     }
   fi
   _icon_for_path_v "$f" "${item_icon[$f]:-}"; _rdp_icon="$_ip_icon"
-  if declare -F _wfv_is >/dev/null && _wfv_is "$f"; then _rdp_icon="🔮"; _rdp_bn="${_rdp_bn%.xlr8}"; fi   # a saved workflow: its name, without .xlr8
+  if declare -F _wfv_is >/dev/null; then
+    if _wfv_is "$f"; then _rdp_icon="🔮"; _rdp_bn="${_rdp_bn%.xlr8}"          # the steps of a saved workflow: its name, without .xlr8
+    elif _wfv_dir "$f"; then _rdp_icon="🔮"; fi                                # a saved workflow is a folder: the workflow icon
+  fi
   # favourites: alias ("Alias (name)") / ⭐ marker while favourite mode is paused
   [ -n "${_FAV_LABEL[$f]+x}" ] && _rdp_bn="${_FAV_LABEL[$f]}"
   # recursive "=" filter: show where the hit lives (sub/dir/name)
@@ -1143,7 +1146,7 @@ _item_line_text_v() {
   local f="${items[$((target-1))]}"
   _resolve_display_parts_v "$f"
   if [ -n "${display_suffix_set:-}" ]; then _build_suffix_v "$f"; else _bs_out=""; fi
-  _tpl_row_prefix "$target"; _ilt_out="${_TPL_ROWP}$_rdp_icon $_rdp_bn$_bs_out"
+  isDisplayList _tpl_row_prefix "$target"; _ilt_out="${_TPL_ROWP}$_rdp_icon $_rdp_bn$_bs_out"
 }
 
 # ── Flat display
@@ -1157,7 +1160,7 @@ _display_items_flat() {
   for f in "${items[@]}"; do
     _resolve_display_parts_v "$f"
     if [ "$want_suffix" = 1 ]; then _build_suffix_v "$f"; else _bs_out=""; fi
-    _tpl_row_prefix "$idx"; line="${_TPL_ROWP}$_rdp_icon $_rdp_bn$_bs_out"
+    isDisplayList _tpl_row_prefix "$idx"; line="${_TPL_ROWP}$_rdp_icon $_rdp_bn$_bs_out"
     if [ "$idx" -eq "$hl" ]; then
       _highlight_v "$line"; printf '%s\n' "$_hl_out"
     else
@@ -1369,7 +1372,7 @@ _gv_crumb_apply() {
     imaginary_map=(); imaginary_lines=()
     local i=1
     for lab in "${order[@]}"; do
-      _tpl_row_prefix "$i"; imaginary_lines+=("${_TPL_ROWP}📁 $lab (${cnt[$lab]})")
+      isDisplayList _tpl_row_prefix "$i"; imaginary_lines+=("${_TPL_ROWP}📁 $lab (${cnt[$lab]})")
       imaginary_map+=("$lab"); i=$(( i + 1 ))
     done
     _imag_banner="$(_gv_banner_line)"

@@ -34,8 +34,16 @@ declare -g  _TPL_V="" _TPL_BUF="" _TPL_PFX="" _TPL_PROMPT=""
 # The menu creators call these themselves (_mc_options, _mc_keyed, the viewport's row funnel _vp_rowtext_run, the pickers): a screen supplies the
 # CONTENT of a row only (icon + text), never its number.  tests/static/t_rows.py (rows:gutter) fails a hand-made "N) " anywhere else.
 declare -g _TPL_ROWP=""
-_tpl_row_prefix() { printf -v _TPL_ROWP '%s%2s) ' "${2:- }" "$1"; }
-_tpl_row() { _tpl_row_prefix "$1"; echo "${_TPL_ROWP}$2"; }
+# ── WHAT IS ON THE SCREEN decides the marks (owner's rule, AGENTS.md R6a):  FILES / FOLDERS / items to browse = a DISPLAY LIST: no mark;  OPTIONS = a DISPLAY OPTION:
+# every numbered row starts with [ ]  ([o] on the highlighted row of a pick-one menu, [x] on the selected rows of a pick-many menu: the smart-menu layer swaps it).
+# The two TAGS wrap the drawing call; the tag is scoped to that call (a local), so nothing leaks into the next screen, and an untagged gutter call is a list:
+#   isDisplayOption _tpl_row 3 "Copy to clipboard"       isDisplayList _tpl_row_prefix "$i"
+# A menu drawing function puts ONE tag on its row drawing and nothing else: it never types "[ ]" itself.  tests/static/t_display.py fails a gutter call without a tag.
+declare -g _TPL_DISPLAY=list
+isDisplayList()   { local _TPL_DISPLAY=list;   "$@"; }
+isDisplayOption() { local _TPL_DISPLAY=option; "$@"; }
+_tpl_row_prefix() { printf -v _TPL_ROWP '%s%2s) ' "${2:- }" "$1"; [ "${_TPL_DISPLAY:-list}" = option ] && _TPL_ROWP+="[ ] "; return 0; }
+_tpl_row() { _tpl_row_prefix "$1"; echo "${_TPL_ROWP}$2"; }      # which gutter (marks or not) is the TAG around the call: isDisplayList / isDisplayOption
 
 _tpl_file() { echo "$_TPL_DIR/bashbasicsbyvk_$1.sh.tpl"; }
 

@@ -23,7 +23,7 @@ check(t.split('📂 cd path:')[-1].split('\n')[0].strip().endswith('/work/sub'),
 # cd is REAL: a file run afterwards sees the folder as its current folder (owner, 2026-12-18: it was a label until q)
 a.send('2\r', until=lambda: 'selected' in a.text()); a.settle()
 tf = a.text().split('selected')[-1]
-check('  0) Run' in tf and '  1)   0)' not in tf and ' 1)   0) ' not in tf, 'the file menu numbers its rows once (0) Run, not 1)   0) Run)')
+check('  0) [ ] Run' in tf and '  1)   0)' not in tf and ' 1)   0) ' not in tf, 'the file menu numbers its rows once, as OPTIONS (0) [ ] Run, not 1)   0) Run)')      # a menu of options: every row has its [ ] mark
 a.send('0\r', until=lambda: 'CWD=' in a.text()); a.settle(); a.settle()
 tr = a.text().split('CWD=')[-1]
 check(tr.split('\n')[0].endswith('/work/sub') and '1.xlsx' in tr.split('HAS=')[-1].split('\n')[0], 'after cd, Run executes in that folder')

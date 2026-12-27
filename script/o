@@ -238,6 +238,7 @@ while true; do
     .d|.d.*|.d\ *)  handle_display_cmd "$choice" ;;
     gd|gd.*|gdx) handle_gd_cmd "$choice" ;;
     wf|wf\ *)    handle_wf_cmd "$choice" ;;
+    set|set-*)   handle_wf_set "$choice" ;;
     sw)          _inner_run sw ;;
     fx)          _inner_run fx ;;
     api)         _inner_run api ;;

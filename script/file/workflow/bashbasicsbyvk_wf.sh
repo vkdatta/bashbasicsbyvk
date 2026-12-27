@@ -8,6 +8,8 @@
 #  State lives in FILES (BVK_WF_DIR: mode, steps, at, start, name, screen): tools run in subshells, and  cd  replaces the app by a shell.
 #  THE GUARD: an answer is only given to the kind of question (and the question text) it was recorded for; anything else stops the run.
 #  IF:   "if asked / option / screen ... else ... end if" is decided when the app asks its NEXT question (_wf_ctx says what that is).
+#  FOLDER: a workflow is a folder NAME/ in the workflows folder: NAME.xlr8 (the steps) + NAME.meta (the settings it was recorded with).  A run applies the
+#          settings and _wf_off puts the person's own back; set / set-N store the settings you have now.
 #  {$name}: a value given when the run starts (wf NAME name=value, or asked then); the steps use it: input "Q" value="{$name}".
 # ════════════════════════════════════════════════════════════════════════════
 
@@ -24,7 +26,7 @@ declare -gA _WF_ARGV=()                     # the {$name} values while a run sta
 _wf_mode() { _WF_M=""; [ -n "${BVK_WF_DIR:-}" ] && [ -r "$BVK_WF_DIR/mode" ] && IFS= read -r _WF_M < "$BVK_WF_DIR/mode"; [ "${_WF_MUTE:-0}" = 0 ] && [ -n "$_WF_M" ]; }
 _wf_get() { _WF_G=""; [ -r "$BVK_WF_DIR/$1" ] && IFS= read -r _WF_G < "$BVK_WF_DIR/$1"; return 0; }
 _wf_set() { printf '%s\n' "$2" > "$BVK_WF_DIR/$1"; }
-_wf_off() { [ -n "${BVK_WF_DIR:-}" ] && [ -d "$BVK_WF_DIR" ] && rm -rf -- "$BVK_WF_DIR"; unset BVK_WF_DIR; return 0; }
+_wf_off() { _wf_settings_restore; [ -n "${BVK_WF_DIR:-}" ] && [ -d "$BVK_WF_DIR" ] && rm -rf -- "$BVK_WF_DIR"; unset BVK_WF_DIR; return 0; }
 _wf_plain() {   # a row as words: no colours, no "N)" / mark / arrow
   local t="$1"
   declare -F _vp_strip_ansi >/dev/null 2>&1 && { _vp_strip_ansi "$t"; t="$_vp_plain"; }
@@ -74,6 +76,95 @@ _wf_trip() {
   _wf_mode || return 0
   if [ "$_WF_M" = play ]; then _wf_load_run || return 0; local a; _wf_get at; a="${_WF_G:-0}"; (( a > 0 )) && _wf_set at $(( a - 1 )); _wf_fail "$1"
   elif [ "${2:-}" = drop ]; then sed -i.bak '$d' "$BVK_WF_DIR/steps" 2>/dev/null; fi
+  return 0
+}
+
+# ── a workflow is a folder: NAME/NAME.xlr8 + NAME/NAME.meta ────────────────
+# NAME.meta holds EVERY setting (the names save_settings writes) as  name=value  lines: the settings the workflow was recorded with.  A run applies
+# them in memory (the settings file is not touched) and keeps the person's own values in BVK_WF_DIR/restore; _wf_off, the one place every run ends
+# through (finished, failed, stopped), puts them back.  No NAME.meta (a workflow written by hand): the run uses the settings as they are.
+# _wf_path NAME -> _WF_PATH_X (the steps file), _WF_PATH_M (the metadata file), _WF_PATH_D (the folder).  A flat NAME.xlr8 of an older version is moved in.
+declare -g _WF_PATH_X="" _WF_PATH_M="" _WF_PATH_D=""
+_wf_migrate_one() {   # NAME: NAME.xlr8 (flat) -> NAME/NAME.xlr8; its  #@ name=value  lines (an older version) become NAME/NAME.meta
+  local n="$1" flat="$_WF_HOME/$1.xlr8" d="$_WF_HOME/$1"
+  [ -f "$flat" ] || return 0
+  [ ! -e "$d/$n.xlr8" ] || return 0
+  mkdir -p -- "$d" || return 1
+  if grep -q '^#@ ' "$flat"; then
+    { printf '%s\n' "# the settings this workflow was recorded with: a run uses them, then puts yours back (set stores the ones you have now)"; sed -n 's/^#@ //p' "$flat"; } > "$d/$n.meta"
+    grep -v -e '^#@ ' -e '^# the settings this workflow was recorded with' "$flat" > "$d/$n.xlr8"; rm -f -- "$flat"
+  else mv -- "$flat" "$d/$n.xlr8"; fi
+}
+_wf_migrate_all() { local f n; for f in "$_WF_HOME"/*.xlr8; do [ -f "$f" ] || continue; n="${f##*/}"; _wf_migrate_one "${n%.xlr8}"; done; return 0; }
+_wf_path() {
+  local n="${1%.xlr8}"
+  _wf_migrate_one "$n"
+  _WF_PATH_D="$_WF_HOME/$n"; _WF_PATH_X="$_WF_PATH_D/$n.xlr8"; _WF_PATH_M="$_WF_PATH_D/$n.meta"
+}
+declare -gA _WF_SETN=()
+declare -g _WF_SETN_LOADED=0 _WF_PINSAY=""
+_wf_setting_names() {
+  local n
+  (( _WF_SETN_LOADED )) && return 0
+  _lm_need bashbasicsbyvk_settings.sh 2>/dev/null || :
+  _WF_SETN_LOADED=1
+  while read -r n; do _WF_SETN[$n]=1; done < <(declare -f save_settings 2>/dev/null | grep -oE 'echo "[A-Za-z_][A-Za-z0-9_]*=' | sed -E 's/^echo "//; s/=$//')
+}
+_wf_setting_get() { if [ "$1" = group_view_levels_str ]; then _XL_OUT="${group_view_levels[*]}"; else _XL_OUT="${!1-}"; fi; }   # NAME -> _XL_OUT (the grouping lives in an array)
+_wf_setting_put() {   # NAME VALUE
+  printf -v "$1" '%s' "$2"
+  if [ "$1" = group_view_levels_str ]; then group_view_levels=(); [ -z "$2" ] || read -ra group_view_levels <<< "$2"; fi
+  return 0
+}
+_wf_settings_take() {   # at start_record: every setting as it is now -> BVK_WF_DIR/settings (name=value per line)
+  local n
+  _wf_setting_names
+  : > "$BVK_WF_DIR/settings"
+  while read -r n; do [ -n "$n" ] || continue; _wf_setting_get "$n"; printf '%s=%s\n' "$n" "$_XL_OUT" >> "$BVK_WF_DIR/settings"; done < <(printf '%s\n' "${!_WF_SETN[@]}" | sort)
+  return 0
+}
+_wf_meta_text() {   # the content of a NAME.meta: every setting as it is now.  rc 1 = the app lists no settings
+  local n
+  _wf_setting_names
+  (( ${#_WF_SETN[@]} )) || return 1
+  printf '%s\n' "# the settings this workflow was recorded with: a run uses them, then puts yours back (set stores the ones you have now)"
+  while read -r n; do [ -n "$n" ] || continue; _wf_setting_get "$n"; printf '%s=%s\n' "$n" "$_XL_OUT"; done < <(printf '%s\n' "${!_WF_SETN[@]}" | sort)
+}
+_wf_settings_header() {   # at stop_record: the content of NAME.meta, from the snapshot of start_record (and, in _WF_PINSAY, what to tell the person)
+  local line n v k=0 names=""
+  _WF_PINSAY=""
+  [ -s "$BVK_WF_DIR/settings" ] || return 0
+  printf '%s\n' "# the settings this workflow was recorded with: a run uses them, then puts yours back (set stores the ones you have now)"
+  while IFS= read -r line; do
+    n="${line%%=*}"; v="${line#*=}"; printf '%s\n' "$line"
+    _wf_setting_get "$n"; [ "$_XL_OUT" = "$v" ] || { k=$(( k + 1 )); names+="${names:+, }$n"; }
+  done < "$BVK_WF_DIR/settings"
+  (( k )) && _WF_PINSAY="❗ $k setting(s) changed while you recorded ($names): the workflow keeps the values from when you started."$'\n'
+  return 0
+}
+_wf_settings_apply() {   # META-FILE: use its settings for this run; what differs from the person's is kept in BVK_WF_DIR/restore first
+  local line n v cur k=0
+  [ -r "$1" ] || return 0
+  _wf_setting_names
+  : > "$BVK_WF_DIR/restore"
+  while IFS= read -r line; do
+    [[ "$line" =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
+    n="${BASH_REMATCH[1]}"; v="${BASH_REMATCH[2]}"
+    [ -n "${_WF_SETN[$n]:-}" ] || continue
+    _wf_setting_get "$n"; cur="$_XL_OUT"
+    [ "$cur" = "$v" ] && continue
+    printf '%s=%s\n' "$n" "$cur" >> "$BVK_WF_DIR/restore"
+    _wf_setting_put "$n" "$v"; k=$(( k + 1 ))
+  done < "$1"
+  (( k )) && echo "🔧 Using the settings this workflow was recorded with ($k differ from yours). Yours come back when the run ends."
+  return 0
+}
+_wf_settings_restore() {   # the person's own settings back (from _wf_off, whatever way the run ended)
+  local line k=0
+  [ -n "${BVK_WF_DIR:-}" ] && [ -s "$BVK_WF_DIR/restore" ] || return 0
+  while IFS= read -r line; do _wf_setting_put "${line%%=*}" "${line#*=}"; k=1; done < "$BVK_WF_DIR/restore"
+  : > "$BVK_WF_DIR/restore"
+  (( k )) && { save_settings 2>/dev/null || :; }      # a step may have saved the run's values to the settings file: write the person's again
   return 0
 }
 
@@ -167,6 +258,7 @@ _wf_start_record() {
   export BVK_WF_DIR
   _wf_set mode rec; _wf_set screen ""
   printf 'start\n' > "$BVK_WF_DIR/steps"
+  _wf_settings_take
   _xl_quote "$path"; _wf_emit "from $_XL_OUT"
   echo "🔴 Recording. Do your task once, then type  stop_record"
 }
@@ -180,11 +272,13 @@ _wf_stop_record() {
       echo "🔴 Still recording. Type stop_record when you are done."; break
     fi
     if ! [[ "$_wf_name" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then echo "🔴  Use letters, numbers, - _ . (no spaces)"; continue; fi
-    _wf_file="$_WF_HOME/$_wf_name.xlr8"
+    _wf_path "$_wf_name"; _wf_file="$_WF_PATH_X"
     if [ -e "$_wf_file" ]; then _bvk_yn _wf_ans "Replace the workflow '$_wf_name'?" || continue; [ "$_wf_ans" = y ] || continue; fi
     _wf_position_pass "$BVK_WF_DIR/steps"; _wf_manual_pass "$BVK_WF_DIR/steps"
-    mkdir -p "$_WF_HOME" && { cat "$BVK_WF_DIR/steps"; printf 'goto start\nend\n'; } > "$_wf_file" || { echo "❌ Could not save $_wf_file"; break; }
+    mkdir -p "$_WF_PATH_D" && { cat "$BVK_WF_DIR/steps"; printf 'goto start\nend\n'; } > "$_wf_file" || { echo "❌ Could not save $_wf_file"; break; }
+    _wf_settings_header > "$_WF_PATH_M"; [ -s "$_WF_PATH_M" ] || rm -f -- "$_WF_PATH_M"
     echo "💫 Saved '$_wf_name'. Run it:  wf $_wf_name   ·   see or edit it:  wf"
+    [ -z "$_WF_PINSAY" ] || printf '%s' "$_WF_PINSAY"
     _wf_off; break
   done
   _WF_MUTE=0
@@ -282,7 +376,7 @@ _wf_run() {   # NAME [VALUES for the {$name}s: name=value ... | value ...]
     else echo "🔴  A workflow is running. To run one from another, make  wf NAME  a step of the workflow"; fi
     return 0
   fi
-  file="$_WF_HOME/${name%.xlr8}.xlr8"
+  _wf_path "$name"; file="$_WF_PATH_X"
   [ -r "$file" ] || { echo "❌ No workflow called '$name' (type wf to see them)"; return 0; }
   _xl_load "$file" || { echo "❌ '$name' has a mistake, nothing was run. $_XL_ERR"; return 0; }
   _WF_FLAT=""
@@ -313,6 +407,7 @@ _wf_run() {   # NAME [VALUES for the {$name}s: name=value ... | value ...]
   _wf_set mode play; _wf_set at 0; _wf_set name "${name%.xlr8}"; _wf_set start "$path"; _wf_set screen ""
   if (( ${#_WF_ARGV[@]} )); then for v in "${!_WF_ARGV[@]}"; do printf '%s\n' "${_WF_ARGV[$v]}" > "$BVK_WF_DIR/var.$v"; done; fi
   _WF_ARGV=()
+  _wf_settings_apply "$_WF_PATH_M"
   echo "⏩ Running workflow '${name%.xlr8}' from $path"
 }
 _wf_done() { _wf_get name; _bvk_notify -k done "Workflow '$_WF_G' finished: all ${#_XL_T[@]} steps."; _wf_off; }   # to Notifications + above the next fresh screen, never inside the one on display
@@ -452,7 +547,7 @@ _wf_flatten() {   # NAME CHAIN TOP ARGS: append the steps of workflow NAME to _W
     chain="$chain $name"; read -ra ch <<<"$chain"
     (( ${#ch[@]} <= 9 )) || { _XL_ERR="workflows call each other more than 8 deep: ${chain// / → }"; return 1; }
   fi
-  file="$_WF_HOME/$name.xlr8"
+  _wf_path "$name"; file="$_WF_PATH_X"
   [ -r "$file" ] || { _XL_ERR="there is no workflow called '$name' (type wf to see them)"; return 1; }
   _xl_load "$file" || { _XL_ERR="'$name' has a mistake: $_XL_ERR"; return 1; }
   if [ "$top" != 1 ]; then
@@ -768,15 +863,16 @@ _wf_menu() {
   _wf_mode && { echo "🔴  Type stop_record first"; return 0; }
   [ "${_GD_ACTIVE:-0}" = 1 ] && { echo "⛅ Leave Google Drive first (gdx), then type wf"; return 0; }
   mkdir -p -- "$_WF_HOME" || { echo "❌ Cannot create $_WF_HOME"; return 0; }
+  _wf_migrate_all
   _wfv_on || _WF_RETURN="$path"
   path="$_WF_HOME"; group_prefix=""; force_show=false; _gv_crumbs=()
 }
 # Run from the run loop: the workflow starts in the folder the person came from, never in the workflows folder
 _wf_run_here() {   # NAME [VALUES]
   local was="$path"
-  _wfv_on && [ -d "$_WF_RETURN" ] && path="$_WF_RETURN"
+  { _wfv_on || _wfv_in; } && [ -d "$_WF_RETURN" ] && path="$_WF_RETURN"
   _wf_run "$1" "${2:-}"
-  _wf_mode || path="$was"      # nothing started: stay on the list
+  _wf_mode || path="$was"      # nothing started: stay where you were
 }
 # after Edit: say at once when the file will not run
 _wf_check() {   # FILE
@@ -793,4 +889,55 @@ handle_wf_cmd() {   # "wf" | "wf NAME" | "wf NAME value..." (the values of the w
   _xl_trim "$name"; name="$_XL_OUT"
   if [[ "$name" =~ ^([^[:space:]]+)[[:space:]]+(.*)$ ]]; then name="${BASH_REMATCH[1]}"; args="${BASH_REMATCH[2]}"; fi
   if [ -n "$name" ]; then _wf_run_here "$name" "$args"; else _wf_menu; fi
+}
+
+# ── set / set-N: a workflow takes the settings you have NOW ────────────────
+# set      inside a workflow's folder: this workflow.      set-N   on the workflows list (wf): those rows (1 · 1,3 · 2-5 · a).
+# One question for all of them; the answer replaces each NAME.meta with the current settings.
+_wf_set_do() {   # NAME...: ask, then write
+  local ans="" n q txt
+  _wf_mode && { echo "🔴  Finish the recording / the run first"; return 0; }
+  if (( $# == 1 )); then q="Replace the settings state of the workflow '$1' with your current settings state?"
+  else printf -v txt '%s, ' "$@"; q="Replace the settings state of these $# workflows (${txt%, }) with your current settings state?"; fi
+  _bvk_yn ans "$q" -i "🔧" || { echo "🚫 Cancelled."; return 0; }
+  [ "$ans" = y ] || { echo "🚫 Nothing was changed."; return 0; }
+  _wf_meta_text > /dev/null || { echo "❌ The app lists no settings to store"; return 0; }
+  for n in "$@"; do
+    _wf_path "$n"
+    _wf_meta_text > "$_WF_PATH_M" && echo "🔧 '$n' now has your current settings" || echo "❌ Could not write $_WF_PATH_M"
+  done
+  return 0
+}
+handle_wf_set() {   # "set" | "set-N"
+  local raw="$1" list="${1#set-}" p
+  local -a names=()
+  if [ "$raw" = set ]; then
+    if _wfv_in; then _wf_set_do "${path##*/}"
+    elif _wfv_on; then echo "🔴  Usage: set-N   e.g. set-1  set-1,3  set-2-5  set-a   (the numbers of the workflows on this list; inside a workflow, set)"
+    else echo "🔴  set works on the workflows list (wf) or inside one workflow"; fi
+    return 0
+  fi
+  _wfv_on || { echo "🔴  set-N works on the workflows list: type wf first"; return 0; }
+  ${imaginary_mode:-false} && { echo "🔴  Too many items to index directly: narrow the view before using set-N."; return 0; }
+  _sp_resolve_itemlist "$list" || return 0
+  for p in "${sp_resolved[@]}"; do _wfv_dir "$p" && names+=("${p##*/}"); done
+  (( ${#names[@]} )) || { echo "🔴  No workflow among those rows"; return 0; }
+  _wf_set_do "${names[@]}"
+}
+
+# "Rename File" of a workflow: the folder, NAME.xlr8 and NAME.meta take the new name together
+_wf_rename() {   # FILE (…/NAME/NAME.xlr8); sets _RN_NEW_PATH
+  local old="${1##*/}" new=""
+  old="${old%.xlr8}"
+  _bvk_read new "New name for the workflow '$old': " || return 0
+  [ -n "$new" ] || return 0
+  [[ "$new" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || { echo "🔴  Use letters, numbers, - _ . (no spaces)"; return 0; }
+  [ ! -e "$_WF_HOME/$new" ] || { echo "🔴  A workflow called '$new' exists"; return 0; }
+  mv -- "$_WF_HOME/$old" "$_WF_HOME/$new" || { echo "❌ Could not rename"; return 0; }
+  local src="$_WF_HOME/$new/$old.xlr8" dst="$_WF_HOME/$new/$new.xlr8"
+  mv -- "$src" "$dst"
+  src="$_WF_HOME/$new/$old.meta"; dst="$_WF_HOME/$new/$new.meta"
+  [ ! -e "$src" ] || mv -- "$src" "$dst"
+  _RN_NEW_PATH="$_WF_HOME/$new/$new.xlr8"
+  echo "💫 Renamed '$old' to '$new'. A workflow that calls it with  wf $old  needs the new name."
 }

@@ -196,6 +196,30 @@ THE REGISTRY of questions that may be missing: script/file/workflow/bashbasicsby
   ALWAYS asked as a plain step: the guard then catches real surprises.
   When you find a switchable question that is not listed, add a line to the registry (and keep this guide true).
 
+7.1 SETTINGS: a workflow runs with the settings it was recorded with
+-------------------------------------------------------------------
+Some settings change WHAT a step acts on, not which question comes. The case that matters: Settings hides hidden files, you record
+"delete the files I pick", and later Settings shows them; the same steps would now offer, and could delete, files you never saw.
+So a saved workflow is a FOLDER in ~/.bashbasicsbyvk/workflows (the wf list shows these folders):
+
+    NAME/NAME.xlr8     the steps
+    NAME/NAME.meta     the metadata: every setting (the names save_settings writes) as  name=value  lines, # comments
+
+  * stop_record writes both (the settings as they were when start_record was typed). A setting changed during the recording keeps its
+    starting value, and the person is told which.
+  * wf NAME applies the settings in memory for the run and says how many differ from the person's own ("Using the settings this workflow
+    was recorded with"). The settings file is not touched.
+  * When the run ends, in ANY way (finished, failed, stopped), the person's own settings come back.
+  * set (inside a workflow's folder) asks "Replace the settings state of the workflow 'NAME' with your current settings state?"; set-N on
+    the wf list (set-1  set-1,3  set-2-5  set-a) asks once for all the chosen workflows. Yes replaces each NAME.meta with the settings the
+    person has now; No changes nothing. Both are listed in cc only on the wf list and inside a workflow's folder.
+  * Rename (in the file's menu) renames the folder, NAME.xlr8 and NAME.meta together; Delete removes the whole folder. A workflow that
+    calls another with  wf OLD  needs the new name after a rename.
+  * No NAME.meta (a workflow written by hand): the run uses the settings as they are. A line for a setting the app no longer has is ignored.
+  * A flat NAME.xlr8 left by an older version is moved into NAME/ the next time wf opens or the name is run; its #@ lines become NAME.meta.
+  * An agent that writes a workflow by hand creates NAME/NAME.xlr8 (the folder is the name). It may add NAME.meta; every line must be
+    name=value with a name save_settings writes.
+
 8. VALUES YOU GIVE EACH TIME: {$name}
 -------------------------------------
 Where the text differs on every run (a commit message, a folder, a number), write {$name} instead of fixed text:
@@ -297,6 +321,7 @@ for you, with these decisions made automatically:
   * answers are written as steps in order; a typed line becomes  input "Q" ask  (what was typed is never stored);
     Enter alone becomes  input "Q" default
   * a question listed in the registry (section 7) is written inside  if asked "<short text>" ... end if
+  * every setting is kept with the workflow in NAME/NAME.meta (section 7.1); the person is told when one changed during the recording
   * a choice among more than two options or rows keeps the position it had, on a comment line above it:
         # position 2 of 12
   * at  stop_record  two optional multi-select menus appear (Enter alone keeps everything as recorded):
@@ -392,6 +417,8 @@ end
     asks, the run stops at it and names the question.
   * pause and select ask take ONE answer each.
   * number= is only as good as the order of the list.
+  * Settings are applied in memory for the run; a step that opens a Settings screen cannot be driven. A run the person walks away from keeps the
+    workflow's settings until it ends or fails at the next question.
   * A # after a step on the same line is not a comment. The recorder does not write calls. Secrets are never stored.
   * Values used bare should have no spaces; quote them.
 
@@ -405,6 +432,7 @@ end
   safety       confirm auto
   by hand      pause  select ask  input ask
   conditions   if  asked  menu  question  option  screen  not  else  end if  endif
+  settings     NAME/NAME.meta  (name=value per line; section 7.1)   ·   set   set-N  (store the current settings)
   values       {$name}
   calls        wf NAME [values]  /  cmd wf NAME
   commands     start_record  stop_record  wf

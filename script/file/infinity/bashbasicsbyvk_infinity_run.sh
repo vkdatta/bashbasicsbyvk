@@ -11,7 +11,7 @@
 #       is the one place that starts with a clean slate, so `set -e` keeps working exactly as it did in the old script.
 #       exit 42 = q was typed below: the app closes up to the main loop (_bvk_quit).
 #
-#  _inf_py TOOL [args]                    run a python tool as a worker of the app.  Its questions (bashbasicsbyvk_ask / _yn / _choose in python:
+#  _inf_py TOOL [args]                    run a python tool as a worker of the app.  Its questions (bashbasicsbyvk_ask / _yn / _choose / _filepicker / _colorpicker in python:
 #       bashbasicsbyvk_qbridge.py) arrive here through two pipes and are asked with the app's OWN _bvk_read / _bvk_yn / _bvk_menu, so a python
 #       question is the same menu as every other one and nothing about it can drift.  The answer goes back with the same exit code the
 #       stand-alone door used (0 answered · 1 no · 2 no answer · 4 u with -b), so the tools did not change.
@@ -109,6 +109,13 @@ _inf_q_filepicker() {     # "commands" [-s START] [-f NAME]  — the Transfer pi
   if (( _rc == 0 )); then _INF_RC=0; _INF_OUT="$(printf '%s\n' "${nav_selected_items[@]}")"; else _INF_RC=2; fi
 }
 
+_inf_q_colorpicker() {     # [-t WHAT] [-i HEX] [-w HEX] [-n NAME] [-r bg|text] [-f NAME]  — the colour picker (_cpk_door_run); answer = #RRGGBB
+  _INF_OUT=""
+  _cpk_door_run "$@"; _INF_RC=$?
+  (( _INF_RC == 0 )) && _INF_OUT="$_CPK_DOOR_OUT"
+  return 0
+}
+
 # one request from the python tool (fd 8) -> one answer (fd 9).  A request = N, then N arguments, each ended by a NUL; the answer = RC NUL TEXT NUL.
 _inf_serve_one() {
   local _n="" _a="" _i
@@ -121,6 +128,7 @@ _inf_serve_one() {
     choose) _inf_q_choose "${_av[@]:1}" ;;
     ask)    _inf_q_ask "${_av[@]:1}" ;;
     filepicker) _inf_q_filepicker "${_av[@]:1}" ;;
+    colorpicker) _inf_q_colorpicker "${_av[@]:1}" ;;
   esac
   printf '%s\0%s\0' "$_INF_RC" "$_INF_OUT" >&9
   return 0

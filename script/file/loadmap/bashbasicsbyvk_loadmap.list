@@ -195,6 +195,7 @@ _3bvk_import_deps.sh|||import file of a stand-alone tool (its own process, never
 _3bvk_import_ask.sh|||import file of a stand-alone tool (its own process, never loaded by o)
 _3bvk_import_yn.sh|||import file of a stand-alone tool (its own process, never loaded by o)
 _3bvk_import_filepicker.sh|||import file of a stand-alone tool (its own process, never loaded by o)
+_3bvk_import_colorpicker.sh|||import file of a stand-alone tool (its own process, never loaded by o)
 bashbasicsbyvk_api.map|||command-map wiring, read as data
 bashbasicsbyvk_auth.map|||command-map wiring, read as data
 bashbasicsbyvk_auth_sub.map|||command-map wiring, read as data
@@ -247,6 +248,8 @@ bashbasicsbyvk_choose|||tool, run as its own process: THE one-of-many / many-of-
 bashbasicsbyvk_choose.py|||python helper, run as a process: the python door to bashbasicsbyvk_choose
 bashbasicsbyvk_filepicker|||tool, run as its own process: THE file / folder picker (the Transfer picker + allow / block rules) for every stand-alone tool
 bashbasicsbyvk_filepicker.py|||python helper, run as a process: the python door to bashbasicsbyvk_filepicker
+bashbasicsbyvk_colorpicker|||tool, run as its own process: THE colour picker (the app's spectrum / hue / hex screen) for every stand-alone tool
+bashbasicsbyvk_colorpicker.py|||python helper, run as a process: the python door to bashbasicsbyvk_colorpicker
 bashbasicsbyvk_pickfilter.sh|||the allow / block rules and the runner of the python file picker; loaded by the door (its own process) or by the app when a python tool asks (_inf_q_filepicker)
 bashbasicsbyvk_lt.py|||python helper, run as a process
 bashbasicsbyvk_main.map|||command-map wiring, read as data
@@ -330,6 +333,7 @@ bashbasicsbyvk_wf.sh|bashbasicsbyvk_xlr8.sh||workflows: record, run, list; the p
 bashbasicsbyvk_wf_when.txt|||data: the questions the app does not always ask; the recorder writes them inside if asked ... end if
 xlr8.txt|||data: the xlr8 guide for a user's own AI agent (script/agents_guide/xlr8.txt, named in llms.txt); every example in it is parsed by tests/pty/fast/engine/xlr8_guide.sh
 filepicker.txt|||data: the file picker guide for a user's own AI agent (script/agents_guide/filepicker.txt, named in llms.txt); every example in it is parsed by tests/pty/fast/engine/filepicker_guide.sh
+colorpicker.txt|||data: the colour picker guide for a user's own AI agent (script/agents_guide/colorpicker.txt, named in llms.txt); every example in it is parsed by tests/pty/fast/engine/colorpicker_guide.sh
 bashbasicsbyvk_buffers.map|||command-map wiring, read as data
 bashbasicsbyvk_buffersmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
 bashbasicsbyvk_bufone.map|||command-map wiring, read as data

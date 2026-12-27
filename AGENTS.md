@@ -164,6 +164,10 @@ Question: can I find the cause or confirm the fix by READING the scripts and sta
 **R6a · Menu shape and marks.**
 - Shape (do not invent another): `{emoji} Title`, rule, numbered rows `N) [ ] Label`, rule, common footer (→F), optional answer-keys line (`y) Yes   n) No   c/x) Cancel`), `Select:`. Answer = number, tap/click, or arrows + Enter. Only yes/no boxes also take their printed keys.
 - Numbered rows need NO second way to answer: no typed word, letter or printed key line (`usd`, `c) copy`), no `-k`, no `key|alt` alias, no second footer line. The `key` in `key:Label` is only the value `_bvk_menu` returns to code. (BB-251120261625-1)
+- **What is on the screen decides the marks (owner's rule).** Ask ONE question about every menu you draw: *what is being shown?*
+  - **Files, folders, items to browse** → a **display list**: numbered rows with **no** `[ ]`.
+  - **Options** the person chooses from → a **display option** menu: every numbered row starts with `[ ]`; the person turns one on (`[o]`, pick one) or several (`[x]`, pick many).
+  - Say it with the TAG, never by typing marks: `isDisplayOption _tpl_row 3 "Copy"` / `isDisplayList _tpl_row_prefix "$i"` (`script/file/templates/bashbasicsbyvk_tpl.sh`). The tag wraps the call that draws the row and is scoped to it. The shared menu helpers already carry it (`_mc_options`/`_mc_menu`/`_mc_run_loop` = options, the file viewport and pickers = list, `_bvk_menu` = options, `-p` = a list of items). A new menu uses a helper or tags its own rows; it never prints `[ ]`, `[o]` or `[x]` itself, and never decides "marks or not" any other way. `[o]` follows the highlight and `[x]` shows the selection: the smart-menu layer paints them, no menu code does. `tests/static/t_display.py` fails a row-gutter call without a tag.
 - Marks: `[o]` radio = exactly one on (follows the highlight) · `[x]` checkbox = any number on · `[ ]` off. Settings rows use the same (`_st_add r` radio, `_st_add t` checkbox). Never `[x]` for a radio or `[o]` for a checkbox.
 - Tests: `tests/pty/slow/input/choose`; `tests/pty/slow/input/yn/yn_test.py` lints plain y/n prompts.
 

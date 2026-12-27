@@ -16,7 +16,7 @@
 _fx_adf_filter_ask() {
   local what
   _filter_scope_on || return 0
-  _bvk_menu what -t "Filter scope is on (${#_FILTER_SCOPE[@]} paths)" -i "🔍" -n -p \
+  _bvk_menu what -t "Filter scope is on (${#_FILTER_SCOPE[@]} paths)" -i "🔍" -n \
     "s:Choose a new scope" "c:Clear it (filters search everywhere again)" || return 1
   case "$what" in
     c) _filter_scope_clear; echo "💫 Filter scope cleared: = and == search the folder on screen again"; return 1 ;;

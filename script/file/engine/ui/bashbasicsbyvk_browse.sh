@@ -273,7 +273,7 @@ _rebuild_imaginary_display() {
   for ch in "${sorted[@]}"; do
     [ -z "$ch" ] && continue
     local cnt="${group_counts[$ch]:-0}"
-    _tpl_row_prefix "$idx"; imaginary_lines+=("${_TPL_ROWP}📁 $ch ($cnt items)")
+    isDisplayList _tpl_row_prefix "$idx"; imaginary_lines+=("${_TPL_ROWP}📁 $ch ($cnt items)")
     imaginary_map+=("$ch")
     idx=$((idx+1))
   done
@@ -738,7 +738,7 @@ _pick_group_rows() {          # the group rows: the main list's number column, t
     if (( _pgr_m > 0 )); then
       if (( _pgr_m >= _pgr_t )); then _pgr_c=$'\033[32m+\033[0m'; else _pgr_c=$'\033[32m~\033[0m'; fi
     fi
-    _tpl_row_prefix $(( _pgr_i + 1 )) "$_pgr_c"; printf '%s%s' "$_TPL_ROWP" "${_pg_lab[$_pgr_k]}"
+    isDisplayList _tpl_row_prefix $(( _pgr_i + 1 )) "$_pgr_c"; printf '%s%s' "$_TPL_ROWP" "${_pg_lab[$_pgr_k]}"
     (( _pgr_m > 0 && _pgr_m < _pgr_t )) && printf '  [%d selected]' "$_pgr_m"
     printf '\n'
   done
@@ -906,7 +906,10 @@ _menu_header_imaginary() { _menu_header _mh_notes_imaginary; }
 # Only the title, the footer, the row icon and what  u / q  return to differ.  _WF_RETURN = the folder wf was typed in.
 declare -g _WF_HOME="${BVK_WF_HOME:-$HOME/.bashbasicsbyvk/workflows}" _WF_RETURN=""
 _wfv_on()     { [ "$path" = "$_WF_HOME" ]; }
-_wfv_is()     { [[ "$1" == "$_WF_HOME"/*.xlr8 && "${1#"$_WF_HOME"/}" != */* ]]; }      # this file is a saved workflow
+# a saved workflow is a FOLDER NAME/ with NAME.xlr8 (the steps) and NAME.meta (its settings) in it
+_wfv_dir()    { [[ "$1" == "$_WF_HOME"/* && "${1#"$_WF_HOME"/}" != */* && -f "$1/${1##*/}.xlr8" ]]; }       # this folder is a saved workflow
+_wfv_is()     { local d="${1%/*}"; [[ "$1" == *.xlr8 && "$d" == "$_WF_HOME"/* && "${d#"$_WF_HOME"/}" != */* && "${1##*/}" == "${d##*/}.xlr8" ]]; }   # this file is the steps of a saved workflow
+_wfv_in()     { _wfv_dir "$path"; }                                                                          # the list is inside one workflow's folder
 _wfv_back()   { _wfv_on && [ -d "$_WF_RETURN" ] || return 1; path="$_WF_RETURN"; _WF_RETURN=""; group_prefix=""; force_show=false; }
 _menu_header_wf() {
   _mc_header "🧞 Workflows"; _mh_notes_flat

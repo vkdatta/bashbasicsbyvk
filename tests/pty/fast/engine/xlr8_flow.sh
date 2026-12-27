@@ -331,7 +331,7 @@ check "replay: the called workflow's pause hands the pick screen to you" [ "$rc"
 menu "Delete these?" 1 "Yes" "No"; check "replay: back in the caller, the next step is answered" [ "$_WF_ANSWER" = 1 ]
 
 # a plain workflow is not rewritten
-run guard; check "a workflow with no call is copied as it is" cmp -s "$BVK_WF_DIR/steps" "$BVK_WF_HOME/guard.xlr8"
+run guard; check "a workflow with no call is copied as it is" cmp -s "$BVK_WF_DIR/steps" "$BVK_WF_HOME/guard/guard.xlr8"
 
 # nesting, a circle, a missing one, too deep
 wf_write n3 'start
@@ -546,6 +546,69 @@ for raw in reg.read_text(encoding="utf-8").splitlines():
 print("  ok   every registry question and setting still exists in the app" if not bad else "")
 sys.exit(bad)
 PYEOF
+
+# ── (11) settings: a workflow is a folder NAME/ with NAME.xlr8 and NAME.meta; a run applies the settings and always puts the person's own back ──
+echo "(11) settings and the workflow folder"
+save_settings() { { echo "show_hidden_files=$show_hidden_files"; echo "sort_mode=$sort_mode"; echo "group_view_levels_str=\"${group_view_levels[*]}\""; } > "$T/saved"; }
+_WF_HOME="$BVK_WF_HOME"
+show_hidden_files=false; sort_mode=name; group_view_levels=(type); _WF_SETN=(); _WF_SETN_LOADED=0
+_wf_off; unset BVK_WF_DIR; : > "$LOG"; _wf_start_record >>"$LOG" 2>&1
+rmenu "Delete these?" 1 "Yes" "No"
+_bvk_menu() { local -n _o="$1"; _o=""; return 0; }
+TYPED=withset; _wf_stop_record >>"$LOG" 2>&1
+D="$BVK_WF_HOME/withset"; F="$D/withset.xlr8"; M="$D/withset.meta"
+check "the workflow is a folder holding NAME.xlr8 and NAME.meta" bash -c "[ -f '$F' ] && [ -f '$M' ]"
+check "no flat NAME.xlr8 is left beside the folder" bash -c "[ ! -e '$BVK_WF_HOME/withset.xlr8' ]"
+check "NAME.meta holds every setting it was recorded with" bash -c "grep -qx 'show_hidden_files=false' '$M' && grep -qx 'sort_mode=name' '$M' && grep -qx 'group_view_levels_str=type' '$M'"
+check "the steps file has no settings in it and loads" bash -c "! grep -q 'show_hidden_files' '$F'" && check "the steps file loads" _xl_load "$F"
+# the real folder tests of the list (browse.sh), not a copy: one-line functions
+eval "$(grep -hE '^_wfv_(on|dir|is|in)\(\)' "$(find "$ROOT/script" -name bashbasicsbyvk_browse.sh | head -1)")"
+show_hidden_files=true; sort_mode=date; group_view_levels=(size ext)
+run withset
+said "Using the settings this workflow was recorded with (3 differ" && ok "the run says it switched the settings" || bad "no switch message"
+[ "$show_hidden_files" = false ] && [ "$sort_mode" = name ] && [ "${group_view_levels[*]}" = type ] && ok "recorded settings are in force during the run" || bad "settings not applied: $show_hidden_files $sort_mode ${group_view_levels[*]}"
+_wf_off
+[ "$show_hidden_files" = true ] && [ "$sort_mode" = date ] && [ "${group_view_levels[*]}" = "size ext" ] && ok "finished or stopped: the person's own settings are back (grouping array too)" || bad "not restored: $show_hidden_files $sort_mode ${group_view_levels[*]}"
+# a failing run restores too
+mkdir -p "$BVK_WF_HOME/failing"; printf 'start\nfrom here\non main\n"Pick one" where option="Nope"\n' > "$BVK_WF_HOME/failing/failing.xlr8"; printf 'show_hidden_files=false\n' > "$BVK_WF_HOME/failing/failing.meta"
+show_hidden_files=true; run failing; menu "Pick one" 0 "A" "B"
+alive && bad "failed run left state" || ok "the run failed"
+[ "$show_hidden_files" = true ] && ok "a FAILED run puts the person's settings back" || bad "failed run did not restore"
+# no NAME.meta: nothing is touched; an unknown setting is ignored
+mkdir -p "$BVK_WF_HOME/plain"; printf 'start\nfrom here\non main\ncmd d\n' > "$BVK_WF_HOME/plain/plain.xlr8"
+sort_mode=date; run plain; [ "$sort_mode" = date ] && ! said "Using the settings" && ok "no NAME.meta: the settings stay as they are" || bad "plain workflow touched the settings"
+_wf_off
+printf 'no_such_setting=1\nsort_mode=name\n' > "$BVK_WF_HOME/plain/plain.meta"
+sort_mode=date; run plain; [ "$sort_mode" = name ] && [ -z "${no_such_setting+x}" ] && ok "an unknown setting is ignored, the others apply" || bad "unknown setting handled wrongly"
+_wf_off; [ "$sort_mode" = date ] && ok "...and are restored" || bad "not restored"
+# an older flat NAME.xlr8 (with #@ lines) is moved into its folder
+printf '#@ sort_mode=size\nstart\nfrom here\non main\ncmd d\n' > "$BVK_WF_HOME/old.xlr8"
+_wf_migrate_all
+check "a flat NAME.xlr8 moves into NAME/" bash -c "[ -f '$BVK_WF_HOME/old/old.xlr8' ] && [ ! -e '$BVK_WF_HOME/old.xlr8' ]"
+check "its #@ lines became NAME.meta" bash -c "grep -qx 'sort_mode=size' '$BVK_WF_HOME/old/old.meta' && ! grep -q '#@' '$BVK_WF_HOME/old/old.xlr8'"
+# changed during the recording: kept from the start, and the person is told
+_wf_off; unset BVK_WF_DIR; sort_mode=name; : > "$LOG"; _wf_start_record >>"$LOG" 2>&1
+rmenu "Delete these?" 1 "Yes" "No"; sort_mode=date
+TYPED=mixed; _wf_stop_record >>"$LOG" 2>&1
+grep -qx 'sort_mode=name' "$BVK_WF_HOME/mixed/mixed.meta" && ok "a setting changed during recording keeps the value from the start" || bad "wrong value kept"
+said "changed while you recorded (sort_mode)" && ok "...and the person is told" || bad "no change message"
+# set / set-N
+_bvk_yn() { local -n _a="$1"; _a="${ANS:-y}"; [ "${ANS:-y}" != q ]; }
+sort_mode=date; show_hidden_files=true
+path="$BVK_WF_HOME/mixed"; : > "$LOG"; handle_wf_set set >>"$LOG" 2>&1
+grep -qx 'sort_mode=date' "$BVK_WF_HOME/mixed/mixed.meta" && grep -qx 'show_hidden_files=true' "$BVK_WF_HOME/mixed/mixed.meta" && ok "set (inside a workflow): its settings are replaced with the current ones" || bad "set did not write"
+ANS=n; sort_mode=size; handle_wf_set set >>"$LOG" 2>&1
+grep -qx 'sort_mode=date' "$BVK_WF_HOME/mixed/mixed.meta" && ok "set answered No: nothing changes" || bad "set wrote after No"
+ANS=y; path="$BVK_WF_HOME"; imaginary_mode=false
+_sp_resolve_itemlist() { sp_resolved=(); local i; for i in ${1//,/ }; do sp_resolved+=("$BVK_WF_HOME/$(ls "$BVK_WF_HOME" | sed -n "${i}p")"); done; }
+ls "$BVK_WF_HOME" | grep -n . | sed 's/^/        /' >/dev/null
+sort_mode=name; show_hidden_files=false
+mixed_no="$(ls "$BVK_WF_HOME" | grep -nx mixed | cut -d: -f1)"; old_no="$(ls "$BVK_WF_HOME" | grep -nx old | cut -d: -f1)"
+: > "$LOG"; handle_wf_set "set-$mixed_no,$old_no" >>"$LOG" 2>&1
+grep -qx 'sort_mode=name' "$BVK_WF_HOME/mixed/mixed.meta" && grep -qx 'sort_mode=name' "$BVK_WF_HOME/old/old.meta" && ok "set-N: several workflows take the current settings" || bad "set-N did not write both"
+: > "$LOG"; handle_wf_set set >>"$LOG" 2>&1; said "Usage: set-N" && ok "set on the list says to use set-N" || bad "no usage message"
+path=/tmp; : > "$LOG"; handle_wf_set set >>"$LOG" 2>&1; said "works on the workflows list" && ok "set elsewhere is refused" || bad "set elsewhere not refused"
+unset -f save_settings _bvk_yn _sp_resolve_itemlist; unset show_hidden_files sort_mode group_view_levels
 
 [ "$fail" = 0 ] && echo "ALL OK" || echo "FAILED"
 exit "$fail"

@@ -406,7 +406,7 @@ declare -gA _VP_NUMBERED
 _vp_rowtext_run() {
   "$_vp_rowtext_fn" "$1"
   [ -n "${_VP_NUMBERED[$_vp_rowtext_fn]+x}" ] && return 0
-  _tpl_row_prefix "$1"; _vp_line="${_TPL_ROWP}${_vp_line}"
+  isDisplayList _tpl_row_prefix "$1"; _vp_line="${_TPL_ROWP}${_vp_line}"      # files / folders / items: no mark
 }
 _vp_row_text() {
   local i="$1" t
@@ -748,7 +748,7 @@ _vp_emit() {
       _vp_row_text "$_it"
       line="$_vp_line"
       _vp_mark_sel "$_it" && line="$_smk_out"
-      if _vp_is_hl "$_it"; then _highlight_v "$line"; line="$_hl_out"; fi
+      if _vp_is_hl "$_it"; then _vp_radio_mark "$line"; _highlight_v "$_VP_RM"; line="$_hl_out"; fi
       _vp_el "$line"
     done
   fi
@@ -872,6 +872,15 @@ _vp_filter_header_line() {
 
 _vp_dist() { echo $(( _vp_end - $1 + _vp_ind + _vp_ftr_show + _vp_hint_n + 1 )); }
 
+# an OPTIONS menu (rows that start  N) [ ] ): the radio mark of the highlighted row is [o], it follows the highlight.  Applied where the highlight is applied, never
+# to the cached row text.  A pick-many menu (_sm_rowtext_multi) keeps its own marks ([x] = selected), the cursor is not a choice.  A list row has no mark: nothing changes.
+_vp_radio_mark() {   # LINE -> _VP_RM
+  _VP_RM="$1"
+  [ "${_vp_rowtext_fn:-}" = _sm_rowtext_multi ] && return 0
+  [[ "$1" =~ ^([+\ ]*[0-9]+\))\ \[\ \]\ (.*)$ ]] && _VP_RM="${BASH_REMATCH[1]} [o] ${BASH_REMATCH[2]}"
+  return 0
+}
+declare -g _VP_RM=""
 _vp_repaint_row() {
   local i="$1" r="$1" line
   (( _vp_gv )) && r="${_gv_irow[$((i-1))]:-0}"       # item number -> screen row
@@ -879,7 +888,7 @@ _vp_repaint_row() {
   _vp_row_text "$i"
   line="$_vp_line"
   _vp_mark_sel "$i" && line="$_smk_out"
-  _vp_is_hl "$i" && line="$(_highlight "$line")"
+  if _vp_is_hl "$i"; then _vp_radio_mark "$line"; line="$(_highlight "$_VP_RM")"; fi
   _repaint_line_above "$(_vp_dist "$r")" "$line"
   return 0
 }
