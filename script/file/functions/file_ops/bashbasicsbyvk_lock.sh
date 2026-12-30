@@ -191,7 +191,7 @@ _lk_confirm_key() {             # <path>: ONE locked item (or a folder holding l
     detail+=("🔒 You selected a LOCKED $( [ -d "$it" ] && echo folder || echo file ): ${it##*/}")
   else
     _lk_count_inside "$it"
-    detail+=("🔒 This folder holds $_lk_inside locked item(s): ${it##*/}")
+    detail+=("🔒 This folder holds $(_bvk_n $_lk_inside "locked item" "locked items"): ${it##*/}")
   fi
   detail+=("Deleting it will erase its content PERMANENTLY if a backup has not been taken.")
   action_confirm_key "LOCKED ITEM — confirmation required" "${detail[@]}"; rc=$?
@@ -216,10 +216,10 @@ _lcd_final() {
   if [ "$choice" = skip ]; then
     final=("${free[@]}")
     if [ "${#final[@]}" -eq 0 ]; then echo "📜  Everything selected is locked — nothing to delete"; return 3; fi
-    _bvk_ask ans "Delete ${#final[@]} unlocked item(s), keeping ${#prot[@]} locked?" -d none; rc=$?
+    _bvk_ask ans "Delete $(_bvk_n ${#final[@]} "unlocked item" "unlocked items"), keeping ${#prot[@]} locked?" -d none; rc=$?
   else
     final=("${selected_items[@]}")
-    _bvk_ask ans "Delete ALL ${#final[@]} item(s), including ${#prot[@]} locked?" -d none; rc=$?
+    _bvk_ask ans "Delete ALL $(_bvk_n ${#final[@]} item), including ${#prot[@]} locked?" -d none; rc=$?
   fi
   (( rc == 1 )) && return 1
   [ "$rc" = 0 ] && [[ "$ans" == [yY] ]] && return 0
@@ -229,7 +229,7 @@ _lcd_key_all() {                # only when the locked items go too
   [ "$choice" = all ] || return 5
   local rc
   action_confirm_key "LOCKED ITEMS — confirmation required" \
-    "🔒 ${#prot[@]} locked item(s) will be deleted: $(_lk_join "${prot[@]##*/}")" \
+    "🔒 $(_bvk_n ${#prot[@]} "locked item" "locked items") will be deleted: $(_lk_join "${prot[@]##*/}")" \
     "This will erase their content PERMANENTLY if a backup has not been taken."; rc=$?
   (( rc == 0 )) && return 0
   (( rc == 2 )) && return 1
@@ -255,10 +255,10 @@ _lk_confirm_delete() {
     if [ "${#selected_items[@]}" -eq 1 ]; then
       steps+=(_lcd_key_one)
     else
-      echo "🔒 ${#prot[@]} of ${#selected_items[@]} selected item(s) are locked (or hold locked items) — this might not be what you intended:"
+      echo "🔒 ${#prot[@]} of $(_bvk_n ${#selected_items[@]} "selected item" "selected items") are locked (or hold locked items) — this might not be what you intended:"
       for it in "${prot[@]}"; do
         if _lk_is_locked "$it"; then echo "   🔒 ${it##*/}"
-        else _lk_count_inside "$it"; echo "   🔒 ${it##*/}  (contains $_lk_inside locked item(s))"; fi
+        else _lk_count_inside "$it"; echo "   🔒 ${it##*/}  (contains $(_bvk_n $_lk_inside "locked item" "locked items"))"; fi
       done
       steps+=(_lcd_choice _lcd_final _lcd_key_all)
     fi

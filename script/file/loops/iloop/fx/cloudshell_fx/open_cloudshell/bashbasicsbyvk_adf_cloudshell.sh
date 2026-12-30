@@ -64,7 +64,7 @@ _csh_create() {
   _cs_accounts_save || return 1
   for a in "${_CSH_ADDED[@]}"; do _cs_is_authed "$a" || n=$((n+1)); done
   [ "$n" -gt 0 ] || return 0                              # every new profile already has a gcloud login
-  _bvk_yn ans "Sign in $n new profile(s) now? (Opening a profile later asks for it too.)" || return 0
+  _bvk_yn ans "Sign in $(_bvk_n $n "new profile" "new profiles") now? (Opening a profile later asks for it too.)" || return 0
   [ "$ans" = y ] || return 0
   for a in "${_CSH_ADDED[@]}"; do _cs_is_authed "$a" || _csh_signin "$a" || break; done
   return 0
@@ -78,7 +78,7 @@ _csh_remove() {
   _bvk_menu picked -m -t "Remove Cloud Shell profiles" -i "🚮" -q "Which profiles do you want to remove?" "${rows[@]}" || return 1
   [ -n "$picked" ] || { echo "🚫 Nothing chosen."; return 1; }
   n=0; for k in $picked; do n=$((n+1)); done
-  _xui_yes "Remove $n profile(s) from this list? gcloud keeps its logins unless you sign them out next." || return 1
+  _xui_yes "Remove $(_bvk_n $n profile) from this list? gcloud keeps its logins unless you sign them out next." || return 1
   for i in "${!_CS_ACCOUNTS[@]}"; do
     case " $picked " in *" $((i+1)) "*) gone+=("${_CS_ACCOUNTS[$i]}") ;; *) keep+=("${_CS_ACCOUNTS[$i]}") ;; esac
   done
@@ -147,7 +147,7 @@ csh_row() {
   printf -v _vp_line '👤 %-30s %s%s' "$(_xui_trunc "$a" 30)" "$st" "$tag"
 }
 
-csh_header() { _tpl_list_header "⛅ Cloud Shell   ${#_CS_ACCOUNTS[@]} profile(s)" "💫 active: ${_CS_ACTIVE:-none}"$'\n'"🔌 a profile runs  gcloud config set account  then opens Cloud Shell"; }
+csh_header() { _tpl_list_header "⛅ Cloud Shell   $(_bvk_n ${#_CS_ACCOUNTS[@]} profile)" "💫 active: ${_CS_ACTIVE:-none}"$'\n'"🔌 a profile runs  gcloud config set account  then opens Cloud Shell"; }
 
 csh_footer() { _mc_footer_std -T 7P68NA "#Select a number to open Cloud Shell as that profile" "c:Create profile" "x:Remove profiles" "k:Switch off Cloud Shell"; }
 

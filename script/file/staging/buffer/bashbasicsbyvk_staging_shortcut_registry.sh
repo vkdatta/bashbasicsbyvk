@@ -144,7 +144,7 @@ _scr_sync_pairs() {
     out+=("${new_sc}${_SCR_SEP}${new_t}")
   done
   [ "$dirty" -eq 1 ] && _scr_save out
-  [ "$updated" -gt 0 ] && echo "  📎 $updated shortcut(s) updated to reflect the new path(s)."
+  [ "$updated" -gt 0 ] && echo "  📎 $(_bvk_n $updated shortcut) updated to reflect the new path(s)."
   return 0
 }
 
@@ -196,7 +196,7 @@ _scr_rebuild() {
   done < <(find "$HOME" -name "*.shortcut" -print0 2>/dev/null)
 
   _scr_save fresh
-  echo "💫 Registry rebuilt — ${#fresh[@]} shortcut(s) indexed."
+  echo "💫 Registry rebuilt — $(_bvk_n ${#fresh[@]} shortcut) indexed."
 }
 
 # _scr_validate
@@ -261,14 +261,14 @@ handle_scr_sync() {
           _RES_NOTE["$sc_file"]="→ $target$( [ -f "$sc_file" ] || echo '  🔴 missing' )"
         done
         _RES_ROOT="/.."                                   # no folder prefix matches: every row shows its full path
-        _RES_HDR="📂 ${#entries[@]} registered shortcut(s)"
+        _RES_HDR="📂 $(_bvk_n ${#entries[@]} "registered shortcut" "registered shortcuts")"
         _results_view -k                                  # a row number has nothing to open here: the list simply stays (-k)
       fi
       ;;
     2) _scr_validate ;;
     3)
       _bvk_yn confirm "Full rebuild will rescan all of \$HOME. Continue?"
-      [[ "$confirm" == "y" || "$confirm" == "Y" ]] && _scr_rebuild || echo "🚫 Cancelled."
+      [[ "$confirm" == "y" || "$confirm" == "Y" ]] && _scr_rebuild || echo "🚫 Cancelled"
       ;;
     q|Q|"") return 0 ;;
     *) _bvk_invalid ;;

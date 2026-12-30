@@ -105,11 +105,11 @@ _cs_nuke() {                                 # x-LIST
   _xui_select_rows "NUKE" "💥 Nuke which shares — for EVERYONE?" "$1" || return 1
   local r k tot=0
   for r in "${_XUI_SEL[@]}"; do _xui_slot "$r"; k=$_XUI_SLOT
-    echo "   • ${_CG_ALIAS[$k]:-${_CG_ID[$k]}}  ($(_xui_hsize "${_CG_BYTES[$k]}"))  refund now: ${_CG_REF[$k]} credits (${_CG_REFD[$k]} full day(s) unused)"
+    echo "   • ${_CG_ALIAS[$k]:-${_CG_ID[$k]}}  ($(_xui_hsize "${_CG_BYTES[$k]}"))  refund now: ${_CG_REF[$k]} credits ($(_bvk_n ${_CG_REFD[$k]} "full day" "full days") unused)"
     tot=$(( tot + ${_CG_REF[$k]:-0} ))
   done
   echo "   The data is deleted from our storage and database; every receiver loses access. Refund total: $tot credits."
-  _xui_yes "Nuke ${#_XUI_SEL[@]} share(s)?" || return 1
+  _xui_yes "Nuke $(_bvk_n ${#_XUI_SEL[@]} share)?" || return 1
   local ok=0 ref bal
   for r in "${_XUI_SEL[@]}"; do _xui_slot "$r"; k=$_XUI_SLOT
     _ux_http DELETE "/ux/${_CG_ID[$k]}" || continue
@@ -118,7 +118,7 @@ _cs_nuke() {                                 # x-LIST
       echo "   💥 ${_CG_ALIAS[$k]:-${_CG_ID[$k]}} — refunded ${ref:-0}  (balance ${bal:-?})"
     else echo "   ❌ ${_CG_ALIAS[$k]:-${_CG_ID[$k]}}: $(_bb_json_get "$_UX_BODY" message)"; fi
   done
-  echo "💫 Nuked $ok share(s)."
+  echo "💫 Nuked $(_bvk_n $ok share)."
 }
 
 _cs_expiry() {                               # e-N [spec]
@@ -348,7 +348,7 @@ _ct_download() {                             # d-LIST
     local status n bytes tops; IFS=$'\t' read -r status n bytes tops <<<"$out"
     if [ "$status" = OK ]; then
       _place_staged "$stage" "$dest" || rc=1       # the node tool wrote into a fresh folder: names already taken go through the override matrix
-      echo "💫 $n file(s), $(_xui_hsize "$bytes") decrypted into $dest"
+      echo "💫 $(_bvk_n $n file), $(_xui_hsize "$bytes") decrypted into $dest"
       echo "   ${tops//|/, }"
     else
       rm -rf -- "$stage"
@@ -389,7 +389,7 @@ _ct_revoke() {                               # r-LIST
   for r in "${_XUI_SEL[@]}"; do _xui_slot "$r"; ids+=("${_CT_IID[${_CT_ROWS[$_XUI_SLOT]}]}"); done
   if [ "$_CT_ROLE" = owner ]; then echo "   ${_CT_MAILS:-They} lose these at once (folders include everything inside). No refund: the data is still stored."
   else echo "   These leave your Cloud Surf (the sender keeps them)."; fi
-  _xui_yes "Continue with ${#ids[@]} item(s)?" || return 1
+  _xui_yes "Continue with $(_bvk_n ${#ids[@]} item)?" || return 1
   if [ "$_CT_ROLE" = owner ]; then _ux_http POST "/ux/$_CT_ID/revoke" "{\"rid\":$_CT_RID,\"items\":$(_cs_idjson "${ids[@]}")}"
   else _ux_http POST "/ux/$_CT_ID/leave" "{\"items\":$(_cs_idjson "${ids[@]}")}"; fi
   if _ux_ok; then echo "💫 Done."; else _ux_fail; fi

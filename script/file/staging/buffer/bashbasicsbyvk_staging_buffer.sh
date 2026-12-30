@@ -71,7 +71,7 @@ handle_staging_dispatch() {
   done
 
   if [ -n "$names" ]; then
-    echo "💫 Applied set(s): $names. Persistent (--) sets were kept; one-time (-) sets were cleared. Everything else stays buffered."
+    echo "💫 Applied: $names. Persistent (--) sets were kept; one-time (-) sets were cleared. Everything else stays buffered."
   else
     echo "💫 Buffer apply complete. Persistent (--) buffers were kept. One-time (-) buffers were cleared."
   fi
@@ -139,7 +139,7 @@ _sp_view_set() {
           continue
         fi
         _sp_drop_items "$file" "$name" "${rm_indices[@]}"
-        echo "💫 Removed ${#rm_indices[@]} item(s) from the $label buffer${where}"
+        echo "💫 Removed $(_bvk_n ${#rm_indices[@]} item) from the $label buffer${where}"
         ;;
       n|N)
         if [ -z "$name" ] && [ "$grouped" != 1 ]; then echo "🔴  These items have no name — name them with  c-1,3 as <name>  (or from the buffer list when it holds sets)"; continue; fi
@@ -245,7 +245,7 @@ _sp_view_one_buffer() {
           if [ -z "${rowname[$((ri-1))]}" ]; then _sp_drop_unnamed "$file"; else drop_csv+="${rowname[$((ri-1))]},"; fi
         done
         [ -n "$drop_csv" ] && _sp_drop "$file" "${drop_csv%,}"
-        echo "💫 Removed ${#rm_indices[@]} set(s) from the $label buffer"
+        echo "💫 Removed $(_bvk_n ${#rm_indices[@]} set) from the $label buffer"
         ;;
       n|N)
         _bvk_read rn_input "Set number to rename: "
@@ -295,7 +295,7 @@ handle_staging_view() {
       n=$(_sp_count "$file"); _sp_names nm "$file"; nsets=${#nm[@]}
       if [ "$persistent" = true ]; then mode="persistent ($(_sp_op_pfx "$op")--)"; else mode="once ($(_sp_op_pfx "$op")-)"; fi
       local cell; printf -v cell '%-10s%-19s(%s item(s)' "$(_sp_op_label "$op")" "$mode" "$n"
-      [ "$nsets" -gt 0 ] && cell+=", $nsets set(s)"
+      [ "$nsets" -gt 0 ] && cell+=", $(_bvk_n $nsets set)"
       rows+=("$cell)")
     done
 

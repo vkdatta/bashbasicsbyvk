@@ -220,7 +220,7 @@ _fav_begin() {
   _fav_has=true
   local note=""; [ "$stale" -gt 0 ] && note="  🔴 $stale missing (sw → ⭐)"
   if $_ns_on; then
-    _fav_banner="⭐ $live favourite(s) here, hidden — ns to show only them${note}"
+    _fav_banner="⭐ $(_bvk_n $live favourite) here, hidden — ns to show only them${note}"
   else
     _fav_on=true
     _fav_banner="⭐ Favourites: $live of ${total:-?} item(s) — ns = show all   sw → ⭐ tab = manage${note}"
@@ -307,7 +307,7 @@ _fav_add_locked() {
     added=$((added+1))
   done
   [ "$added" -gt 0 ] && _fav_save "$dir"
-  local msg="⭐ Added $added favourite(s)"
+  local msg="⭐ Added $(_bvk_n $added favourite)"
   [ "$dup" -gt 0 ]  && msg="$msg, $dup already favourite"
   [ "$skip" -gt 0 ] && msg="$msg, $skip skipped (not directly in this folder)"
   echo "$msg"
@@ -402,7 +402,7 @@ _fav_sw_remove() {                 # _fav_sw_remove <dir> [b | b-1,3 | x]
   _fav_names=("${n[@]}"); _fav_alias=("${a[@]}"); _fav_ids=("${d[@]}"); _fav_stale=("${s[@]}"); _fav_moved=("${m[@]}")
   _fav_save "$dir"
   _fav_unlock
-  echo "💫 Removed $removed favourite(s)"
+  echo "💫 Removed $(_bvk_n $removed favourite)"
   [ ${#_fav_names[@]} -eq 0 ] && echo "📜  No favourites left — this folder shows normally again"
 }
 

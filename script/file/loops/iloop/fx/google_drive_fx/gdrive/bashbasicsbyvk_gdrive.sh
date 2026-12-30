@@ -382,6 +382,7 @@ _gd_export_run() {
   mapfile -t plan_lines < <(_gd_py export "$@" --plan 2>/dev/null)
   tf=$(mktemp) || return 1
   _ov_begin; _OV_DRV=_ovl
+  for line in "${plan_lines[@]}"; do IFS=$'\t' read -r rel dest <<<"$line"; [ -n "$rel" ] && _OV_PLAN+=("$dest"); done
   for line in "${plan_lines[@]}"; do
     IFS=$'\t' read -r rel dest <<<"$line"; [ -n "$rel" ] || continue
     _ov_resolve "$dest" file; rc=$?
@@ -410,6 +411,7 @@ _gd_copy_inside() {
   local -a failed=()
   declare -F _lk_load >/dev/null 2>&1 && _lk_load
   _ov_begin; _OV_DRV=_ovd
+  _ov_plan_into "$dest" "$@"
   for item in "$@"; do
     if [ ! -e "$item" ]; then failed+=("$(basename -- "$item") — not found"); continue; fi
     base=$(basename -- "$item")
@@ -439,7 +441,7 @@ _gd_dispatch() {
     f="${_GD_SAVED[$n]:-}"; [ -n "$f" ] && [ -s "$f" ] && cnt=$(( cnt + $(grep -c '.' "$f" 2>/dev/null || echo 0) ))
   done
   if [ "$cnt" -gt 0 ]; then
-    echo "📦 $cnt item(s) are staged for copy/move OUTSIDE Google Drive (your normal buffers)."
+    echo "📦 $(_bvk_n $cnt item) staged for copy/move OUTSIDE Google Drive (your normal buffers)."
     local a; _bvk_yn a "Apply them into this Drive folder too?"
     case "$a" in
       [yY]|[yY][eE][sS])
@@ -622,8 +624,8 @@ _gd_info() {
   done < <(_gd_py status 2>/dev/null)
   local hs; declare -F _xui_hsize >/dev/null 2>&1 && hs=_xui_hsize || hs=echo
   echo "   Mirror folder  $_GD_ROOT"
-  echo "   Listed         $folders folder(s) · $files file(s) · $($hs "$knb") in total"
-  echo "   Downloaded     $dl file(s) · $($hs "$dlb") on this device   (gd.clean frees it)"
+  echo "   Listed         $(_bvk_n $folders folder) · $(_bvk_n $files file) · $($hs "$knb") in total"
+  echo "   Downloaded     $(_bvk_n $dl file) · $($hs "$dlb") on this device   (gd.clean frees it)"
   echo "   Own state      $_GD_HOME   — settings, buffers (c- m- d-), selection, favourites, locks, rules, bookmarks"
   echo "   Quota          $(_gd_py about 2>/dev/null | tr '\n' ' ' | sed 's/  */ /g')"
   echo

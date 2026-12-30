@@ -43,7 +43,7 @@ _fa_erase() {
   local f="$1" ans=""
   if [ -z "$f" ]; then echo "Usage: erase <filename>"; return 1; fi
   if [ ! -f "$f" ]; then echo "File '$f' not found."; return 1; fi
-  _mc_steps _fae_confirm _fae_backup || { echo "Canceled."; return 0; }
+  _mc_steps _fae_confirm _fae_backup || { echo "🚫 Cancelled"; return 0; }
   : > "$f"
   echo "Contents of $f erased."
 }
@@ -86,7 +86,7 @@ _fa_overwrite() {
     done
   fi
   if [ -e "$f" ] && [ -s "$f" ]; then
-    _mc_steps _fao_backup || { rm -f "$tmp"; echo "Canceled — the file was not changed."; return 0; }
+    _mc_steps _fao_backup || { rm -f "$tmp"; echo "🚫 Cancelled — the file was not changed."; return 0; }
   fi
   cat "$tmp" > "$f"; rm -f "$tmp"
   if [ -n "$CMD" ]; then echo "💫 Success: Overwrote '$f' using ${CMD%% *}."

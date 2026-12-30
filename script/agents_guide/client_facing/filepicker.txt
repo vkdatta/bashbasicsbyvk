@@ -1,6 +1,6 @@
 FILEPICKER AGENT GUIDE: how to let the user pick files and folders with bashbasicsbyvk
 ======================================================================================
-File: script/agents_guide/filepicker.txt   (the complete reference; nothing else is needed to use the file picker)
+File: script/agents_guide/client_facing/filepicker.txt   (the complete reference; nothing else is needed to use the file picker)
 
 0. FOR THE PERSON: HOW TO USE THIS FILE
 ---------------------------------------

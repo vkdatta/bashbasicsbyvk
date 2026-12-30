@@ -135,7 +135,9 @@ _pn_clear() {
   for k in "$@"; do _pn_ids_of "$k"; all+=("${_PN_IDS[@]}"); done
   echo
   [ ${#all[@]} -gt 0 ] || { echo "  Nothing is pending."; _pn_pause_enter; return 0; }
-  _bvk_yn ans "Stop all ${#all[@]} pending item(s) for good and DELETE their incomplete blobs? Nothing is charged." -d none || ans=n
+  local q="Stop all ${#all[@]} pending items for good and DELETE their incomplete blobs? Nothing is charged."
+  [ ${#all[@]} -eq 1 ] && q="Stop this pending item for good and DELETE its incomplete blobs? Nothing is charged."
+  _bvk_yn ans "$q" -d none || ans=n
   if [[ "${ans,,}" == y* ]]; then for id in "${all[@]}"; do _pn_stop "$id"; done; _pn_srv_load || true
   else echo "  🚫 Nothing was stopped."; fi
   _pn_pause_enter

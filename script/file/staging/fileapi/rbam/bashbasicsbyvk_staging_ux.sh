@@ -235,7 +235,7 @@ _ux_init() {
       echo "🔴  ${msg}" >&2
       _bvk_yn ans "Proceed at 1.2x credit cost?"
       if [[ "$ans" == y || "$ans" == Y ]]; then confirmed=true; continue; fi
-      echo "🚫 Cancelled." >&2; return 1
+      echo "🚫 Cancelled" >&2; return 1
     fi
     echo "❌ $(_bb_fail_reason "$body" "$status")" >&2
     return 1
@@ -333,7 +333,7 @@ _ux_do_share() {
     echo "🔴  Some files changed or were unreadable while packing (they may be missing/partial):"
     head -n 3 "$errfile" | sed 's/^/   /'
   fi
-  echo "   $((total_size/1024/1024)) MB after tar.gz + encryption, in $nblobs blob(s)."
+  echo "   $((total_size/1024/1024)) MB after tar.gz + encryption, in $(_bvk_n $nblobs blob)."
 
   if [ "$total_size" -gt "$_SP_HARD_LIMIT_BYTES" ]; then
     echo "❌ Packed size is $((total_size/1024/1024/1024))GB — exceeds the absolute upload ceiling"
@@ -354,7 +354,7 @@ _ux_do_share() {
   pdir=$(_pn_adopt "$tmpdir" "$id" ux "$nblobs" "$total_size" "$arcname" "rids=$rid_csv") || { echo "❌ Could not keep the upload folder."; _ux_cleanup; return 1; }
   tmpdir=""; _ux_cleanup
 
-  [ -t 2 ] || echo "⛅ Uploading $nblobs encrypted blob(s) — up to $_BB_MAX_PAR in parallel..."
+  [ -t 2 ] || echo "⛅ Uploading $(_bvk_n $nblobs "encrypted blob" "encrypted blobs") — up to $_BB_MAX_PAR in parallel..."
   _pn_complete "$pdir" 0; local prc=$?
   if [ $prc -ne 0 ]; then
     [ $prc -ge 20 ] && echo "   (Pending → type  pn  — the encrypted data waits in $(_pn_root))"
@@ -362,7 +362,7 @@ _ux_do_share() {
   fi
   local deducted="$_PN_DEDUCTED" balance="$_PN_BALANCE" expires="$_PN_EXPIRES"
 
-  _bb_done_head "Share"; echo; echo "👥 ${#rids[@]} person(s) — each gets a notification and accepts it into their Cloud Surf."
+  _bb_done_head "Share"; echo; echo "👥 $(_bvk_n ${#rids[@]} "person" "people") — each gets a notification and accepts it into their Cloud Surf."
   [ -n "$deducted" ] && _bb_credits "$deducted" "$balance"
   local label="🕐 Nuke time: $(_bb_fmt_duration "$(_bb_ux_nuke_seconds)")"
   [ -n "$_BB_LINK_ALIAS" ] && label+="   |   alias: $_BB_LINK_ALIAS"

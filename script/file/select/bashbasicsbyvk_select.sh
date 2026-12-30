@@ -155,7 +155,7 @@ _sel_summary() {                    # _sel_summary <array-name> <headline>
   local -n _sm="$1"
   local n=${#_sm[@]} f=0 d=0 p
   for p in "${_sm[@]}"; do if [ -d "$p" ] && [ ! -L "$p" ]; then d=$((d+1)); else f=$((f+1)); fi; done
-  echo "$2 — $n item(s): $f file(s), $d folder(s)"
+  echo "$2 — $(_bvk_n $n item): $(_bvk_n $f file), $(_bvk_n $d folder)"
 }
 
 _sel_preview() {                    # first 8 items
@@ -260,7 +260,7 @@ _sel_eval() {
       mapfile -d '' -t _SEL_FOUND < <(BVK_SKIPFILE="$_skf" _sel_core expand "$_lim" "$_hid" "${_roots[@]}" 2>/dev/null)
       _sk=$(grep -c '' "$_skf" 2>/dev/null)
       if [ "${_sk:-0}" -gt 0 ]; then
-        echo "⏩ Skipped $_sk folder(s) over the count limit:"
+        echo "⏩ Skipped $(_bvk_n $_sk folder) over the count limit:"
         head -5 "$_skf" | while IFS=$'\t' read -r c d; do printf '   • %s  (%s files)\n' "$(_sel_short "$d")" "$c"; done
         [ "$_sk" -gt 5 ] && echo "   … and $((_sk-5)) more"
       fi
@@ -369,8 +369,8 @@ handle_select_cmd() {
   fi
   case "$mode" in
     replace) _sel_summary out "🎯 Selected" ;;
-    add)     _sel_summary out "➕ Added ${#found[@]} match(es) → selection now" ;;
-    sub)     _sel_summary out "➖ Unselected ${#found[@]} match(es) → selection now" ;;
+    add)     _sel_summary out "➕ Added $(_bvk_n ${#found[@]} match matches) → selection now" ;;
+    sub)     _sel_summary out "➖ Unselected $(_bvk_n ${#found[@]} match matches) → selection now" ;;
   esac
   _sel_preview out
   [ ${#out[@]} -gt 0 ] && echo "⏩ fx → <action>/<action>.selected.items (copy / move / zip / upload / delete / ...)"
@@ -396,7 +396,7 @@ _sel_cmd_rec() {
   _sel_preview found
   local sk; sk=$(grep -c '' "$skipf" 2>/dev/null)
   if [ "${sk:-0}" -gt 0 ]; then
-    echo "⏩ Skipped $sk folder(s):"
+    echo "⏩ Skipped $(_bvk_n $sk folder):"
     head -5 "$skipf" | while IFS=$'\t' read -r c d; do printf '   • %s  (%s files)\n' "$(_sel_short "$d")" "$c"; done
     [ "$sk" -gt 5 ] && echo "   … and $((sk-5)) more"
   fi
@@ -409,7 +409,7 @@ _sel_cmd_show() {                # .s.show — the selection, on the ONE results
   _sel_load_live sel
   if [ ${#sel[@]} -eq 0 ]; then echo "📜  Selection is empty (use .s)"; return; fi
   _RES_LIST=("${sel[@]}"); _RES_NOTE=(); _RES_ROOT="/.."       # no folder prefix matches: every row shows its full path
-  _RES_HDR="🎯 Selection · ${#sel[@]} item(s)$( [ "${_SEL_VANISHED:-0}" -gt 0 ] && echo "  🔴 ${_SEL_VANISHED} no longer exist (hidden)" )"
+  _RES_HDR="🎯 Selection · $(_bvk_n ${#sel[@]} item)$( [ "${_SEL_VANISHED:-0}" -gt 0 ] && echo "  🔴 ${_SEL_VANISHED} no longer exist (hidden)" )"
   _results_view -k                                             # a row number has nothing to open here: the list simply stays (-k)
 }
 

@@ -99,7 +99,7 @@ _svc_upload() {
     _svc_say "🔴  Some files changed or were unreadable while packing (they may be missing/partial):"
     [ "$_SVC_QUIET" = 1 ] || head -n 3 "$errfile" | sed 's/^/   /'
   fi
-  _svc_say "   $((total_size/1024/1024)) MB after tar.gz + encryption, in $nblobs blob(s)."
+  _svc_say "   $((total_size/1024/1024)) MB after tar.gz + encryption, in $(_bvk_n $nblobs blob)."
   if [ "$total_size" -gt "$_SP_HARD_LIMIT_BYTES" ]; then
     echo "❌ Packed size is $((total_size/1024/1024/1024))GB — over the absolute ceiling."; _svc_cleanup; return 1
   fi

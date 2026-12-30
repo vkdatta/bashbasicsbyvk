@@ -204,7 +204,7 @@ _bvk_auth_create() {
    is accepted. Anything else is rejected outright, with no reply.
 TXT
   local mail; _bvk_read mail $'\n   Enter email: '
-  [ -z "$mail" ] && { echo "🔙 Cancelled."; return; }
+  [ -z "$mail" ] && { echo "🚫 Cancelled"; return; }
   _bvk_auth_mail_ok "$mail" || { echo "❌ Invalid input (max 256 chars; no spaces, quotes, < > \` \$ \\ ; | & ( ) { })."; return; }
   [ -r "$_BVK_TELEMETRY_DIR/uuid" ] || { echo "❌ No telemetry id found (is BVK_TELEMETRY=off?). Creating a user needs it for abuse protection. Restart 'o' once with telemetry on."; return; }
   _dep_need -c "Creating a user" nodejs || return
@@ -620,7 +620,7 @@ _bvk_pay_create() {  # $1=kind $2=amount $3=accounts-json(optional) $4=summary l
   local _pc
   echo "   $4"; _bvk_ask ans "Create the payment link?" </dev/tty; _pc=$?
   (( _pc == 1 )) && return 6                    # u: the caller asks the amount again
-  [[ "${ans,,}" == y* ]] || { echo "   Cancelled."; return 1; }
+  [[ "${ans,,}" == y* ]] || { echo "🚫 Cancelled"; return 1; }
   echo "   ⏳ Creating link…"
   if ! _bvk_auth_call POST /api/orders "$body" creds "$_BVK_PAY_URL"; then _bvk_auth_err; return 1; fi
   link=$(_bb_json_get "$_AUTH_BODY" link); exp=$(_bb_json_get "$_AUTH_BODY" expires_at); total=$(_bb_json_get "$_AUTH_BODY" total); cur=$(_bb_json_get "$_AUTH_BODY" currency)
@@ -640,23 +640,23 @@ _bvk_pay_recharge() {  # $1=self|others
   if [ "$1" = self ]; then
     echo "   Recharging: $P_MAIL"
     while :; do                                    # u at "Create the payment link?" = the amount again
-      _bvk_pay_plan || { echo "   Cancelled."; _au_pause; return 0; }
+      _bvk_pay_plan || { echo "🚫 Cancelled"; _au_pause; return 0; }
       _bvk_pay_create recharge_self "$_PAY_AMOUNT" "" "$_PL_NAME plan: $(_bvk_money_fmt "$_PAY_CUR" "$_PAY_AMOUNT") → $(_bvk_grp "$(_bvk_plan_credits "$_PAY_PLAN" "$_PAY_CUR")") credits (×$_PL_CM) to $P_MAIL, who moves to the $_PL_NAME plan"
       [ $? = 6 ] || break
     done
   else
     echo "   File (.csv / .txt): one account per line, as  email,diseps"
     _bvk_read f "   Path (blank = cancel): " </dev/tty; f="${f/#\~/$HOME}"
-    [ -z "$f" ] && { echo "   Cancelled."; _au_pause; return 0; }
+    [ -z "$f" ] && { echo "🚫 Cancelled"; _au_pause; return 0; }
     [ -f "$f" ] && [ -r "$f" ] || { echo "   ❌ Cannot read: $f"; _au_pause; return 0; }
     [ "$(wc -c < "$f")" -le 1048576 ] || { echo "   ❌ File is larger than 1 MB."; _au_pause; return 0; }
     accts=$(_bvk_pay_accounts_json "$f") || { echo "   ❌ $f"; _au_pause; return 0; }
     n=$(node -e 'process.stdout.write(String(JSON.parse(process.argv[1]).length))' "$accts")
-    echo "   Found $n account(s). The SAME plan is bought for each: they all move to it."
+    echo "   Found $(_bvk_n $n account). The SAME plan is bought for each: they all move to it."
     while :; do                                    # u at "Create the payment link?" = the plan again
-      _bvk_pay_plan || { echo "   Cancelled."; _au_pause; return 0; }
+      _bvk_pay_plan || { echo "🚫 Cancelled"; _au_pause; return 0; }
       n_ct=$(awk "BEGIN{printf \"%.2f\", $_PAY_AMOUNT*$n}")
-      _bvk_pay_create recharge_others "$_PAY_AMOUNT" "$accts" "$n account(s) × $_PL_NAME plan $(_bvk_money_fmt "$_PAY_CUR" "$_PAY_AMOUNT") = $(_bvk_money_fmt "$_PAY_CUR" "$n_ct") total ($(_bvk_grp "$(_bvk_plan_credits "$_PAY_PLAN" "$_PAY_CUR")") credits each, ×$_PL_CM)"
+      _bvk_pay_create recharge_others "$_PAY_AMOUNT" "$accts" "$(_bvk_n $n account) × $_PL_NAME plan $(_bvk_money_fmt "$_PAY_CUR" "$_PAY_AMOUNT") = $(_bvk_money_fmt "$_PAY_CUR" "$n_ct") total ($(_bvk_grp "$(_bvk_plan_credits "$_PAY_PLAN" "$_PAY_CUR")") credits each, ×$_PL_CM)"
       [ $? = 6 ] || break
     done
   fi
@@ -667,7 +667,7 @@ _bvk_pay_recharge_plan() {  # $1=plan key: recharge THIS account for a plan chos
   local min=""
   echo; echo "   Recharging: $P_MAIL"
   while :; do
-    _pay_s_cur; case $? in 0) ;; 1) echo "   Cancelled."; return 0 ;; *) return 0 ;; esac
+    _pay_s_cur; case $? in 0) ;; 1) echo "🚫 Cancelled"; return 0 ;; *) return 0 ;; esac
     _PAY_PLAN="$1"; _bvk_plan_amount "$_PAY_PLAN" "$_PAY_CUR"; _PAY_AMOUNT="$_PL_AMOUNT"
     _bvk_pay_create recharge_self "$_PAY_AMOUNT" "" "$_PL_NAME plan: $(_bvk_money_fmt "$_PAY_CUR" "$_PAY_AMOUNT") → $(_bvk_grp "$(_bvk_plan_credits "$_PAY_PLAN" "$_PAY_CUR")") credits (×$_PL_CM) to $P_MAIL, who moves to the $_PL_NAME plan"
     [ $? = 6 ] || break
@@ -678,7 +678,7 @@ _bvk_pay_sponsorship() {
   _bvk_auth_parse "$_BVK_AUTH_DIR/profiles/$_AU_UID" || return 0
   echo; echo "   Sponsor bashbasicsbyvk. No account is recharged; you receive an invoice."
   while :; do                                    # u at "Create the payment link?" = the amount again
-    _bvk_pay_amount || { echo "   Cancelled."; _au_pause; return 0; }
+    _bvk_pay_amount || { echo "🚫 Cancelled"; _au_pause; return 0; }
     _bvk_pay_create sponsorship "$_PAY_AMOUNT" "" "Sponsorship of $(_bvk_money_fmt "$_PAY_CUR" "$_PAY_AMOUNT")"
     [ $? = 6 ] || break
   done
@@ -799,19 +799,19 @@ _au_ids_of_sel() {
 }
 
 _au_export_ids() {  # profile ids...
-  _au_pick_fields || { echo "🔙 Cancelled."; return 1; }
+  _au_pick_fields || { echo "🚫 Cancelled"; return 1; }
   _bvk_auth_export "$_AU_FIELDSEL" "$@"
 }
 _au_remove_ids() {  # profile ids...
   local ans id
-  echo "🔴  Removes $# user(s) from THIS machine only. Without an export you lose the apikey/dinons."
-  _bvk_yn ans "Are you really sure?" -d none
+  echo "🔴  Removes $(_bvk_n $# user) from THIS machine only. Without an export you lose the apikey/dinons."
+  _bvk_yn ans "Remove $(_bvk_n $# user) from this machine?" -d none
   if [[ "$ans" != y && "$ans" != Y ]]; then echo "🚫 Removal cancelled"; return 1; fi
   for id in "$@"; do
     rm -f "$_BVK_AUTH_DIR/profiles/$id" "$_BVK_AUTH_DIR/profiles/$id.prev"
     [ "$(cat "$_BVK_AUTH_DIR/active" 2>/dev/null)" = "$id" ] && rm -f "$_BVK_AUTH_DIR/active"
   done
-  echo "🚮 Removed $# user(s)."
+  echo "🚮 Removed $(_bvk_n $# user)."
 }
 
 _au_user_action() {  # $1 = 0-based action slot
@@ -859,8 +859,8 @@ _bvk_auth_ledger_download() {
   local from to resp out
   _bvk_auth_parse "$_BVK_AUTH_DIR/profiles/$_AU_UID" || return 0
   echo
-  _bvk_auth_ledger_date "From period" || { echo "   Cancelled."; return 0; }; from="$_AU_DATE"
-  _bvk_auth_ledger_date "To period"   || { echo "   Cancelled."; return 0; }; to="$_AU_DATE"
+  _bvk_auth_ledger_date "From period" || { echo "🚫 Cancelled"; return 0; }; from="$_AU_DATE"
+  _bvk_auth_ledger_date "To period"   || { echo "🚫 Cancelled"; return 0; }; to="$_AU_DATE"
   [[ "${to:4:4}${to:2:2}${to:0:2}" < "${from:4:4}${from:2:2}${from:0:2}" ]] && { echo "   ❌ The To period is before the From period."; return 0; }
   resp=$(mktemp) || return 0
   out="${path:-$PWD}/ledger_${P_MAIL//[^A-Za-z0-9._@-]/_}_${from}_${to}.csv"

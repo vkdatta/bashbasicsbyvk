@@ -214,6 +214,7 @@ _rb_restore() {
   local root="$1" id="$2" i dest ok=0 bad=0
   _rb_meta "$root" "$id" || { echo "🔴  That entry cannot be read."; return 1; }
   _ov_begin
+  _OV_PLAN=("${_RBM_src[@]}")
   for i in "${!_RBM_src[@]}"; do
     local copy="$root/$id/data/$i/${_RBM_name[$i]}"
     [ -e "$copy" ] || [ -L "$copy" ] || { echo "🔴  Missing in the entry: ${_RBM_name[$i]}"; bad=$((bad+1)); continue; }

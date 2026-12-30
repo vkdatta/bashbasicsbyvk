@@ -34,7 +34,7 @@ _dd_s_pick() {
     count["$key"]=$(( ${count[$key]:-0} + 1 ))
   done
   mapfile -t keys < <(printf '%s\n' "${!count[@]}" | sort)
-  for k in "${keys[@]}"; do label["$k"]="$k  (${count[$k]} file(s))"; done
+  for k in "${keys[@]}"; do label["$k"]="$k  ($(_bvk_n ${count[$k]} file))"; done
   _pick_groups -i 🚮 -w to "dates" "delete" "dates" "$path" files keys label key_of selected_items
   case $? in 0) return 0 ;; 1) return 1 ;; 2) return 2 ;; *) return 3 ;; esac       # u = back to the level question
 }

@@ -322,7 +322,7 @@ n=$(q1 "select count(*) from links where svc='saved'"); out=$(handle_save_upload
 chk "a name with forbidden characters is refused, nothing uploaded" "$rc:$(q1 "select count(*) from links where svc='saved'")" "1:$n"
 snapshot_enabled=off; rm -rf "$_SNAP_DIR"
 out=$(handle_snap_add "snap-1" 2>&1); rc=$?
-chk "snap-1 works" "$rc" "0"; has "…put on the list" "$out" "On the snapshot list"; has "…shows a price estimate" "$out" "credit(s) per snapshot"
+chk "snap-1 works" "$rc" "0"; has "…put on the list" "$out" "On the snapshot list"; has "…shows a price estimate" "$out" "per snapshot"
 has "…states the interval" "$out" "while  o  is running"
 tg=$(_snap_sha256 "$(readlink -f "$ITEM")"); [ -n "$(_snap_target_line "$tg")" ] && ok "…stored locally" || bad "not stored"
 chk "…and registered on the server right away" "$(q1 "select count(*) from snap_targets where tgt='$tg'")" "1"

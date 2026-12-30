@@ -139,7 +139,7 @@ _wf_settings_header() {   # at stop_record: the content of NAME.meta, from the s
     n="${line%%=*}"; v="${line#*=}"; printf '%s\n' "$line"
     _wf_setting_get "$n"; [ "$_XL_OUT" = "$v" ] || { k=$(( k + 1 )); names+="${names:+, }$n"; }
   done < "$BVK_WF_DIR/settings"
-  (( k )) && _WF_PINSAY="❗ $k setting(s) changed while you recorded ($names): the workflow keeps the values from when you started."$'\n'
+  (( k )) && _WF_PINSAY="❗ $(_bvk_n $k setting) changed while you recorded ($names): the workflow keeps the values from when you started."$'\n'
   return 0
 }
 _wf_settings_apply() {   # META-FILE: use its settings for this run; what differs from the person's is kept in BVK_WF_DIR/restore first
@@ -899,7 +899,7 @@ _wf_set_do() {   # NAME...: ask, then write
   _wf_mode && { echo "🔴  Finish the recording / the run first"; return 0; }
   if (( $# == 1 )); then q="Replace the settings state of the workflow '$1' with your current settings state?"
   else printf -v txt '%s, ' "$@"; q="Replace the settings state of these $# workflows (${txt%, }) with your current settings state?"; fi
-  _bvk_yn ans "$q" -i "🔧" || { echo "🚫 Cancelled."; return 0; }
+  _bvk_yn ans "$q" -i "🔧" || { echo "🚫 Cancelled"; return 0; }
   [ "$ans" = y ] || { echo "🚫 Nothing was changed."; return 0; }
   _wf_meta_text > /dev/null || { echo "❌ The app lists no settings to store"; return 0; }
   for n in "$@"; do

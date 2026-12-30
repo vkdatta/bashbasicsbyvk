@@ -331,9 +331,10 @@ bashbasicsbyvk_exclude.sh|bashbasicsbyvk_track.sh||xl: the exclude list of Recen
 bashbasicsbyvk_xlr8.sh|||workflows: reads the xlr8 language; loaded by the first wf / start_record
 bashbasicsbyvk_wf.sh|bashbasicsbyvk_xlr8.sh||workflows: record, run, list; the prompt hooks call it only while BVK_WF_DIR is set
 bashbasicsbyvk_wf_when.txt|||data: the questions the app does not always ask; the recorder writes them inside if asked ... end if
-xlr8.txt|||data: the xlr8 guide for a user's own AI agent (script/agents_guide/xlr8.txt, named in llms.txt); every example in it is parsed by tests/pty/fast/engine/xlr8_guide.sh
-filepicker.txt|||data: the file picker guide for a user's own AI agent (script/agents_guide/filepicker.txt, named in llms.txt); every example in it is parsed by tests/pty/fast/engine/filepicker_guide.sh
-colorpicker.txt|||data: the colour picker guide for a user's own AI agent (script/agents_guide/colorpicker.txt, named in llms.txt); every example in it is parsed by tests/pty/fast/engine/colorpicker_guide.sh
+xlr8.txt|||data: the xlr8 guide for a user's own AI agent (script/agents_guide/client_facing/xlr8.txt, named in llms.txt); every example in it is parsed by tests/pty/fast/engine/xlr8_guide.sh
+filepicker.txt|||data: the file picker guide for a user's own AI agent (script/agents_guide/client_facing/filepicker.txt, named in llms.txt); every example in it is parsed by tests/pty/fast/engine/filepicker_guide.sh
+colorpicker.txt|||data: the colour picker guide for a user's own AI agent (script/agents_guide/client_facing/colorpicker.txt, named in llms.txt); every example in it is parsed by tests/pty/fast/engine/colorpicker_guide.sh
+ux_guide.txt|||data: the UX writing and prompt guide for agents changing the app (script/agents_guide/admin_facing/ux_guide.txt, AGENTS.md R26)
 bashbasicsbyvk_buffers.map|||command-map wiring, read as data
 bashbasicsbyvk_buffersmenucommands.sh|||command-map commands of one menu (loaded by the command map when the menu is wired)
 bashbasicsbyvk_bufone.map|||command-map wiring, read as data

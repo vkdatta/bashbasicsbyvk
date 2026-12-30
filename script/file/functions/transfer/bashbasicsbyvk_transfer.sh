@@ -161,8 +161,8 @@ _nav_add_range() {
       added=$((added+1))
     fi
   done
-  msg="➕ Added $added item(s)"
-  [ $skipped -gt 0 ] && msg="$msg (skipped $skipped duplicate(s))"
+  msg="➕ Added $(_bvk_n $added item)"
+  [ $skipped -gt 0 ] && msg="$msg (skipped $(_bvk_n $skipped duplicate))"
   [ $refused -gt 0 ] && msg="$msg (not allowed here: $refused)"
   echo "$msg — total selected: ${#_ar_sel[@]}  (v to review)"
 }
@@ -511,7 +511,7 @@ _transfer_report() {
   shift 4
   local icon="💫"
   [ $# -gt 0 ] && icon="🔴 "
-  echo "$icon $verb $ok out of $total item(s) → $dest"
+  echo "$icon $verb $ok out of $(_bvk_n $total item) → $dest"
   if [ $# -gt 0 ]; then
     echo "❌ Failed ($#):"
     local f
@@ -545,6 +545,7 @@ perform_copy() {
   local item err
   _lk_load
   _ov_begin
+  _ov_plan_into "$dest" "${src_items[@]}"
   for item in "${src_items[@]}"; do
     if [ ! -e "$item" ]; then
       failed+=("$(basename -- "$item") — not found")
@@ -571,6 +572,7 @@ perform_move() {
   local -a failed=()
   local item
   _ov_begin
+  _ov_plan_into -m "$dest" "${src_items[@]}"
   _carry_begin                              # locks + shortcuts: synced once after the loop
   for item in "${src_items[@]}"; do
     if [ ! -e "$item" ] && [ ! -L "$item" ]; then
@@ -648,6 +650,7 @@ perform_shortcut() {
   fi
 
   _ov_begin
+  for item in "${src_items[@]}"; do item="${item%/}"; _OV_PLAN+=("$dest/${item##*/}.shortcut"); done
   for item in "${src_items[@]}"; do
     if [ ! -e "$item" ]; then
       echo "  🔴  Skipped (not found): $item"
@@ -929,6 +932,7 @@ MAPPER_EOF
 
       _lk_load
       _ov_begin; _OV_DRV=_ovr            # a name already taken on the Drive is answered by Settings > Others > Overrides
+      _ov_plan_into "$final_dest" "${selected_items[@]}"
       for item in "${selected_items[@]}"; do
         local base
         base=$(basename "$item")
@@ -975,6 +979,7 @@ MAPPER_EOF
     4)
       echo "⛅ Transferring to GCloud Shell..."
       _ov_begin; _OV_DRV=_ovg            # a name already taken in Cloud Shell is answered by Settings > Others > Overrides
+      _ov_plan_into "$final_dest" "${selected_items[@]}"
       for item in "${selected_items[@]}"; do
         local base _trc _grc
         base=$(basename "$item")
@@ -999,6 +1004,7 @@ MAPPER_EOF
     5)
       echo "⛅ Transferring from GCloud Shell to local..."
       _ov_begin                          # the destination is this device: a name already taken is answered by Settings > Others > Overrides
+      for remote_item in "${gcloud_nav_selected_items[@]}"; do _OV_PLAN+=("$final_dest/${remote_item##*/}"); done
       for remote_item in "${gcloud_nav_selected_items[@]}"; do
         local base _trc _grc
         base=$(basename "$remote_item")

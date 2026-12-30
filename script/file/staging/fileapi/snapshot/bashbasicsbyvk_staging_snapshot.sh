@@ -273,9 +273,9 @@ handle_snap_add() {
     read -r sig bytes count <<<"$(_snap_sig "$p")"
     _snap_target_set "$tgt" "$kind" "$p" 0 "" 0
     added=$((added + 1))
-    echo "📸 On the snapshot list: $p   ($count file(s), $((bytes/1024/1024)) MB before compression)"
+    echo "📸 On the snapshot list: $p   ($(_bvk_n $count file), $((bytes/1024/1024)) MB before compression)"
     if [ "$cloud" = 1 ] && [[ "$bytes" =~ ^[1-9][0-9]*$ ]] && _bb_estimate "$bytes" "$(_bb_svc_ttl snapshot)"; then
-      echo "   ≈ $_BB_E_CREDITS credit(s) per snapshot (kept $(_bb_fmt_duration "$(_bb_svc_ttl snapshot)")) — an upper bound; compression usually lowers it, and unchanged data is never re-uploaded."
+      echo "   ≈ $(_bvk_n $_BB_E_CREDITS credit) per snapshot (kept $(_bb_fmt_duration "$(_bb_svc_ttl snapshot)")) — an upper bound; compression usually lowers it, and unchanged data is never re-uploaded."
     fi
   done
   [ "$added" -gt 0 ] || return 0
@@ -384,7 +384,7 @@ _snap_menu_snaps() {         # snapshots of a device (optionally of one path)
       _rows+=("$((i+1)):🕘 $(_snap_name "${S_AT[$i]}")   $(_xui_hsize "${S_BYTES[$i]}" 2>/dev/null || echo "${S_BYTES[$i]} B")   gone in $(_bb_fmt_duration $(( (${S_EXP[$i]} - nowms) / 1000 )))")
     done
     # THE native choice menu (rule 18): the snapshots are the numbered rows; a pick opens Restore / Extend / Nuke; u = back, q = quit
-    _bvk_menu a -t "Snapshot list" -i "🕘" -q "$label — ${#S_ID[@]} snapshot(s), sorted: $_ms_l · times in $(_tz_label 2>/dev/null || date +%Z)" -n -p "${_rows[@]}" \
+    _bvk_menu a -t "Snapshot list" -i "🕘" -q "$label — $(_bvk_n ${#S_ID[@]} snapshot), sorted: $_ms_l · times in $(_tz_label 2>/dev/null || date +%Z)" -n -p "${_rows[@]}" \
       || { _bvk_back && return 0; _bvk_quit; return 0; }
     i=$((a-1)); local nm; nm=$(_snap_name "${S_AT[$i]}")
     _bvk_menu a -t "Snapshot" -i "🕘" -q "$nm" -n "r:Restore here (into a new folder named after it)" "e:Extend / shorten how long it is kept" "x:Nuke it" || continue
@@ -425,7 +425,7 @@ _snap_s_cost() {
           case "${ans,,}" in y|yes) total="$mx"; return 0 ;; esac
           echo "🚫 Cancelled"; return 3
         elif [ "$ch" -gt 0 ]; then
-          _bvk_ask ans "Costs $ch credit(s) (balance $bal → $((bal-ch))). Continue?"; rc=$?
+          _bvk_ask ans "Costs $(_bvk_n $ch credit) (balance $bal → $((bal-ch))). Continue?"; rc=$?
           (( rc == 1 )) && return 1
           case "${ans,,}" in y|yes) return 0 ;; esac
           echo "🚫 Cancelled"; return 3
@@ -461,7 +461,7 @@ snapshot_menu() {
     [ -s "$_SNAP_NOTICE" ] && cat "$_SNAP_NOTICE"
     local -a _rows=(); local _q
     for i in "${!SNAP_D_ID[@]}"; do
-      _rows+=("$((i+1)):$( [ "${SNAP_D_ID[$i]}" = "$SNAP_D_SELF" ] && echo '★' || echo ' ' ) ${SNAP_D_LABEL[$i]:-device} · ${SNAP_D_ID[$i]:0:8}  — ${SNAP_D_TARGETS[$i]} path(s), ${SNAP_D_SNAPS[$i]} snapshot(s), last seen $(_bb_fmt_when "${SNAP_D_SEEN[$i]}")")
+      _rows+=("$((i+1)):$( [ "${SNAP_D_ID[$i]}" = "$SNAP_D_SELF" ] && echo '★' || echo ' ' ) ${SNAP_D_LABEL[$i]:-device} · ${SNAP_D_ID[$i]:0:8}  — $(_bvk_n ${SNAP_D_TARGETS[$i]} path), $(_bvk_n ${SNAP_D_SNAPS[$i]} snapshot), last seen $(_bb_fmt_when "${SNAP_D_SEEN[$i]}")")
     done
     _q="every $(_bb_fmt_duration "$(_snap_interval)") while o runs · kept $(_bb_fmt_duration "$(_bb_svc_ttl snapshot)") · $( [ "$(_bb_cfg_val snapshot_enabled on)" = off ] && echo 'PAUSED (Settings → File API → Snapshots)' || echo on ) · ★ = this computer"
     # THE native choice menu (rule 18): the devices are the numbered rows; rf is a typed key; u = back, q = quit

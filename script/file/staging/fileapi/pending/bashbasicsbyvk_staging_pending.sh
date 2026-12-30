@@ -250,7 +250,7 @@ _pn_report() {
     backup)   _bb_done_head "Backup"; echo; echo "💾 $alias" ;;
     saved)    _bb_done_head "Save"; echo; echo "💾 $alias" ;;
     snapshot) _bb_done_head "Snapshot" ;;
-    ux)       _bb_done_head "Share"; echo; echo "👥 ${extra:-the chosen} person(s)" ;;
+    ux)       _bb_done_head "Share"; echo; echo "👥 Shared with ${extra:-the chosen} recipients" ;;
   esac
   case "$kind" in backup|saved|snapshot|ux)
     [ -n "$_PN_DEDUCTED" ] && _bb_credits "$_PN_DEDUCTED" "$_PN_BALANCE"

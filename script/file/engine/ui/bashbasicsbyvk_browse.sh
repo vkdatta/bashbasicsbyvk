@@ -822,7 +822,7 @@ _pick_groups() {
         _pg_new=0; for _pg_f in "${_pg_hit[@]}"; do [ -n "${_pg_mark[$_pg_f]+x}" ] || _pg_new=1; done
         if (( _pg_new )); then for _pg_f in "${_pg_hit[@]}"; do _pg_mark["$_pg_f"]=1; done; _pg_t="➕ Selected"
         else for _pg_f in "${_pg_hit[@]}"; do unset "_pg_mark[$_pg_f]"; done; _pg_t="➖ Unselected"; fi
-        _pg_msg="$_pg_t ${#_pg_hit[@]} file(s) — total selected: ${#_pg_mark[@]}  (c to confirm)" ;;
+        _pg_msg="$_pg_t $(_bvk_n ${#_pg_hit[@]} file) — total selected: ${#_pg_mark[@]}  (c to confirm)" ;;
     esac
   done
 }

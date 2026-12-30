@@ -128,7 +128,7 @@ _clasp_authorize() {
   echo "   Step 1: open  https://script.google.com/d/$sid/edit$au"
   echo "   Step 2: in the toolbar choose the function  doGet  and press Run."
   echo "   Step 3: Review permissions → choose the account → Advanced → Go to the script → Allow."
-  _bvk_yn ok "Done?" || return 1
+  _bvk_yn ok "Finished step 3 (Allow)?" || return 1
   [ "$ok" = y ] || return 1
   return 0
 }

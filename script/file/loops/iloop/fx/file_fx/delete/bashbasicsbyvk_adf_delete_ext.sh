@@ -32,8 +32,8 @@ _fx_adf_delete_by_ext() {
   local -a exts=()
   mapfile -t exts < <(printf '%s\n' "${!count[@]}" | sort)
   for e in "${exts[@]}"; do
-    if [ "$e" = noext ]; then label["$e"]="(no extension)  (${count[$e]} file(s))"
-    else label["$e"]=".$e  (${count[$e]} file(s))"; fi
+    if [ "$e" = noext ]; then label["$e"]="(no extension)  ($(_bvk_n ${count[$e]} file))"
+    else label["$e"]=".$e  ($(_bvk_n ${count[$e]} file))"; fi
   done
 
   _mc_steps _de_s_pick _fxdel_s_confirm

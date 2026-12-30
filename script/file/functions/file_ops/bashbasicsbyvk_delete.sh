@@ -13,12 +13,12 @@ delete_items() {
       [[ "${_si##*/}" == *.shortcut ]] && _has_shortcuts=true && break
     done
     if $_has_shortcuts; then
-      echo "Note: shortcut(s) selected — only the shortcut pointer will be deleted, not the original file/folder."
+      echo "Note: deleting a shortcut removes only the shortcut, not the file or folder it points to."
     fi
 
     # ONE gate: Confirm delete (lock gate l-N) → Back up before deleting (Settings → File API → Backup).
     # u = one question back: from Back up to Confirm delete, from Confirm delete to the selection.
-    _lk_delete_gate "Are you really sure you want to delete the selected files? This action can't be undone. (y/n): "; _gate=$?
+    _lk_delete_gate "Delete $(_bvk_what "${selected_items[@]}")? This can't be undone. (y/n): "; _gate=$?
     case "$_gate" in
       0) break ;;
       1) continue ;;
@@ -39,9 +39,9 @@ delete_items() {
   done
   _dsize_invalidate 2>/dev/null                 # folder sizes (this folder and every one above it) are no longer true
   if [ "${#_del_bad[@]}" -eq 0 ]; then
-    echo "💫 Selected items deleted. I can feel the space 🚀"
+    echo "💫 Deleted $(_bvk_what "${selected_items[@]}"). I can feel the space 🚀"
   else
-    echo "🔴 Deleted $_del_ok out of ${#selected_items[@]} item(s). Not deleted (${#_del_bad[@]}):"
+    echo "🔴 Deleted $_del_ok out of $(_bvk_n ${#selected_items[@]} item). Not deleted (${#_del_bad[@]}):"
     for _del_err in "${_del_bad[@]}"; do echo "  • $_del_err"; done
   fi
 }

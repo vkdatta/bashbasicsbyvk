@@ -124,8 +124,8 @@ _rl_migrate_legacy() {
     skipped=$((skipped+1))
   done
   rm -f -- "$_SEL_RULES_DIR/.last" 2>/dev/null
-  [ "$n" -gt 0 ] && echo "📦 Rule book upgraded: $n rule(s) moved into select/ and display/  (originals kept in rules/.legacy)"
-  [ "$skipped" -gt 0 ] && echo "🔴  $skipped old rule file(s) could not be moved (name clash / bad name) — left in $_SEL_RULES_DIR"
+  [ "$n" -gt 0 ] && echo "📦 Rule book upgraded: $(_bvk_n $n rule) moved into select/ and display/  (originals kept in rules/.legacy)"
+  [ "$skipped" -gt 0 ] && echo "🔴  $(_bvk_n $skipped "old rule file" "old rule files") could not be moved (name clash / bad name) — left in $_SEL_RULES_DIR"
   return 0
 }
 
@@ -401,11 +401,11 @@ _rl_cmd_delete() {
   [ "${#doomed[@]}" -gt 0 ] || return 1
   local refs=0 r
   for p in "${doomed[@]}"; do r=$(_rl_refs_to "$_rl_cur" "${p##*/}"); refs=$((refs + r)); done
-  [ "$refs" -gt 0 ] && echo "🔴  $refs other rule(s) refer to what you are deleting — they will become [broken rule]"
+  [ "$refs" -gt 0 ] && echo "🔴  $(_bvk_n $refs "other rule" "other rules") refer to what you are deleting — they will become [broken rule]"
   selected_items=("${doomed[@]}")
-  _lk_confirm_delete "Delete ${#doomed[@]} rule(s)? This can't be undone. (y/n): " || return 1
+  _lk_confirm_delete "Delete $(_bvk_n ${#doomed[@]} rule)? This can't be undone. (y/n): " || return 1
   for p in "${selected_items[@]}"; do rm -rf -- "$p" && _carry_forget "$p"; done
-  echo "💫 Deleted ${#selected_items[@]} rule(s)"
+  echo "💫 Deleted $(_bvk_n ${#selected_items[@]} rule)"
 }
 
 _rlr_num() {
@@ -439,7 +439,7 @@ _rl_cmd_rename() {
     [ -f "$dst/$_rl_n.$ext" ] && mv -- "$dst/$_rl_n.$ext" "$dst/$new.$ext"
   done
   echo "💫 Renamed '$_rl_n' → '$new'"
-  [ "$refs" -gt 0 ] && echo "🔴  $refs other rule(s) still say '$_rl_n' — edit them (e-N) or they become [broken rule]"
+  [ "$refs" -gt 0 ] && echo "🔴  $(_bvk_n $refs "other rule" "other rules") still say '$_rl_n' — edit them (e-N) or they become [broken rule]"
   return 0
 }
 

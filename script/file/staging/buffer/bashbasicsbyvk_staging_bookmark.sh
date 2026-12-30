@@ -26,9 +26,10 @@ staging_bookmark_apply() {
     return 0
   fi
 
-  echo "🔧 Creating bookmark links (${#live[@]} item(s)) → $dest"
+  echo "🔧 Creating bookmark links ($(_bvk_n ${#live[@]} item)) → $dest"
   local ovrc
   _ov_begin
+  for p in "${live[@]}"; do _OV_PLAN+=("$dest/${p##*/}.swlink"); done
   for p in "${live[@]}"; do
     local display_name
     display_name=$(basename "$p")

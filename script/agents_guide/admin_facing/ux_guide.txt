@@ -1,0 +1,28 @@
+UX GUIDE  (read before adding or changing anything a person sees)
+File: script/agents_guide/admin_facing/ux_guide.txt
+
+1. ASK ONLY WHAT CAN CHANGE THE RESULT
+   - "Do it for the others too?" only when another item will raise the same question (_ov_more).
+     One item, or one clash among many: no second question.
+   - Say what the answer covers: "the other files", not "every item", if folders are asked separately.
+   - Never ask twice for one decision. Never ask what the screen or a setting already answers.
+   - A preview with one row offers "Apply", not "Apply to ALL".
+
+2. NAME THE THING, COUNT HONESTLY
+   - Counts:  _bvk_n COUNT NOUN [PLURAL]   -> "1 file", "3 files". Never write "file(s)".
+   - Targets: _bvk_what PATH...            -> "'notes.txt'" or "3 items".
+   - "all 1", "1 of 1", "Selected items" for one item are bugs: write a singular sentence.
+   - Check the verb too: "1 file was", "3 files were" (or reword so no verb depends on the count).
+   - "files" means files. If folders can be in it, say "items".
+
+3. QUESTIONS
+   - Say what will happen and to what: "Remove 2 users from this machine?", not "Are you really sure?".
+   - Never "Done?": say what should be done: "Finished step 3 (Allow)?".
+   - Destructive: name it, say if it cannot be undone. Shape and keys: AGENTS.md R6, R6a.
+
+4. ONE WORD PER OUTCOME
+   - Stopped by the person: "🚫 Cancelled", then optionally " — what was kept". Not Canceled / Aborted / Cancelled.
+
+5. BEFORE YOU FINISH
+   - Walk every new prompt with 0, 1 and many items, with a file and a folder.
+   - grep the old wording in script/ and tests/; code that parses a message must be updated with it.

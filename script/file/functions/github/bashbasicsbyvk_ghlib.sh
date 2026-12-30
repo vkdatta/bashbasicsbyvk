@@ -51,5 +51,5 @@ _gh_print_body() {              # _gh_print_body <escaped-body>
   text="$(printf '%b' "$body")"
   lines="$(printf '%s\n' "$text" | wc -l)"
   printf '%s\n' "$text" | head -n 40 | sed 's/^/   /'
-  [ "$lines" -gt 40 ] && echo "   … ($((lines-40)) more line(s))"
+  [ "$lines" -gt 40 ] && echo "   … ($(_bvk_n $((lines-40)) "more line" "more lines"))"
 }

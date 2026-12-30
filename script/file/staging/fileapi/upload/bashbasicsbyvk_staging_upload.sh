@@ -71,7 +71,7 @@ _bb_authed_put() {
         confirmed=true
         continue
       else
-        echo "🚫 Cancelled." >&2
+        echo "🚫 Cancelled" >&2
         return 1
       fi
     fi
@@ -320,6 +320,7 @@ _place_staged() {
   local stage="$1" dest="$2" _shopts e bn kind kept=0 gone=0 rc=0
   _shopts=$(shopt -p nullglob dotglob); shopt -s nullglob dotglob
   _ov_begin
+  _ov_plan_into "$dest" "$stage"/*
   for e in "$stage"/*; do
     bn="${e##*/}"; kind=file; [ -d "$e" ] && [ ! -L "$e" ] && kind=dir
     if [ "$gone" = 1 ]; then rm -rf -- "$e"; continue; fi
@@ -333,7 +334,7 @@ _place_staged() {
   eval "$_shopts"
   rm -rf -- "$stage"
   [ "$gone" = 1 ] && { echo "🚫 Cancelled — the items not yet placed were dropped"; return 1; }
-  [ "$kept" -gt 0 ] && echo "📜  $kept item(s) left as they were (kept the existing ones)"
+  [ "$kept" -gt 0 ] && echo "📜  $(_bvk_n $kept item) skipped (kept what was already there)"
   return 0
 }
 
@@ -354,7 +355,7 @@ _unpack_targz_safe() {
     ures=$("$_BVK_XFER_BIN" untar "$arc" "$stage" 2>/dev/null | tail -n 1)
     IFS=$'\t' read -r ukind nfiles expanded <<<"$ures"
     case "$ukind" in
-      OK) go_ok=1; echo "📂 Unpacked $nfiles file(s), $((expanded/1024/1024)) MB" ;;
+      OK) go_ok=1; echo "📂 Unpacked $(_bvk_n $nfiles file), $((expanded/1024/1024)) MB" ;;
       ERR) umsg="$nfiles"; echo "❌ ${umsg:-Unpacking failed.}"; rm -rf "$stage"; return 1 ;;
       *)  rm -rf "$stage"; _bb_xfer_note go-fallback "untar gave no verdict (crashed?) — continued with tar" ;;
     esac
@@ -389,7 +390,7 @@ _unpack_targz_safe() {
     return 1
   fi
 
-  echo "📂 Unpacking $nfiles file(s), $((expanded/1024/1024)) MB..."
+  echo "📂 Unpacking $(_bvk_n $nfiles file), $((expanded/1024/1024)) MB..."
   stage=$(mktemp -d "$dest/.bbvk_x.XXXXXX") || return 1
   local errf; errf=$(mktemp)
   if ! tar -xzf "$arc" -C "$stage" --no-same-owner --no-same-permissions --no-overwrite-dir 2> "$errf"; then
@@ -400,7 +401,7 @@ _unpack_targz_safe() {
   fi
 
   _place_staged "$stage" "$dest" || return 1
-  echo "💫 Imported $nfiles file(s) into: $dest"
+  echo "💫 Imported $(_bvk_n $nfiles file) into: $dest"
   return 0
 }
 
@@ -462,7 +463,7 @@ _bb_upload_init() {
       echo "🔴  ${msg}" >&2
       _bvk_yn ans "Proceed at 1.2x credit cost?"
       if [[ "$ans" == "y" || "$ans" == "Y" ]]; then confirmed=true; continue; fi
-      echo "🚫 Cancelled." >&2
+      echo "🚫 Cancelled" >&2
       return 1
     fi
 
@@ -531,7 +532,7 @@ _bb_fast_send() {
            [ -n "${_BB_OVERSIZE_OK:-}" ] && _bb_cfg_header X-Confirm-Oversized yes
            for fh in "${_BB_COMMIT_HDRS[@]}"; do _bb_cfg_header "${fh%%:*}" "${fh#*: }"; done
            true; })
-  [ -t 2 ] || [ "${_SVC_QUIET:-0}" = 1 ] || echo "⛅ Uploading $nb encrypted blob(s)..."
+  [ -t 2 ] || [ "${_SVC_QUIET:-0}" = 1 ] || echo "⛅ Uploading $(_bvk_n $nb "encrypted blob" "encrypted blobs")..."
   local fout fverdict tline
   _bb_progress_begin      # the send bar owns the screen: no loading bar until it is done
   _lt_b "Go engine: send (network + server)"
@@ -696,7 +697,7 @@ _up_do_multipart_upload() {
     echo "   (Pending → type  pn  — the encrypted data waits in $(_pn_root))"
     _BB_TTL_OVERRIDE=""; _BB_OVERSIZE_OK=""; return 1
   fi
-  [ -t 2 ] || [ "$use_go" = 1 ] || echo "⛅ Uploading $nblobs encrypted blob(s) — up to $_BB_MAX_PAR in parallel..."
+  [ -t 2 ] || [ "$use_go" = 1 ] || echo "⛅ Uploading $(_bvk_n $nblobs "encrypted blob" "encrypted blobs") — up to $_BB_MAX_PAR in parallel..."
   _pn_complete "$pdir" 0; local prc=$?
   if [ $prc -ne 0 ]; then
     [ $prc -ge 20 ] && echo "   (Pending → type  pn  — the encrypted data waits in $(_pn_root))"
@@ -774,7 +775,7 @@ _c2c_paths() {
     return 1
   fi
 
-  echo "⛅ Uploading ${#paths[@]} encrypted file(s) merged into a single blob..."
+  echo "⛅ Uploading $(_bvk_n ${#paths[@]} "encrypted file" "encrypted files") merged into a single blob..."
   local result final_url deducted balance expires
   if ! result=$(_bb_authed_put "/copy" "" --data-binary "@$enc_tmp"); then
     rm -f "$enc_tmp"
@@ -832,7 +833,7 @@ handle_do_import() {
   if [ "$lhost" != "$whost" ]; then
     echo "🔴  This link points to '$lhost', not your configured server ($whost)."
     local ans; _bvk_yn ans "Continue anyway?"
-    [[ "$ans" == "y" || "$ans" == "Y" ]] || { echo "🚫 Cancelled."; return 1; }
+    [[ "$ans" == "y" || "$ans" == "Y" ]] || { echo "🚫 Cancelled"; return 1; }
   fi
 
   local tmp_body raw_status

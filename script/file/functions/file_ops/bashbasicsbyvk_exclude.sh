@@ -224,7 +224,7 @@ _xea_pick() {
     8) kind="dirpath"             ; what="Full path of the folder" ;;
     9) kind="foldername-starts"   ; what="Name starts with" ;;
     10) kind="foldername-ends"    ; what="Name ends with" ;;
-    *) echo "Cancelled."; return 3 ;;
+    *) echo "🚫 Cancelled"; return 3 ;;
   esac
   lab="$(_xe_label "$kind")"
 }

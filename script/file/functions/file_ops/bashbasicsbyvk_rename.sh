@@ -285,6 +285,9 @@ _rename_multi_mutation() {
   # Registry sync is deferred and done ONCE at the end (not per rename).
   _rn_defer_begin
   _ov_begin
+  for row_idx in "${!rn_old[@]}"; do
+    [ -n "${rn_new[$row_idx]}" ] && [ "${rn_new[$row_idx]}" != "${rn_old[$row_idx]}" ] && _OV_PLAN+=("$base/${rn_new[$row_idx]}")
+  done
 
   for row_idx in "${!rn_old[@]}"; do
     old_name="${rn_old[$row_idx]}"

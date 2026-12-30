@@ -28,6 +28,9 @@ local -n _bkts="$1"
 local item
 _ov_begin
 for dest in "${!_bkts[@]}"; do
+while IFS= read -r item; do [ -n "$item" ] && _ov_plan_into -m "$dest" "$item"; done <<< "${_bkts[$dest]}"
+done
+for dest in "${!_bkts[@]}"; do
 mkdir -p "$dest"
 local -a batch=()
 while IFS= read -r item; do
@@ -76,6 +79,7 @@ if [ ${#batch[@]} -gt 0 ]; then
 mkdir -p "$folder"
 _lk_load
 _ov_begin
+_ov_plan_into -m "$folder" "${batch[@]}"
 for f in "${batch[@]}"; do _ov_put mv "$f" "$folder" && _carry_move "$f" "$_OV_TARGET"; done
 fi
 ;;
@@ -153,7 +157,7 @@ _year_dest "$_YMD_Y" "$group_y" "$_MIN_Y" "$_MAX_Y"
 buckets["$_YDEST"]+="$f"$'\n'
 done
 _flush_buckets buckets
-echo "💫 Organised by year(s)"
+echo "💫 Organised by year"
 }
 
 organise_by_year_month() { _organise_dated 0; }

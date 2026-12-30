@@ -145,7 +145,7 @@ ghp_row() {
 }
 
 ghp_header() {                                     # template 7P68NA
-  _tpl_list_header "🐙 GitHub   ${#_GHX_R_NAME[@]} repo(s) · signed in as ${_GHX_LOGIN}" "🔑 key: $_GHX_SRC"$'\n'"📂 downloads go to: $_GHX_NAV"
+  _tpl_list_header "🐙 GitHub   $(_bvk_n ${#_GHX_R_NAME[@]} repo) · signed in as ${_GHX_LOGIN}" "🔑 key: $_GHX_SRC"$'\n'"📂 downloads go to: $_GHX_NAV"
 }
 
 ghp_footer() { _mc_footer_std -T 7P68NA "#Select a number to open that repo"; }
@@ -334,7 +334,7 @@ _ghx_yes_rc() {
 
 # ── edit
 _ghx_s_ed_fields() {
-  _bvk_menu fields -m -t "Edit ${#_GHX_PICK[@]} item(s)" -i "📝" -q "What do you want to change?" \
+  _bvk_menu fields -m -t "Edit $(_bvk_n ${#_GHX_PICK[@]} item)" -i "📝" -q "What do you want to change?" \
     "t:Release title" "n:Release notes" "m:Tag message" "c:Commit message" || { _bvk_back && return 1; return 3; }
   [ -n "$fields" ] || { echo "🚫 Nothing chosen."; return 3; }
   return 0
@@ -370,7 +370,7 @@ _ghx_s_ed_move() {
 _ghx_s_ed_apply() {
   local rc
   if [ -f "$_GHX_JOB/tag_message.mode" ]; then echo "   📜 A tag message change replaces the tag (same commit); a lightweight tag becomes annotated."; fi
-  _bvk_ask ans "Apply to ${#_GHX_PICK[@]} item(s)?"; rc=$?
+  _bvk_ask ans "Apply to $(_bvk_n ${#_GHX_PICK[@]} item)?"; rc=$?
   _ghx_yes_rc "$rc" "$ans"
 }
 _ghx_edit() {
@@ -443,10 +443,10 @@ _ghx_rename() {
 # ── delete
 _ghx_s_del_what() {
   if [ "$_GHX_TAB" = stable ]; then
-    _bvk_menu what -t "Delete ${#_GHX_PICK[@]} stable release(s)" -i "🚮" \
+    _bvk_menu what -t "Delete $(_bvk_n ${#_GHX_PICK[@]} "stable release" "stable releases")" -i "🚮" \
       "r:Delete the release only (the git tag stays)" "b:Delete the release AND its git tag" || { _bvk_back && return 1; return 3; }
   else
-    _bvk_menu what -t "Delete ${#_GHX_PICK[@]} tag(s)" -i "🚮" \
+    _bvk_menu what -t "Delete $(_bvk_n ${#_GHX_PICK[@]} tag)" -i "🚮" \
       "t:Delete the tag only (a release on it becomes a draft on GitHub)" "b:Delete the tag AND its release" || { _bvk_back && return 1; return 3; }
   fi
   return 0
@@ -455,7 +455,7 @@ _ghx_s_del_ok() {
   local rc
   echo; echo "🚮 Delete from $_GHX_REPO  (cannot be undone from here):"; _ghx_show_picked
   case "$what" in r) echo "   → release only" ;; t) echo "   → tag only" ;; b) echo "   → release and tag" ;; esac
-  _bvk_ask ans "Delete ${#_GHX_PICK[@]} item(s)?" -d none; rc=$?
+  _bvk_ask ans "Delete $(_bvk_n ${#_GHX_PICK[@]} item)?" -d none; rc=$?
   _ghx_yes_rc "$rc" "$ans"
 }
 _ghx_delete() {
@@ -469,7 +469,7 @@ _ghx_delete() {
 
 # ── download
 _ghx_s_dl_how() {
-  _bvk_menu how -t "Download ${#_GHX_PICK[@]} item(s) — clone at the $([ "$_GHX_TAB" = branches ] && echo branch || echo tag)" -i "⏬" \
+  _bvk_menu how -t "Download $(_bvk_n ${#_GHX_PICK[@]} item) — clone at the $([ "$_GHX_TAB" = branches ] && echo branch || echo tag)" -i "⏬" \
     "d:With depth — only the last N commits (fast, small)" "f:Without depth — the full history" || { _bvk_back && return 1; return 3; }
   return 0
 }
@@ -500,6 +500,11 @@ _ghx_dl_plan() {                 # → $_GHX_JOB/targets ; arrays _GHX_DL_* hold
   local kind item name tgt rc i=0 line; local -a plan=()
   mapfile -t plan < <(_gh_run clone-names --job "$_GHX_JOB")      # read first: the questions below must read the keyboard, not this list
   _ov_begin; _GHX_DL_KEY=(); _GHX_DL_ASIDE=(); _GHX_DL_TGT=(); : > "$_GHX_JOB/targets"
+  for line in "${plan[@]}"; do
+    IFS=$'\t' read -r kind item name <<<"$line"
+    _OV_PLAN+=("$dest/$name")
+    [ "$kind" = t ] && [[ "$withrel" == [yY]* ]] && _OV_PLAN+=("$dest/$name-release")
+  done
   for line in "${plan[@]}"; do
     IFS=$'\t' read -r kind item name <<<"$line"
     _ov_resolve "$dest/$name" dir; rc=$?
@@ -535,7 +540,7 @@ _ghx_download() {
   _ghx_job_new || return 1; _ghx_job_tags
   printf '%s' "$dest" > "$_GHX_JOB/dest"; printf '%s' "$depth" > "$_GHX_JOB/depth"
   [[ "$withrel" == [yY]* ]] && printf 1 > "$_GHX_JOB/with_release"
-  echo; echo "⏬ ${#_GHX_PICK[@]} item(s) → $dest/$(_xui_trunc "${_GHX_REPO#*/}" 30)-<tag>/   ($([ "$depth" -gt 0 ] && echo "depth $depth" || echo "full history")$([[ "$withrel" == [yY]* ]] && echo ", with release notes and files"))"
+  echo; echo "⏬ $(_bvk_n ${#_GHX_PICK[@]} item) → $dest/$(_xui_trunc "${_GHX_REPO#*/}" 30)-<tag>/   ($([ "$depth" -gt 0 ] && echo "depth $depth" || echo "full history")$([[ "$withrel" == [yY]* ]] && echo ", with release notes and files"))"
   mkdir -p -- "$dest" 2>/dev/null
   _ghx_dl_plan || { local i; for i in "${!_GHX_DL_KEY[@]}"; do _ov_finish "${_GHX_DL_ASIDE[i]}" "${_GHX_DL_TGT[i]}" 1; done   # cancelled: put every set-aside folder back
                     rm -rf "$_GHX_JOB"; _GHX_JOB=""; echo "🚫 Cancelled"; return 3; }
@@ -615,7 +620,7 @@ _ghx_actions() {                 # rows picked (_XUI_SEL) → what to do with th
   local act
   _ghx_pick_names
   if [ "$_GHX_TAB" = branches ]; then                        # branches: download and info (nobody edits them here)
-    _bvk_menu act -t "${#_GHX_PICK[@]} branch(es) in $_GHX_REPO" -i "🌿" "g:Download (clone the branch)" "i:Info" || return 1
+    _bvk_menu act -t "$(_bvk_n ${#_GHX_PICK[@]} branch branches) in $_GHX_REPO" -i "🌿" "g:Download (clone the branch)" "i:Info" || return 1
   elif [ "$_GHX_RO" = 1 ]; then                              # other people's repo: read only = download and info
     _bvk_menu act -t "${#_GHX_PICK[@]} selected in $_GHX_REPO (read only)" -i "🐙" "g:Download (clone at the tag)" "i:Info" || return 1
   else
@@ -683,7 +688,7 @@ _ghx_users_add() {
     if [ "$have" = 1 ]; then dup+=("$n"); continue; fi
     _GHX_USERS+=("$n"); added=$((added+1))
   done
-  [ "$added" -gt 0 ] && echo "   ✅ added $added user name(s)"
+  [ "$added" -gt 0 ] && echo "   ✅ added $(_bvk_n $added "user name" "user names")"
   [ "${#dup[@]}" -gt 0 ] && echo "   (already saved: ${dup[*]})"
   [ "${#bad[@]}" -gt 0 ] && echo "   ❌ not a GitHub user name, skipped: ${bad[*]}  (letters, digits and - only, up to 39)"
   [ "$added" -gt 0 ]
@@ -719,7 +724,7 @@ _ghx_users_x() {
   _bvk_menu picked -m -t "Remove GitHub user names" -i "🚮" -q "Which user names do you want to remove?" "${rows[@]}" || return 1
   [ -n "$picked" ] || { echo "🚫 Nothing chosen."; return 1; }
   n=0; for k in $picked; do n=$((n+1)); done
-  _bvk_ask ans "Remove $n user name(s)? Their repos disappear from this list." -d none; _ghx_yes_rc $? "$ans" || return 1
+  _bvk_ask ans "Remove $(_bvk_n $n "user name" "user names")? Their repos disappear from this list." -d none; _ghx_yes_rc $? "$ans" || return 1
   for i in "${!_GHX_USERS[@]}"; do
     case " $picked " in *" $((i+1)) "*) ;; *) keep+=("${_GHX_USERS[$i]}") ;; esac
   done
@@ -742,7 +747,7 @@ _ghx_fetch_user() {              # ONE saved user's public repos → the _GHX_R_
 # level 1 (gho): the saved users, nothing fetched
 gho_build()  { _xui_begin_items "${_GHX_USERS[@]}"; }
 gho_row()    { _xui_slot "$1"; printf -v _vp_line '👤 %s' "${_GHX_USERS[$_XUI_SLOT]}"; }
-gho_header() { _tpl_list_header "🐙 GitHub others   ${#_GHX_USERS[@]} user(s) · read only" "📂 downloads go to: $_GHX_NAV"; }
+gho_header() { _tpl_list_header "🐙 GitHub others   $(_bvk_n ${#_GHX_USERS[@]} user) · read only" "📂 downloads go to: $_GHX_NAV"; }
 gho_footer() { _mc_footer_std -T 7P68NA "#Select a number to open that user's projects" "c:Add users" "x:Remove users"; }
 
 _gho_cmd() {
@@ -770,7 +775,7 @@ ghu_row() {
   _ghx_repo_tags "$s"; tag=$_GHX_TAGS
   printf -v _vp_line '📂 %-34s %s%s' "$(_xui_trunc "${_GHX_R_NAME[$s]#*/}" 34)" "${_GHX_R_PUSHED[$s]:-—}" "$tag"
 }
-ghu_header() { _tpl_list_header "🐙 $_GHX_USER   ${#_GHX_R_NAME[@]} project(s) · read only" "📂 downloads go to: $_GHX_NAV"; }
+ghu_header() { _tpl_list_header "🐙 $_GHX_USER   $(_bvk_n ${#_GHX_R_NAME[@]} project) · read only" "📂 downloads go to: $_GHX_NAV"; }
 ghu_footer() { _mc_footer_std -T 7P68NA "#Select a number to open that project"; }
 
 _ghu_cmd() {

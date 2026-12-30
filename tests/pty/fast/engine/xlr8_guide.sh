@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 # The xlr8 guides stay true.   bash tests/pty/fast/engine/xlr8_guide.sh
-# script/agents_guide/xlr8.txt is the file a user's own agent reads to write workflows, so it must not go stale:
+# script/agents_guide/client_facing/xlr8.txt is the file a user's own agent reads to write workflows, so it must not go stale:
 #  (1) every example in it (between "--- example: NAME ---" and "--- end example ---") is loaded by the real parser
 #  (2) every word the parser knows (found in the parser source, plus the words a pattern hides) is in the guide
 #  (3) every repository path the guide names exists
 #  (4) llms.txt and llms-full.txt point agents at the guide
-# When this fails you changed xlr8: update script/agents_guide/xlr8.txt in the same change.
+# When this fails you changed xlr8: update script/agents_guide/client_facing/xlr8.txt in the same change.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 X="$(find "$ROOT/script" -name bashbasicsbyvk_xlr8.sh | head -1)"
-GUIDE="$ROOT/script/agents_guide/xlr8.txt"
+GUIDE="$ROOT/script/agents_guide/client_facing/xlr8.txt"
 fail=0; ok() { echo "  ok   $*"; }; bad() { echo "  FAIL $*"; fail=1; }
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 # shellcheck disable=SC1090
 source "$X"
 
-[ -r "$GUIDE" ] && ok "the agent guide exists: script/agents_guide/xlr8.txt" || { bad "script/agents_guide/xlr8.txt is missing"; exit 1; }
+[ -r "$GUIDE" ] && ok "the agent guide exists: script/agents_guide/client_facing/xlr8.txt" || { bad "script/agents_guide/client_facing/xlr8.txt is missing"; exit 1; }
 
 # (1) the examples
 python3 - "$GUIDE" "$T" <<'PYEOF'
@@ -55,7 +55,7 @@ for m in re.finditer(r"\(((?:name|names)\|[a-z|]+)", src): words |= set(m.group(
 words |= {"except", "auto", "as", "first", "last", "endif", "not", "ask", "default", "value", "all", "asked", "option", "screen", "menu", "question",
           "start", "end", "from", "on", "goto", "cmd", "wf", "where", "select", "input", "confirm", "pause", "if", "else", "name", "path", "number"}
 missing = sorted(w for w in words if not re.search(r"(?<![a-z0-9_])%s(?![a-z0-9_])" % re.escape(w), guide))
-for w in missing: print(f"  FAIL the parser knows '{w}' but script/agents_guide/xlr8.txt never says it")
+for w in missing: print(f"  FAIL the parser knows '{w}' but script/agents_guide/client_facing/xlr8.txt never says it")
 if not missing: print(f"  ok   all {len(words)} words of the grammar are in the agent guide")
 sys.exit(1 if missing else 0)
 PYEOF
@@ -73,7 +73,7 @@ PYEOF
 
 # (4) llms.txt and llms-full.txt show agents the way
 for f in llms.txt llms-full.txt; do
-  grep -q "script/agents_guide/xlr8.txt" "$ROOT/$f" && ok "$f points to script/agents_guide/xlr8.txt" || bad "$f does not point to script/agents_guide/xlr8.txt"
+  grep -q "script/agents_guide/client_facing/xlr8.txt" "$ROOT/$f" && ok "$f points to script/agents_guide/client_facing/xlr8.txt" || bad "$f does not point to script/agents_guide/client_facing/xlr8.txt"
   grep -qi "workflow" "$ROOT/$f" && ok "$f talks about workflows" || bad "$f never mentions workflows"
 done
 

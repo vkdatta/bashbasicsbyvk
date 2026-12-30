@@ -412,7 +412,7 @@ _sp_conflict_decide() {
     _sp_load_set have "$file" "$_SP_CF_NAME"
     # one menu (never a one-line "Choose [1/2/3/n]"): u / q back out of the whole flow like every other menu
     _bvk_menu ans -t "Name already used" -i "❗" -d 3 \
-      -q "A set named '$_SP_CF_NAME' already exists in the $(_sp_op_label "$op") buffer (${#have[@]} item(s))." \
+      -q "A set named '$_SP_CF_NAME' already exists in the $(_sp_op_label "$op") buffer ($(_bvk_n ${#have[@]} item))." \
       "1:Add to it" "2:Replace it with the new items" "3:Deny — keep it as it is" "n:Use another name" || return 1
     [ "${_CM_ABORT:-0}" = 1 ] && return 1
     case "${ans,,}" in
@@ -462,7 +462,7 @@ _sp_stage_buffer() {
   local dupes="${rest%%|*}"
   local total="${rest#*|}"
 
-  local msg="📌 Buffered $added item(s) → $label"
+  local msg="📌 Buffered $(_bvk_n $added item) → $label"
   [ -n "$name" ] && msg="$msg as '$name'"
   [ "$dupes" -gt 0 ] && msg="$msg (skipped $dupes already buffered)"
 
@@ -475,7 +475,7 @@ _sp_stage_buffer() {
     if $persistent; then behavior="kept after d- applies it"; else behavior="cleared automatically after d- applies it"; fi
   fi
 
-  echo "$msg — $label buffer now holds $total item(s). Use v- to review, $use ($behavior)."
+  echo "$msg — $label buffer now holds $(_bvk_n $total item). Use v- to review, $use ($behavior)."
 }
 
 # Apply any op buffer to a destination directory.
@@ -512,7 +512,7 @@ _sp_apply_buffer() {
     return 0
   fi
 
-  echo "🔧 Applying $label buffer (${#live[@]} item(s)) → $dest"
+  echo "🔧 Applying $label buffer ($(_bvk_n ${#live[@]} item)) → $dest"
   case "$op" in
     sc) perform_shortcut "$dest" "${live[@]}" ;;
   esac

@@ -115,7 +115,7 @@ _fr_apply() {
       for p in "${_FR_LIST[@]}"; do [ -f "$p" ] && doomed+=("$p"); done      # folders in the list are name hits: a rename keeps their content
     fi
     if [ "${#doomed[@]}" -gt 0 ]; then
-      echo "💾 Backing up ${#doomed[@]} file(s) before the replace…"
+      echo "💾 Backing up $(_bvk_n ${#doomed[@]} file) before the replace…"
       _bk_guard findreplace "${doomed[@]}" || { echo "🚫 Nothing was changed."; return 1; }
     fi
   fi
@@ -135,6 +135,12 @@ _fr_resolve_clashes() {
   local -a all=() keep=()
   mapfile -t all < "$_FR_TMP/lines"
   _ov_begin
+  for line in "${all[@]}"; do
+    [[ "$line" == "  ❗ "*"$sfx"* && "$line" == *"  →  "* ]] || continue
+    body="${line#  ❗ }"; body="${body%%"$sfx"*}"
+    rel="${body%%  →  *}"; new="${body#*  →  }"; old="${root%/}/${rel%/}"
+    _OV_PLAN+=("${old%/*}/${new%/}")
+  done
   for line in "${all[@]}"; do
     if [ "$stop" = 0 ] && [[ "$line" == "  ❗ "*"$sfx"* && "$line" == *"  →  "* && "$line" != *\\* ]]; then
       body="${line#  ❗ }"; body="${body%%"$sfx"*}"
@@ -189,10 +195,10 @@ _fr_problems() { [ -s "$_FR_TMP/lines" ] && cat "$_FR_TMP/lines"; return 0; }
 # _fr_notes — one-line warnings the person must not miss (things that were skipped / failed)
 _fr_notes() {
   local n
-  n="${_FRS[skipped_binary]:-0}";  [ "$n" -gt 0 ] && echo "📜  $n binary file(s) skipped (Settings → Find & replace → Binary files)"
-  n="${_FRS[skipped_large]:-0}";   [ "$n" -gt 0 ] && echo "📜  $n file(s) over the size limit skipped (Settings → Find & replace → Big files)"
-  n="${_FRS[content_errors]:-0}";  [ "$n" -gt 0 ] && echo "❗ $n file(s) could not be read or edited (listed above with the reason)"
-  n="${_FRS[unreadable]:-0}";      [ "$n" -gt 0 ] && echo "❗ $n folder(s) could not be opened (permission?)"
+  n="${_FRS[skipped_binary]:-0}";  [ "$n" -gt 0 ] && echo "📜  $(_bvk_n $n "binary file" "binary files") skipped (Settings → Find & replace → Binary files)"
+  n="${_FRS[skipped_large]:-0}";   [ "$n" -gt 0 ] && echo "📜  $(_bvk_n $n file) over the size limit skipped (Settings → Find & replace → Big files)"
+  n="${_FRS[content_errors]:-0}";  [ "$n" -gt 0 ] && echo "❗ $(_bvk_n $n file) could not be read or edited (listed above with the reason)"
+  n="${_FRS[unreadable]:-0}";      [ "$n" -gt 0 ] && echo "❗ $(_bvk_n $n folder) could not be opened (permission?)"
   return 0
 }
 

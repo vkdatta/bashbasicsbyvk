@@ -67,7 +67,7 @@ _cs_accounts_add() {
     if [ "$have" = 1 ]; then dup+=("$n"); continue; fi
     _CS_ACCOUNTS+=("$n"); _CS_NEW+=("$n"); added=$((added+1))
   done
-  [ "$added" -gt 0 ] && echo "   ✅ added $added profile(s)"
+  [ "$added" -gt 0 ] && echo "   ✅ added $(_bvk_n $added profile)"
   [ "${#dup[@]}" -gt 0 ] && echo "   (already saved: ${dup[*]})"
   [ "${#bad[@]}" -gt 0 ] && echo "   ❌ not an e-mail address, skipped: ${bad[*]}"
   [ "$added" -gt 0 ]

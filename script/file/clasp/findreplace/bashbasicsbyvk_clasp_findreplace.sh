@@ -101,7 +101,7 @@ _clasp_fr_results_fill() {
       miss=$((miss + 1))
     fi
   done
-  [ "$miss" -gt 0 ] && echo "📜  $miss hit(s) are not in the local list yet (press rf, then look in their folders)."
+  [ "$miss" -gt 0 ] && echo "📜  $(_bvk_n $miss hit) not in the local list yet (press rf, then look in their folders)."
   return 0
 }
 
@@ -110,12 +110,12 @@ _clasp_fr_notes() {
   local n p w
   n="${_CLS[skipped]:-0}"
   if [ "$n" -gt 0 ]; then
-    echo "📜  $n file(s) skipped:"
+    echo "📜  $(_bvk_n $n file) skipped:"
     while IFS=$'\t' read -r p w; do echo "      $p: $w"; done < <(head -3 "$_CL_TMP/skipped.tsv")
   fi
   n="${_CLS[errors]:-0}"
   if [ "$n" -gt 0 ]; then
-    echo "❗ $n file(s) could not be read or changed:"
+    echo "❗ $(_bvk_n $n file) could not be read or changed:"
     while IFS=$'\t' read -r p w; do echo "      $p: $w"; done < <(head -3 "$_CL_TMP/errors.tsv")
   fi
   return 0
@@ -129,7 +129,7 @@ _clasp_fr_step_results() {
   _clasp_fr_exec find || return 0
   if [ "${_CLS[hits]:-0}" -eq 0 ]; then echo "No results."; _clasp_fr_notes; return 0; fi
   _clasp_fr_notes
-  _clasp_fr_results_fill "🔍 find: $pat  (${#_CLF_PATHS[@]} result(s))"
+  _clasp_fr_results_fill "🔍 find: $pat  ($(_bvk_n ${#_CLF_PATHS[@]} result))"
   _results_view -p handle_selection             # the same screen "==" gives: a number opens that hit (file: its menu)
   case $? in 1) return 1 ;; 2) return 2 ;; esac
   return 0
@@ -157,7 +157,7 @@ _clasp_fr_step_preview() {
   _clasp_fr_exec apply "$only" || return 0
   _clasp_fr_notes
   if [ "${_CLS[hits]:-0}" -gt 0 ]; then
-    echo "💫 Replaced ${_CLS[occurrences]:-0} occurrence(s) in ${_CLS[hits]} file(s) in Google Drive."
+    echo "💫 Replaced $(_bvk_n ${_CLS[occurrences]:-0} occurrence) in $(_bvk_n ${_CLS[hits]} file) in Google Drive."
     echo "   Google keeps each file's version history: File → Version history brings the old text back."
     # text files changed in Google: the mirror's size and date are stale until the folder is listed again
     if [ "${_CLS[kind_txt]:-0}" -gt 0 ] || [ "${_CLS[kind_other]:-0}" -gt 0 ]; then _gd_refresh >/dev/null 2>&1; fi

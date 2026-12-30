@@ -1469,13 +1469,47 @@ _bvk_unique_name() {
   return 0
 }
 # ── OVERRIDES: the ONE answer to "something with that name is already there" (Settings › Others › Overrides)
-# _ov_begin                      a new action starts: forget the last "apply to every item"
+# _ov_begin                      a new action starts: forget the last "apply to the rest"
+# _ov_plan_into [-m] DIR SOURCE...   (or  _OV_PLAN+=(TARGET...))  a batch names its targets after _ov_begin, so "apply to the
+#     other ... too?" is asked only when another of them clashes. No plan = a single item = never asked. -m: a move (same file skipped)
 # _ov_resolve TARGET file|dir [SOURCE]   rc 0 go (write to _OV_TARGET, then call _ov_done RC) · 1 leave this item · 2 cancelled
 declare -g _OV_ALL_file="" _OV_ALL_dir="" _OV_STOP=0 _OV_ASIDE="" _OV_TARGET="" _OV_DRV=_ovl _OV_ASIDE_DRV=_ovl _OV_XKIND=file
 # A DRIVER says how one place (this device, Cloud Shell, a rclone remote) answers four things: ${DRV}_exists PATH (sets _OV_XKIND) ·
 # ${DRV}_aside PATH (set it aside, _OV_ASIDE = the hold) · ${DRV}_drop HOLD · ${DRV}_back HOLD PATH.  _ovl = this device (default).
 # A remote transfer sets  _OV_DRV=_ovg|_ovr  after _ov_begin; _ov_begin puts it back to _ovl.
-_ov_begin() { _OV_ALL_file=""; _OV_ALL_dir=""; _OV_STOP=0; _OV_DRV=_ovl; }
+declare -ga _OV_PLAN=()
+_ov_begin() { _OV_ALL_file=""; _OV_ALL_dir=""; _OV_STOP=0; _OV_DRV=_ovl; _OV_PLAN=(); }
+_ov_plan_into() {
+  local move=0 dir src
+  [ "$1" = -m ] && { move=1; shift; }
+  dir="${1%/}"; shift
+  for src in "$@"; do
+    src="${src%/}"
+    [ -e "$src" ] || [ -L "$src" ] || continue
+    (( move )) && [ "$src" -ef "$dir/${src##*/}" ] && continue
+    _OV_PLAN+=("$dir/${src##*/}")
+  done
+}
+# one planned target is being handled: drop it from the plan
+_ov_take() {
+  local i
+  for i in "${!_OV_PLAN[@]}"; do
+    [ "${_OV_PLAN[i]%/}" = "$1" ] && { unset '_OV_PLAN[i]'; return 0; }
+  done
+}
+# _ov_more TARGET KIND → 0 when a later target of this batch will raise the same question (same kind)
+_ov_more() {
+  local p keep="$_OV_XKIND" rc=1
+  local -A seen=()
+  for p in "${_OV_PLAN[@]}"; do
+    p="${p%/}"
+    if [ "$p" = "$1" ] || [ -n "${seen[$p]:-}" ]; then rc=0; break; fi
+    seen[$p]=1
+    "${_OV_DRV}_exists" "$p" && [ "$_OV_XKIND" = "$2" ] && { rc=0; break; }
+  done
+  _OV_XKIND="$keep"
+  return "$rc"
+}
 _ovl_exists() { [ -e "$1" ] || [ -L "$1" ] || return 1; if [ -d "$1" ] && [ ! -L "$1" ]; then _OV_XKIND=dir; else _OV_XKIND=file; fi; return 0; }
 _ovl_aside() {
   _lk_load
@@ -1505,10 +1539,14 @@ _ovq_act() {
   _mc_select act "$what already exists: ${tgt##*/}" "new|Keep new — remove the existing one, replace it with the new one" \
     "old|Keep old — skip this one" "both|Keep both — write the new one with a suffix"
 }
-_ovq_all() { _mc_select all "Apply to every item in this action?" "y|Yes" "n|No"; }
+_ovq_all() {
+  _ov_more "$tgt" "$kind" || return 5                  # nothing else clashes: no second question
+  _mc_select all "Do the same for the other ${what,,}s that already exist?" "y|Yes" "n|No, ask me each time"
+}
 _ov_resolve() {
-  local tgt="${1%/}" kind="$2" src="${3:-}" what=File var cache act all
+  local tgt="${1%/}" kind="$2" src="${3:-}" what=File var cache act all=""
   _OV_TARGET="$tgt"; _OV_ASIDE=""; _OV_ACT=none
+  _ov_take "$tgt"
   "${_OV_DRV}_exists" "$tgt" || return 0
   [ "$_OV_STOP" = 1 ] && return 2
   kind="$_OV_XKIND"

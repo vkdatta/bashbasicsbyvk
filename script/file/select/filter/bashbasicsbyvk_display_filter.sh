@@ -212,7 +212,7 @@ _disp_set() {
   _disp_rec_new=$rec
   _disp_store "$expr" "${csvs[@]}"
   [ -z "${_DISP_NOHIST:-}" ] && _rule_hist_add "$expr"        # → .r › Last used
-  if [ "$rec" = 1 ]; then echo "🔎 Display filter set — $cnt item(s) match in this folder and below"; else echo "🔎 Display filter set — $cnt item(s) match here"; fi
+  if [ "$rec" = 1 ]; then echo "🔎 Display filter set — $(_bvk_n $cnt item) match in this folder and below"; else echo "🔎 Display filter set — $(_bvk_n $cnt item) match here"; fi
   [ "$cnt" -eq 0 ] && echo "📜  Nothing matches in this folder (filter stays on; .d.clr to clear)"
   return 0
 }

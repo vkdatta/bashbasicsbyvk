@@ -8,6 +8,10 @@ _create_names() {               # KIND(file|dir) NOUN PROMPT
   IFS=',' read -ra names <<< "$list"
   _ov_begin
   for name in "${names[@]}"; do
+    name="${name#"${name%%[![:space:]]*}"}"; name="${name%"${name##*[![:space:]]}"}"
+    [ -n "$name" ] && _OV_PLAN+=("$path/$name")
+  done
+  for name in "${names[@]}"; do
     name="${name#"${name%%[![:space:]]*}"}"; name="${name%"${name##*[![:space:]]}"}"      # "a, b" makes "a" and "b", not "a" and " b"
     [ -z "$name" ] && continue
     if _bvk_name_too_long "$name"; then _bvk_name_refuse "$name" "$noun"; skipped=$((skipped+1)); continue; fi

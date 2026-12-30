@@ -22,7 +22,7 @@ _fxdel_run_selected() {
   [ "$total" -eq 0 ] && { echo "❌ Nothing to delete"; return; }
 
   # ONE gate: Confirm delete (lock gate l-N) → Back up before deleting (Settings → File API → Backup); u = one question back
-  _lk_delete_gate "Are you really sure you want to delete $total item(s)? This action can't be undone. (y/n): " || return $?
+  _lk_delete_gate "Delete $(_bvk_what "${selected_items[@]}")? This can't be undone. (y/n): " || return $?
   total=${#selected_items[@]}
 
   local ok=0 item err
@@ -36,9 +36,9 @@ _fxdel_run_selected() {
   done
 
   if [ ${#failed[@]} -eq 0 ]; then
-    echo "💫 Deleted $ok out of $total item(s). I can feel the space 🚀"
+    echo "💫 Deleted $(_bvk_what "${selected_items[@]}"). I can feel the space 🚀"
   else
-    echo "🔴  Deleted $ok out of $total item(s)."
+    echo "🔴  Deleted $ok out of $(_bvk_n $total item)."
     echo "❌ Failed (${#failed[@]}):"
     for item in "${failed[@]}"; do echo "  • $item"; done
   fi

@@ -133,21 +133,21 @@ _find_what() {
 # _find_numbers_summary → "3 name(s) to rename · 12 match(es) in 4 file(s)" for the current preview stats
 _find_preview_summary() {
   local -a p=()
-  [ "${_FRS[names_planned]:-0}" -gt 0 ] && p+=("${_FRS[names_planned]} name(s) to rename")
-  [ "${_FRS[files_matched]:-0}" -gt 0 ] && p+=("${_FRS[occurrences]:-0} match(es) in ${_FRS[files_matched]} file(s)")
-  [ "${_FRS[names_conflict]:-0}" -gt 0 ] && p+=("${_FRS[names_conflict]} name clash(es) (skipped)")
-  [ "${_FRS[names_invalid]:-0}" -gt 0 ] && p+=("${_FRS[names_invalid]} unusable new name(s) (skipped)")
+  [ "${_FRS[names_planned]:-0}" -gt 0 ] && p+=("$(_bvk_n ${_FRS[names_planned]} name) to rename")
+  [ "${_FRS[files_matched]:-0}" -gt 0 ] && p+=("$(_bvk_n ${_FRS[occurrences]:-0} match matches) in $(_bvk_n ${_FRS[files_matched]} file)")
+  [ "${_FRS[names_conflict]:-0}" -gt 0 ] && p+=("$(_bvk_n ${_FRS[names_conflict]} "name clash" "name clashes") (skipped)")
+  [ "${_FRS[names_invalid]:-0}" -gt 0 ] && p+=("$(_bvk_n ${_FRS[names_invalid]} "unusable new name" "unusable new names") (skipped)")
   local IFS=$'·'; printf '%s' "${p[*]//·/ · }"
 }
 
 # _find_apply_report — what an apply run did
 _find_apply_report() {
   local n any=0
-  n="${_FRS[names_renamed]:-0}";  if [ "$n" -gt 0 ]; then echo "💫 Renamed $n item(s)."; any=1; fi
-  n="${_FRS[files_changed]:-0}";  if [ "$n" -gt 0 ]; then echo "💫 Replaced ${_FRS[occurrences]:-0} occurrence(s) in $n file(s)."; any=1; fi
-  n="${_FRS[names_conflict]:-0}"; [ "$n" -gt 0 ] && echo "❗ $n rename(s) skipped: a file or folder with that name already exists (or two items wanted the same name)."
-  n="${_FRS[names_invalid]:-0}";  [ "$n" -gt 0 ] && echo "❗ $n rename(s) skipped: the new name is empty, too long or contains a /."
-  n="${_FRS[names_error]:-0}";    [ "$n" -gt 0 ] && echo "❗ $n rename(s) failed (see the lines above)."
+  n="${_FRS[names_renamed]:-0}";  if [ "$n" -gt 0 ]; then echo "💫 Renamed $(_bvk_n $n item)."; any=1; fi
+  n="${_FRS[files_changed]:-0}";  if [ "$n" -gt 0 ]; then echo "💫 Replaced $(_bvk_n ${_FRS[occurrences]:-0} occurrence) in $(_bvk_n $n file)."; any=1; fi
+  n="${_FRS[names_conflict]:-0}"; [ "$n" -gt 0 ] && echo "❗ $(_bvk_n $n rename) skipped: a file or folder with that name already exists (or two items wanted the same name)."
+  n="${_FRS[names_invalid]:-0}";  [ "$n" -gt 0 ] && echo "❗ $(_bvk_n $n rename) skipped: the new name is empty, too long or contains a /."
+  n="${_FRS[names_error]:-0}";    [ "$n" -gt 0 ] && echo "❗ $(_bvk_n $n rename) failed (see the lines above)."
   [ "$any" = 0 ] && echo "Nothing was changed."
   return 0
 }
@@ -168,7 +168,7 @@ _find_step_results() {
   n="${_FRS[listed]:-0}"
   if [ "$n" -eq 0 ]; then echo "No results."; _fr_notes; return 0; fi
   _fr_notes
-  _fr_results_fill "🔍 find: $pat  (${#_FR_LIST[@]} result(s))"
+  _fr_results_fill "🔍 find: $pat  ($(_bvk_n ${#_FR_LIST[@]} result))"
   _results_view -p handle_selection             # the same screen "==" gives: a number opens that hit (folder: go there · file: its menu)
   case $? in 1) return 1 ;; 2) return 2 ;; esac
   return 0
@@ -220,7 +220,7 @@ _find_csv_rows() {
       parts+=("$nn $verb_n"); cnt+=("$nn renamed")
     fi
     if [ "$_fr_scope" != names ]; then
-      parts+=("$oc instance(s) in $fl file(s)"); cnt+=("$oc instances")
+      parts+=("$(_bvk_n $oc instance) in $(_bvk_n $fl file)"); cnt+=("$oc instances")
     fi
     local IFS=','; local joined="${parts[*]}"; local cjoined="${cnt[*]}"; unset IFS
     joined="${joined//,/, }"; cjoined="${cjoined//,/, }"
@@ -250,7 +250,7 @@ _find_step_csv_confirm() {
   _find_csv_read "$csv_file" csv_finds csv_reps
   if [ ${#csv_finds[@]} -eq 0 ]; then echo "❌ No valid rows found in CSV."; return 3; fi
   _find_options_line
-  echo "📋 ${#csv_finds[@]} row(s), applied one after the other, in: $path"
+  echo "📋 $(_bvk_n ${#csv_finds[@]} row), applied one after the other, in: $path"
   abs_csv_file="$(cd "$(dirname "$csv_file")" && pwd)/$(basename "$csv_file")"
   _fr_finds=("${csv_finds[@]}"); _fr_reps=("${csv_reps[@]}")
   _fr_excl=("$abs_csv_file")                  # the CSV itself is never edited or renamed
@@ -263,8 +263,9 @@ _find_step_csv_confirm() {
   elif [ "$find_confirm_mode" != direct ]; then
     echo "📋 Total — $(_find_preview_summary)"
     _fr_notes
-    _bvk_yn ok "Apply all ${#csv_finds[@]} row(s)?" || { _mc_unwind && return 2; return 1; }   # u = back one question
-    [[ "$ok" =~ ^[Yy]$ ]] || { echo "Aborted."; return 3; }
+    local _q="Apply all ${#csv_finds[@]} rows?"; [ "${#csv_finds[@]}" -eq 1 ] && _q="Apply this change?"
+    _bvk_yn ok "$_q" || { _mc_unwind && return 2; return 1; }   # u = back one question
+    [[ "$ok" =~ ^[Yy]$ ]] || { echo "🚫 Cancelled"; return 3; }
   fi
   return 0
 }
@@ -285,7 +286,7 @@ _find_replace_csv() {
   _fr_problems
   _find_apply_report
   _fr_notes
-  echo "🎉 Multi Mutation complete — ${#csv_finds[@]} row(s) processed."
+  echo "🎉 Multi Mutation complete — $(_bvk_n ${#csv_finds[@]} row) processed."
   return 0
 }
 

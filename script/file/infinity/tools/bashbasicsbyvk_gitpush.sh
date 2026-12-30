@@ -964,7 +964,7 @@ else
         UNPUSHED_COUNT="$(git rev-list --count "@{u}..HEAD" 2>/dev/null || echo 0)"
 
         if [[ "$UNPUSHED_COUNT" -gt 0 ]]; then
-            _gp_info "$UNPUSHED_COUNT unpushed local commit(s) detected."
+            _gp_info "$(_bvk_n $UNPUSHED_COUNT "unpushed local commit" "unpushed local commits") detected."
             _gp_info "Skipping version and commit prompts."
             _gp_info "Proceeding directly to push/recovery."
         else

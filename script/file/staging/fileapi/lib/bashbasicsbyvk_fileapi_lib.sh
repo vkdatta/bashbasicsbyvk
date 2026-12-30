@@ -526,7 +526,7 @@ _bb_credit_gate() {
       esac
     else
       if [ "${_BB_E_MAXS:-0}" -lt 3600 ]; then
-        echo "❌ Not enough credits: $what needs at least $_BB_E_ONEH credit(s) even for the shortest time (1 hour); you have $_BB_E_BAL."
+        echo "❌ Not enough credits: $what needs at least $(_bvk_n $_BB_E_ONEH credit) even for the shortest time (1 hour); you have $_BB_E_BAL."
         echo "   Top up your credits, or select less data."
         return 1
       fi

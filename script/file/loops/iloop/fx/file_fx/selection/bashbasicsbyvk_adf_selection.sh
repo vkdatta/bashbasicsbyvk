@@ -29,7 +29,7 @@ _fx_sel_need() {
     echo "📜  Nothing selected — use a .s command in the file view first"
     return 1
   fi
-  [ "$_SEL_VANISHED" -gt 0 ] && echo "🔴  $_SEL_VANISHED selected item(s) no longer exist — skipped"
+  [ "$_SEL_VANISHED" -gt 0 ] && echo "🔴  $(_bvk_n $_SEL_VANISHED "selected item" "selected items") skipped — no longer there"
   return 0
 }
 
@@ -91,7 +91,7 @@ _fx_sel_pick_add() {                 # <paths...>  (already-chosen ones are skip
     [ -n "${_PK_HAVE[$p]+x}" ] && continue
     _PK_HAVE["$p"]=1; _PK_CHOSEN+=("$p"); added=$((added+1))
   done
-  echo "➕ Chosen +$added — ${#_PK_CHOSEN[@]} item(s) in total  (v to review, c to take them)"
+  echo "➕ Chosen +$added — $(_bvk_n ${#_PK_CHOSEN[@]} item) in total  (v to review, c to take them)"
 }
 
 # _fx_sel_rows <title> <items...>   0 = back · 2 = confirm · 1 = cancel
@@ -192,7 +192,7 @@ _fx_sel_pick() {
     [ "${_k_t[$i]}" = once ] && _sp_drop_paths "${_k_f[$i]}" "${sel[@]}"
   done
   _sp_drop_unnamed_paths "$(_sp_file_for sl false)" "${sel[@]}"      # taken flat items of the once buffer (s-) leave it; s-- stays
-  echo "🎯 ${#sel[@]} item(s) chosen"
+  echo "🎯 $(_bvk_n ${#sel[@]} item) chosen"
   return 0
 }
 
@@ -211,7 +211,7 @@ _fx_sel_stage() {                   # _fx_sel_stage <buffer-file> <label>
   _fx_sel_need || return
   _sp_ensure_store
   _csv_append_batch "$1" "${sel[@]}"
-  local msg="📌 Staged for $2: $_CSV_ADDED/${#sel[@]} item(s)"
+  local msg="📌 Staged for $2: $_CSV_ADDED/$(_bvk_n ${#sel[@]} item)"
   [ "${#_CSV_DUPES[@]}" -gt 0 ] && msg="$msg (${#_CSV_DUPES[@]} already staged)"
   echo "$msg"
   [ "$_CSV_ADDED" -gt 0 ] && echo "⏩ Navigate to destination, then use d- to apply."
@@ -225,7 +225,7 @@ _fx_adf_sel_view() {
   for i in "${!_v_n[@]}"; do
     [ "${_v_t[$i]}" = flat ] && continue
     _sp_load_set part "${_v_f[$i]}" "${_v_n[$i]}"
-    echo "🎯 Set '${_v_n[$i]}' (${_v_t[$i]}) — ${#part[@]} item(s)"
+    echo "🎯 Set '${_v_n[$i]}' (${_v_t[$i]}) — $(_bvk_n ${#part[@]} item)"
     _sel_preview part
   done
 }

@@ -1,0 +1,11 @@
+ISSUE IN BRIEF
+Prompts and messages asked or said things that made no sense for the number of items: apply-to-all with nothing else to apply to, "(s)" plurals, delete questions that named nothing, mixed cancel wording.
+
+HOW DID YOU DEBUG
+Read the overwrite resolver and every caller; grepped prompts, counts and cancel messages. Static reading; test runs are reported in the delivery.
+
+CAUSE
+_ov_resolve saw one item at a time and always asked the second question; messages were written per site with no plural or naming helper.
+
+FIX
+_ov_plan_into / _ov_more in viewport.sh, batch callers name their targets; _bvk_n and _bvk_what in menuchrome.sh; prompts reworded; script/agents_guide/ux_guide.txt and AGENTS.md R26.

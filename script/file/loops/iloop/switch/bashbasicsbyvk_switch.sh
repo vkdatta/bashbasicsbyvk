@@ -65,13 +65,13 @@ _sw_remove_paths() {
   fi
   n=${#selected_items[@]}
   [ "$n" -eq 0 ] && { echo "📜  Nothing selected"; return 0; }
-  _bvk_yn ans "Remove $n bookmark(s)? Only the bookmark goes — what it points to is NOT touched." -d none || return 0
-  case "${ans,,}" in y|yes) ;; *) echo "Cancelled."; return 0 ;; esac
+  _bvk_yn ans "Remove $(_bvk_n $n bookmark)? Only the bookmark goes — what it points to is NOT touched." -d none || return 0
+  case "${ans,,}" in y|yes) ;; *) echo "🚫 Cancelled"; return 0 ;; esac
   local it removed=0
   for it in "${selected_items[@]}"; do
     rm -rf -- "$it" && { _carry_forget "$it"; removed=$((removed+1)); }
   done
-  echo "💫 Removed $removed bookmark(s)"
+  echo "💫 Removed $(_bvk_n $removed bookmark)"
 }
 
 # recents and favourites are "managed" tabs: the normal file commands are blocked
@@ -377,7 +377,7 @@ _sw_menu_body() {
             : > "$_RC_FILE"
             echo "💫 Recents list cleared."
           else
-            echo "Cancelled."
+            echo "🚫 Cancelled"
           fi
         else
           _sw_recents_blocked

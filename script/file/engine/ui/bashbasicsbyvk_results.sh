@@ -27,11 +27,12 @@ declare -g  _RES_ROOT="" _RES_HDR="" _RES_APPLY=0 _RES_CHOICE="" _RES_PICK=""
 
 # a preview adds  a) Apply to ALL  to the main footer; a plain results screen has exactly the main footer
 _mc_footer_register results_apply a:Apply_to_ALL u.up cd:Change_directory q '|' h:Home s:Settings -h:Help -u:Upgrade
+_mc_footer_register results_apply_one a:Apply u.up cd:Change_directory q '|' h:Home s:Settings -h:Help -u:Upgrade
 # the key  a  exists only in a preview: cc and the footer (ADVERT, engine/bashbasicsbyvk_advert.sh) advertise it only while this is true
 _results_is_preview() { [ "${_RES_APPLY:-0}" = 1 ]; }
 _dp_when results _results_is_preview a
 
-_results_footer() { if [ "${_RES_APPLY:-0}" = 1 ]; then _tpl_footer JR9TZ5 @results_apply; else _menu_footer_lines; fi; }
+_results_footer() { if [ "${_RES_APPLY:-0}" = 1 ]; then if [ "${#_RES_LIST[@]}" -eq 1 ]; then _tpl_footer JR9TZ5 @results_apply_one; else _tpl_footer JR9TZ5 @results_apply; fi; else _menu_footer_lines; fi; }
 
 _results_view() {
   local handler="" stay=0 c rc=0 n p p0 i pi hl=0 reload=0 gone root="${_RES_ROOT:-$path}"
@@ -92,7 +93,7 @@ _results_view() {
             done
             if (( ${#keep[@]} != ${#_RES_LIST[@]} )); then
               _RES_LIST=("${keep[@]}")
-              [[ "$_RES_HDR" =~ \([0-9]+\ result\(s\)\) ]] && _RES_HDR="${_RES_HDR/"${BASH_REMATCH[0]}"/(${#keep[@]} result(s))}"
+              [[ "$_RES_HDR" =~ \([0-9]+\ results?\) ]] && _RES_HDR="${_RES_HDR/"${BASH_REMATCH[0]}"/($(_bvk_n ${#keep[@]} result))}"
             fi
             (( ${#_RES_LIST[@]} )) || { rc=1; break; }            # nothing left to show: back one step
             hl=$(( pi - gone )); (( hl < 0 )) && hl=0; (( hl >= ${#_RES_LIST[@]} )) && hl=$(( ${#_RES_LIST[@]} - 1 ))

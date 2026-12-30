@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # The file picker guide stays true.   bash tests/pty/fast/engine/filepicker_guide.sh
-# script/agents_guide/filepicker.txt is the file a user's own agent reads to use the file picker, so it must not go stale:
+# script/agents_guide/client_facing/filepicker.txt is the file a user's own agent reads to use the file picker, so it must not go stale:
 #  (1) every example in it (between "--- example: NAME ---" and "--- end example ---") is accepted by the real rule parser (_pf_parse)
 #  (2) every verb / kind / extension word the parser knows, every exit code of the shell door and every name of the python door is in the guide
 #  (3) every repository path the guide names exists
 #  (4) llms.txt and llms-full.txt point agents at the guide
 #  (5) AGENTS.md carries the rule that keeps the guide current
-# When this fails you changed the file picker: update script/agents_guide/filepicker.txt in the same change (AGENTS.md rule 19).
+# When this fails you changed the file picker: update script/agents_guide/client_facing/filepicker.txt in the same change (AGENTS.md rule 19).
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
-GUIDE="$ROOT/script/agents_guide/filepicker.txt"
+GUIDE="$ROOT/script/agents_guide/client_facing/filepicker.txt"
 PF="$(find "$ROOT/script" -name bashbasicsbyvk_pickfilter.sh | head -1)"
 DOOR="$(find "$ROOT/script" -name bashbasicsbyvk_filepicker -type f | head -1)"
 PYDOOR="$(find "$ROOT/script" -name bashbasicsbyvk_filepicker.py | head -1)"
 fail=0; ok() { echo "  ok   $*"; }; bad() { echo "  FAIL $*"; fail=1; }
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 
-[ -r "$GUIDE" ] && ok "the agent guide exists: script/agents_guide/filepicker.txt" || { bad "script/agents_guide/filepicker.txt is missing"; exit 1; }
+[ -r "$GUIDE" ] && ok "the agent guide exists: script/agents_guide/client_facing/filepicker.txt" || { bad "script/agents_guide/client_facing/filepicker.txt is missing"; exit 1; }
 [ -r "$PF" ] && [ -r "$DOOR" ] && [ -r "$PYDOOR" ] && ok "the picker files are found" || { bad "cannot find the picker files (pickfilter.sh, the shell door, the python door)"; exit 1; }
 # shellcheck disable=SC1090
 source "$PF"
@@ -87,12 +87,12 @@ PYEOF
 
 # (4) llms.txt and llms-full.txt show agents the way
 for f in llms.txt llms-full.txt; do
-  grep -q "script/agents_guide/filepicker.txt" "$ROOT/$f" && ok "$f points to script/agents_guide/filepicker.txt" || bad "$f does not point to script/agents_guide/filepicker.txt"
+  grep -q "script/agents_guide/client_facing/filepicker.txt" "$ROOT/$f" && ok "$f points to script/agents_guide/client_facing/filepicker.txt" || bad "$f does not point to script/agents_guide/client_facing/filepicker.txt"
   grep -qi "bashbasicsbyvk_filepicker" "$ROOT/$f" && ok "$f names bashbasicsbyvk_filepicker" || bad "$f never names bashbasicsbyvk_filepicker"
 done
 
 # (5) AGENTS.md keeps the guide current
-grep -q "agents_guide/filepicker.txt" "$ROOT/AGENTS.md" && ok "AGENTS.md carries the rule that keeps the picker guide current" || bad "AGENTS.md has no rule about script/agents_guide/filepicker.txt"
+grep -q "agents_guide/client_facing/filepicker.txt" "$ROOT/AGENTS.md" && ok "AGENTS.md carries the rule that keeps the picker guide current" || bad "AGENTS.md has no rule about script/agents_guide/client_facing/filepicker.txt"
 
 [ "$fail" = 0 ] && echo "ALL OK" || echo "FAILED"
 exit "$fail"

@@ -16,6 +16,7 @@ AGENTS.md
 │   misc      R8 settings text · R9 generated lists · R19 picker guide · R20 icons · R21 notices · R23 how rules are written · R24 results survive · R25 one job, one home
 ├─ T1-T3      tests: run · write static · write pty
 ├─ I1-I3      install · add/rename/delete a file · checks
+├─ R26        UX: read the guide before changing what a person sees
 └─ F1 F1a · A1 A2   footer and cc · advert (declare once)
 ```
 
@@ -293,7 +294,7 @@ Question: can I find the cause or confirm the fix by READING the scripts and sta
 - Migrate legacy in the SAME change; answer keys keep their old values.
 - Check: `tests/pty/fast/menus/menu_templates.sh` (scans every file under `script/`); exceptions: `tests/known_failing.txt` WITH reason and date.
 
-**R19 · The file picker's agent guide stays true: change the picker, update `script/agents_guide/filepicker.txt` in the SAME change.**
+**R19 · The file picker's agent guide stays true: change the picker, update `script/agents_guide/client_facing/filepicker.txt` in the SAME change.**
 - A user's own AI agent reads it for "use the bashbasicsbyvk filepicker"; a stale guide makes it call the picker wrongly.
 - "Anything" = a command word or kind (`allow`, `block`, `.ext`), an option (`-s`, `-f`), an exit code, a Python name, a message shown, picker keys, or any change to `bashbasicsbyvk_filepicker`, `.py`, `bashbasicsbyvk_qbridge.py`, `bashbasicsbyvk_pickfilter.sh`, `local_navigator` in `bashbasicsbyvk_transfer.sh`.
 - Every example sits between `--- example: NAME ---` and `--- end example ---` and must pass the real parser (`_pf_parse`). Keep `llms.txt` and `llms-full.txt` true (File picker section) and add a corpus note (→R5).
@@ -349,6 +350,16 @@ Question: can I find the cause or confirm the fix by READING the scripts and sta
 - Never: an allowlist, a baseline, a renamed local or reworded message to slip past the suite.
 - Why: copies drift (one gets the fix or the cleanup, its twin does not), and an opt-in scan (→I3) never ran in time.
 - Check: suite `dupes`: `clone` (same body) · `second` (job outside its owner) · `stale` (row no longer matches).
+
+**R26 · Read the UX guide before you change anything a person sees.** (`script/agents_guide/admin_facing/ux_guide.txt`)
+- When: adding or editing a prompt, question, menu, footer label, message or count; reviewing for UX.
+- Do: follow it; walk the flow with 0, 1 and many items before delivering.
+- Do: counts through `_bvk_n`, targets through `_bvk_what` (`bashbasicsbyvk_menuchrome.sh`); batches name their targets with `_ov_plan_into`.
+- Never: `item(s)`, "apply to all" with nothing else to apply to, a vague "Are you sure?".
+- New kind of UX mistake found? Add one line to the guide in the same change.
+- Why: each of these reached people and passed every test.
+- Check: none (read the guide).
+- Where guides live: `script/agents_guide/client_facing/` = read by a user's own AI agent (how to USE the app's tools); `admin_facing/` = read by agents changing this repo. A new guide goes in one of the two.
 
 ## T — Tests: seconds, not half an hour
 

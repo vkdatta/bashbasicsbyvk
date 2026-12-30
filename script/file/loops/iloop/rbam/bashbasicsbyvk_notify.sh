@@ -227,7 +227,8 @@ _nf_cmd() {
     clr)
       [ ${#_NF_ID[@]} -gt 0 ] || { echo "📜  Nothing to clear."; return 0; }
       local ans i
-      _bvk_yn ans "Dismiss all ${#_NF_ID[@]} notification(s)?" -d none || return 0
+      local q="Dismiss all ${#_NF_ID[@]} notifications?"; [ ${#_NF_ID[@]} -eq 1 ] && q="Dismiss this notification?"
+      _bvk_yn ans "$q" -d none || return 0
       [[ "${ans,,}" == y* ]] || { echo "🚫 Nothing dismissed."; return 0; }
       for i in "${!_NF_ID[@]}"; do _nf_dismiss "${_NF_ID[$i]}" >/dev/null 2>&1; done
       echo "💫 Cleared."; _NF_LOADED=0; return 0 ;;

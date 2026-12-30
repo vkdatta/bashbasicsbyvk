@@ -287,6 +287,15 @@ _mc_steps() {
   return 0
 }
 
+# ── wording (script/agents_guide/admin_facing/ux_guide.txt)
+# _bvk_n COUNT NOUN [PLURAL]   "1 file" · "3 files"
+_bvk_n() { local w="$2"; [ "$1" = 1 ] || w="${3:-${2}s}"; builtin printf '%s %s' "$1" "$w"; }
+# _bvk_what PATH...            one item is named, several are counted: "'notes.txt'" · "3 items"
+_bvk_what() {
+  if [ "$#" = 1 ]; then local p="${1%/}"; p="${p##*/}"; builtin printf "'%s'" "${p//[$'\n\t']/ }"
+  else builtin printf '%s items' "$#"; fi
+}
+
 # ── MC-01 / MC-02: numbered selection (and the two-option setting)
 #   _mc_select [-d DEFAULT] [-b] [-s SUB]... [-x ITEM]... OUTVAR "Title" ROW...
 #     -d VALUE  Enter picks the row with that value (marked "(default)");  without it a bare Enter is an invalid answer
@@ -410,7 +419,7 @@ _mc_review() {
     case "$_mrv_a" in
       c)
         if (( ${#_mrv_ref[@]} == 0 )); then echo "🔴  Nothing selected — add items before confirming."
-        else echo "💫 Selections confirmed (${#_mrv_ref[@]} item(s))"; return 0; fi ;;
+        else echo "💫 Selections confirmed ($(_bvk_n ${#_mrv_ref[@]} item))"; return 0; fi ;;
       x)
         if (( ${#_mrv_ref[@]} == 0 )); then echo "🔴  Nothing to remove."; continue; fi
         _mc_text _mrv_a "Remove: " "Remove selected item numbers:" "Enter: 1,3 or 2-5"; _mrv_rc=$?
@@ -421,7 +430,7 @@ _mc_review() {
         _mrv_new=(); _mrv_i=1
         for _mrv_s in "${_mrv_ref[@]}"; do [ -z "${_mrv_del[$_mrv_i]+x}" ] && _mrv_new+=("$_mrv_s"); _mrv_i=$(( _mrv_i + 1 )); done
         _mrv_ref=("${_mrv_new[@]}")
-        echo "💫 Removed ${#_mrv_rm[@]} item(s). Remaining: ${#_mrv_ref[@]}" ;;
+        echo "💫 Removed $(_bvk_n ${#_mrv_rm[@]} item). Remaining: ${#_mrv_ref[@]}" ;;
       *) _bvk_invalid ;;
     esac
   done

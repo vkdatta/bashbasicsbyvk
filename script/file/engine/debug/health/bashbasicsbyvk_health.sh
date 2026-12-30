@@ -382,7 +382,7 @@ _hl_xfer_roundtrip() {                         # _hl_xfer_roundtrip <bin>
     return 1
   fi
   key="$(printf '%s\n' "$out" | sed -n 1p)"; tot="$(printf '%s\n' "$out" | sed -n 2p)"; nb="$(printf '%s\n' "$out" | sed -n 3p)"
-  [ "${#key}" -eq 43 ] && _hl_ok "pack: key is 43 chars, $nb blob(s), $tot cipher bytes" || { _hl_bad "pack printed an odd key (${#key} chars)"; return 1; }
+  [ "${#key}" -eq 43 ] && _hl_ok "pack: key is 43 chars, $(_bvk_n $nb blob), $tot cipher bytes" || { _hl_bad "pack printed an odd key (${#key} chars)"; return 1; }
   [ -f "$w/out/blob0" ] && [ -f "$w/out/manifest.enc" ] && _hl_ok "pack: blob0 and manifest.enc written" || { _hl_bad "pack did not write blob0/manifest.enc"; return 1; }
   [ "$(cat "$w/rc" 2>/dev/null)" = 0 ] && _hl_ok "pack: no files changed or unreadable while packing" || _hl_warn "pack reported rc=$(cat "$w/rc" 2>/dev/null)"
   if command -v node >/dev/null 2>&1; then

@@ -71,7 +71,7 @@ _arc_s_over() {
   [ -e "$arc_path" ] || return 5
   _ov_begin
   _ov_resolve "$arc_path" file; local ov=$?
-  [ $ov -eq 0 ] || { echo "🚫 Cancelled."; return 3; }
+  [ $ov -eq 0 ] || { echo "🚫 Cancelled"; return 3; }
   _ov_done 1                      # nothing written yet: put it back, the pack step removes it
   [ "$_OV_ACT" = both ] && arc_path="$_OV_TARGET" || _arc_rm=1
   return 0
@@ -129,7 +129,7 @@ _compress_paths() {
   # ── Compress
   local rc follow=false
   $outside && follow=true                                             # the staging symlinks must be followed, never stored
-  echo "📦 Creating ${ext#.} of ${#paths[@]} item(s) → ${arc_name}${ext}"
+  echo "📦 Creating ${ext#.} of $(_bvk_n ${#paths[@]} item) → ${arc_name}${ext}"
   _arc_create "$fmt" "$arc_path" "$workdir" "$hid_inc" "$follow" "${rel_items[@]}"
   rc=$?
   if [ $rc -eq 0 ]; then

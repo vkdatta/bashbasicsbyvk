@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # The color picker guide stays true.   bash tests/pty/fast/engine/colorpicker_guide.sh
-# script/agents_guide/colorpicker.txt is the file a user's own agent reads to use the color picker, so it must not go stale:
+# script/agents_guide/client_facing/colorpicker.txt is the file a user's own agent reads to use the color picker, so it must not go stale:
 #  (1) every example in it (between "--- example: NAME ---" and "--- end example ---") is accepted by the real argument reader (_cpk_door_args)
 #  (2) the reader still refuses what the guide says it refuses, and normalises the colours the way the guide says
 #  (3) every option of the shell door, every exit code, every name of the python door is in the guide
 #  (4) every repository path the guide names exists
 #  (5) llms.txt and llms-full.txt point agents at the guide
-# When this fails you changed the color picker's door: update script/agents_guide/colorpicker.txt in the same change (it follows rule 19 of AGENTS.md).
+# When this fails you changed the color picker's door: update script/agents_guide/client_facing/colorpicker.txt in the same change (it follows rule 19 of AGENTS.md).
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
-GUIDE="$ROOT/script/agents_guide/colorpicker.txt"
+GUIDE="$ROOT/script/agents_guide/client_facing/colorpicker.txt"
 CP="$(find "$ROOT/script" -name bashbasicsbyvk_colorpick.sh | head -1)"
 CM="$(find "$ROOT/script" -name bashbasicsbyvk_colormath.sh | head -1)"
 DOOR="$(find "$ROOT/script" -name bashbasicsbyvk_colorpicker -type f | head -1)"
@@ -17,7 +17,7 @@ PYDOOR="$(find "$ROOT/script" -name bashbasicsbyvk_colorpicker.py | head -1)"
 fail=0; ok() { echo "  ok   $*"; }; bad() { echo "  FAIL $*"; fail=1; }
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 
-[ -r "$GUIDE" ] && ok "the agent guide exists: script/agents_guide/colorpicker.txt" || { bad "script/agents_guide/colorpicker.txt is missing"; exit 1; }
+[ -r "$GUIDE" ] && ok "the agent guide exists: script/agents_guide/client_facing/colorpicker.txt" || { bad "script/agents_guide/client_facing/colorpicker.txt is missing"; exit 1; }
 [ -r "$CP" ] && [ -r "$CM" ] && [ -r "$DOOR" ] && [ -r "$PYDOOR" ] && ok "the picker files are found" || { bad "cannot find the picker files (colorpick.sh, colormath.sh, the shell door, the python door)"; exit 1; }
 # shellcheck disable=SC1090
 source "$CM"; source "$CP"
@@ -89,7 +89,7 @@ PYEOF
 
 # (5) llms.txt and llms-full.txt show agents the way
 for f in llms.txt llms-full.txt; do
-  grep -q "script/agents_guide/colorpicker.txt" "$ROOT/$f" && ok "$f points to script/agents_guide/colorpicker.txt" || bad "$f does not point to script/agents_guide/colorpicker.txt"
+  grep -q "script/agents_guide/client_facing/colorpicker.txt" "$ROOT/$f" && ok "$f points to script/agents_guide/client_facing/colorpicker.txt" || bad "$f does not point to script/agents_guide/client_facing/colorpicker.txt"
   grep -qi "bashbasicsbyvk_colorpicker" "$ROOT/$f" && ok "$f names bashbasicsbyvk_colorpicker" || bad "$f never names bashbasicsbyvk_colorpicker"
 done
 

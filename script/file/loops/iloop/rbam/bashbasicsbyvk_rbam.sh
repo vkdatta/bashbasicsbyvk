@@ -140,13 +140,13 @@ _rb_remove() {                               # r-LIST
   [ "$_RB_TAB" = 0 ] && txt="They lose access to everything you shared." || txt="You lose access to everything they shared."
   echo "   $txt"
   for r in "${_XUI_SEL[@]}"; do _xui_slot "$r"; echo "   • ${_RB_MAIL[$_XUI_SLOT]}"; done
-  _xui_yes "Remove ${#_XUI_SEL[@]} user(s)?" || return 1
+  _xui_yes "Remove $(_bvk_n ${#_XUI_SEL[@]} user)?" || return 1
   for r in "${_XUI_SEL[@]}"; do
     _xui_slot "$r"; k=$_XUI_SLOT; rid="${_RB_RID[$k]}"
     _ux_http POST "/rbam/rel/$rid/remove" "{}" || continue
     if _ux_ok; then n=$((n+1)); else echo "   ❌ ${_RB_MAIL[$k]}: $(_bb_json_get "$_UX_BODY" message)"; fi
   done
-  echo "💫 Removed $n user(s)."
+  echo "💫 Removed $(_bvk_n $n user)."
 }
 
 _rb_senddinons() {                           # sd | sd-LIST

@@ -81,6 +81,7 @@ _carry_flatten_into() {
   _carry_begin
   _ov_begin
   while IFS= read -r -d '' f; do src+=("$f"); done < <(find "$root" -mindepth "$mind" -type f -print0 2>/dev/null)
+  _ov_plan_into -m "$dest" "${src[@]}"
   for f in "${src[@]}"; do
     [ "$f" -ef "$dest/${f##*/}" ] && continue
     _ov_put mv "$f" "$dest" && _carry_move "$f" "$_OV_TARGET"

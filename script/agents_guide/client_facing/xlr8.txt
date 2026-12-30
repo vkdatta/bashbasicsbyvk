@@ -1,6 +1,6 @@
 XLR8 AGENT GUIDE: how to write workflows for bashbasicsbyvk
 ===========================================================
-File: script/agents_guide/xlr8.txt   (the complete reference; nothing else is needed to write a workflow)
+File: script/agents_guide/client_facing/xlr8.txt   (the complete reference; nothing else is needed to write a workflow)
 
 0. FOR THE PERSON: HOW TO USE THIS FILE
 ---------------------------------------

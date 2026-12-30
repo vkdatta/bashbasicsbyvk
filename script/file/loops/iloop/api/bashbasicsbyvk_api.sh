@@ -296,7 +296,7 @@ _api_cmd_copy() {
   [ "$got" -gt 0 ] || return 1
   out="${out%$'\n'}"
   if ! command -v bashbasicsbyvk_copy >/dev/null 2>&1; then
-    echo "🔴  bashbasicsbyvk_copy not found — the link(s):"; printf '%s\n' "${shown[@]}"; return 1
+    echo "🔴  bashbasicsbyvk_copy not found — here is what to copy:"; printf '%s\n' "${shown[@]}"; return 1
   fi
   if [ "${#out}" -gt 1000 ] && ! _api_clip_native; then
     # no native clipboard: a long text would be uploaded instead of copied — keep to what fits in 1 KB
@@ -306,12 +306,12 @@ _api_cmd_copy() {
       keep+="${u}"$'\n'; cnt=$((cnt + 1))
     done
     out="${keep%$'\n'}"
-    echo "📜  No system clipboard here: only $cnt of $got link(s) fit one copy. Copy the rest separately."
+    echo "📜  No system clipboard here: only $cnt of $(_bvk_n $got link) fit one copy. Copy the rest separately."
     got=$cnt
   fi
   printf '%s' "$out" | bashbasicsbyvk_copy
-  echo "📋 $got link(s) copied$( [ "$got" -gt 1 ] && printf ' (one per line)' )"
-  [ "$missing" -gt 0 ] && echo "🔴  $missing link(s) skipped: no stored key."
+  echo "📋 $(_bvk_n $got link) copied$( [ "$got" -gt 1 ] && printf ' (one per line)' )"
+  [ "$missing" -gt 0 ] && echo "🔴  $(_bvk_n $missing link) skipped: no stored key."
   return 0
 }
 
@@ -322,7 +322,7 @@ _api_cmd_regen() {
   local -a ks=() done_ks=()
   for idx in $(parse_selection "$list" "${#items[@]}"); do ks+=("$((idx - 1))"); done
   if [ "${#ks[@]}" -eq 0 ]; then echo "🔴  Usage: g-2   or   g-1,3-5   (new address for the link; the old one dies)"; return 1; fi
-  echo "🔄 Regenerate ${#ks[@]} link(s) — each gets a NEW address; the current address stops working immediately,"
+  echo "🔄 Regenerate $(_bvk_n ${#ks[@]} link) — each gets a NEW address; the current address stops working immediately,"
   echo "   for everyone who has it. Nothing is re-uploaded, expiry and credits are unchanged."
   for k in "${ks[@]}"; do printf '   • %s\n' "$(_api_name "$k")"; done
   _bvk_yn ans "Regenerate now?"
@@ -531,9 +531,9 @@ _api_show() {            # details of link idx
   echo "$_kind_ico $(_api_name "$k")   ($_kind_txt, $(_xui_hsize "${_API_BYTES[$k]}"))"
   echo "   created : $(_bb_fmt_when "${_API_CREATED[$k]}")"
   echo "   expires : $(_bb_fmt_when "${_API_EXPIRES[$k]}")   ($(_bb_fmt_duration "$(_api_left "$k")") left)"
-  echo "   life    : $(_bb_fmt_duration $(( (${_API_EXPIRES[$k]} - ${_API_CREATED[$k]}) / 1000 ))) in total · $(_bb_fmt_duration $(( (_API_NOW - ${_API_CREATED[$k]}) / 1000 ))) used · paid for ${_API_PAID[$k]} hour(s)"
+  echo "   life    : $(_bb_fmt_duration $(( (${_API_EXPIRES[$k]} - ${_API_CREATED[$k]}) / 1000 ))) in total · $(_bb_fmt_duration $(( (_API_NOW - ${_API_CREATED[$k]}) / 1000 ))) used · paid for $(_bvk_n ${_API_PAID[$k]} hour)"
   if [ "${_API_RFND[$k]}" -gt 0 ]; then
-    echo "   nuke now: refunds ${_API_RFND[$k]} credit(s) (${_API_RFND_D[$k]} whole day(s))"
+    echo "   nuke now: refunds $(_bvk_n ${_API_RFND[$k]} credit) ($(_bvk_n ${_API_RFND_D[$k]} "whole day" "whole days"))"
   else
     echo "   nuke now: no refund (whole days only — nothing unused is worth a full day)"
   fi
@@ -646,8 +646,8 @@ _api_do_edit() {         # _api_do_edit <idx> [spec]
   ch=$(_bb_json_get "$_API_BODY" charged); rf=$(_bb_json_get "$_API_BODY" refunded)
   rd=$(_bb_json_get "$_API_BODY" refundedDays); bal=$(_bb_json_get "$_API_BODY" balance); ex=$(_bb_json_get "$_API_BODY" expiresAt)
   echo "💫 Now gone at $(_bb_fmt_when "$ex")."
-  if [ "${ch:-0}" -gt 0 ] 2>/dev/null; then echo "💳 Charged $ch credit(s)   |   Balance: $bal"
-  elif [ "${rf:-0}" -gt 0 ] 2>/dev/null; then echo "💰 Refunded $rf credit(s) ($rd whole day(s))   |   Balance: $bal"
+  if [ "${ch:-0}" -gt 0 ] 2>/dev/null; then echo "💳 Charged $(_bvk_n $ch credit)   |   Balance: $bal"
+  elif [ "${rf:-0}" -gt 0 ] 2>/dev/null; then echo "💰 Refunded $(_bvk_n $rf credit) ($(_bvk_n $rd "whole day" "whole days"))   |   Balance: $bal"
   else echo "💳 No credit change   |   Balance: $bal"; fi
   _API_LOADED=0
 }
@@ -655,7 +655,7 @@ _api_do_edit() {         # _api_do_edit <idx> [spec]
 _api_do_nuke() {         # _api_do_nuke <idx>...
   local -a ks=("$@")
   local k total=0 ans
-  echo "💥 Nuke ${#ks[@]} link(s) — the data is deleted immediately:"
+  echo "💥 Nuke $(_bvk_n ${#ks[@]} link) — the data is deleted immediately:"
   for k in "${ks[@]}"; do
     if [ "${_API_RFND[$k]}" -gt 0 ]; then
       printf '   • %s   (%s left, refund %s credit(s) / %s day(s))\n' "$(_api_name "$k")" "$(_bb_fmt_duration "$(_api_left "$k")")" "${_API_RFND[$k]}" "${_API_RFND_D[$k]}"
@@ -667,9 +667,9 @@ _api_do_nuke() {         # _api_do_nuke <idx>...
   echo "   Refund is in whole days only; time already used rounds up to a full day."
   if [ "$_API_SVC" = backup ]; then
     # deleting from Backup needs the 6-digit action confirmation key (the other lists keep the yes/no question)
-    action_confirm_key "DELETE FROM BACKUP — confirmation required" "${#ks[@]} backup(s) are deleted immediately; refund about $total credit(s)." || { echo "🚫 Cancelled"; return 1; }
+    action_confirm_key "DELETE FROM BACKUP — confirmation required" "$(_bvk_n ${#ks[@]} backup) will be deleted immediately; refund about $(_bvk_n $total credit)." || { echo "🚫 Cancelled"; return 1; }
   else
-    _bvk_yn ans "Nuke now and refund about $total credit(s)?" -d none
+    _bvk_yn ans "Nuke now and refund about $(_bvk_n $total credit)?" -d none
     case "$ans" in [yY]|[yY][eE][sS]) ;; *) echo "🚫 Cancelled"; return 1 ;; esac
   fi
   local ok=0 bal="" rf rd

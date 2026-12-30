@@ -99,7 +99,7 @@ cfw_footer() {
 _cfw_run() {
   local r s picks=() args=() i
   for r in "${_XUI_SEL[@]}"; do _xui_slot "$r"; picks+=("$_XUI_SLOT"); done
-  echo; echo "⛅ Recover ${#picks[@]} item(s) into $_CFW_NAV :"
+  echo; echo "⛅ Recover $(_bvk_n ${#picks[@]} item) into $_CFW_NAV :"
   for s in "${picks[@]}"; do
     echo "     • ${_CFW_TYPE[$s]}  ${_CFW_NAME[$s]}"
     if [ "${_CFW_TYPE[$s]}" = Pages ]; then args+=(-p "${_CFW_NAME[$s]}"); else args+=(-w "${_CFW_NAME[$s]}"); fi
@@ -111,6 +111,10 @@ _cfw_run() {
   local tf kind sfx out rc; local -a asides=() outs=()
   tf=$(mktemp) || return 1
   _ov_begin
+  for s in "${picks[@]}"; do
+    [ "${_CFW_TYPE[$s]}" = Pages ] && sfx="-pages-recovered" || sfx="-recovered"
+    _OV_PLAN+=("$_CFW_NAV/${_CFW_NAME[$s]}$sfx")
+  done
   for s in "${picks[@]}"; do
     if [ "${_CFW_TYPE[$s]}" = Pages ]; then kind=P; sfx="-pages-recovered"; else kind=W; sfx="-recovered"; fi
     out="$_CFW_NAV/${_CFW_NAME[$s]}$sfx"
@@ -137,7 +141,7 @@ _cfw_export() {
   if [[ "$1" == *-* ]]; then _xui_parse_sel "${1#*-}" || return 1
   else _XUI_SEL=($(seq 1 "${#items[@]}")); fi
   [ "${#_XUI_SEL[@]}" -gt 0 ] || { echo "📜  Nothing to export."; return 1; }
-  _xui_ask "Export ${#_XUI_SEL[@]} row(s) as  csv / json / both" csv || return 1
+  _xui_ask "Export $(_bvk_n ${#_XUI_SEL[@]} row) as  csv / json / both" csv || return 1
   fmt="${_XUI_IN,,}"
   case "$fmt" in csv|json|both) ;; *) echo "❌ Choose csv, json or both."; return 1 ;; esac
   for r in "${_XUI_SEL[@]}"; do

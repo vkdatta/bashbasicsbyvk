@@ -1,6 +1,6 @@
 COLORPICKER AGENT GUIDE: how to let the user pick a colour with bashbasicsbyvk
 ==============================================================================
-File: script/agents_guide/colorpicker.txt   (the complete reference; nothing else is needed to use the color picker)
+File: script/agents_guide/client_facing/colorpicker.txt   (the complete reference; nothing else is needed to use the color picker)
 
 0. FOR THE PERSON: HOW TO USE THIS FILE
 ---------------------------------------

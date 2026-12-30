@@ -29,7 +29,7 @@ _fx_adf_filter_ask() {
 _fx_adf_filter_scope() {
   _filter_scope_set "$@"
   if _filter_scope_on; then
-    echo "🔍 Filter scope: ${#_FILTER_SCOPE[@]} path(s). = and == now search ONLY inside them, wherever you are."
+    echo "🔍 Filter scope: $(_bvk_n ${#_FILTER_SCOPE[@]} path). = and == now search ONLY inside them, wherever you are."
     echo "   Clear it: fx > file > filter, same action, then Clear."
   else
     echo "❌ None of those paths exists — the filters search everywhere as before."

@@ -62,7 +62,7 @@ _bz_export() {
 
   if (cd "$src" && zip -q -r -y "$out" "${ent[@]}") \
      && (cd "$tmp" && zip -q "$out" "$manifest"); then
-    echo "📦 Exported ${nf} file(s), ${nd} folder(s)"
+    echo "📦 Exported $(_bvk_n ${nf} file), $(_bvk_n ${nd} folder)"
     echo "   → $out"
     rm -rf "$tmp"
     return 0
@@ -128,13 +128,14 @@ _bz_import() {
 
   echo ""
   echo "📥 Import $pl from: ${zf##*/}"
-  echo "   ${nf} file(s), ${nd} folder(s) — ${clash} already exist here"
+  echo "   $(_bvk_n ${nf} file), $(_bvk_n ${nd} folder) — ${clash} already exist here"
 
   local mode="-o" tmpd rc=0 f
   if [ "$clash" -gt 0 ]; then
     tmpd=$(mktemp -d) || return 1
     unzip -q "$zf" -x "$manifest" -d "$tmpd" || rc=1
     _ov_begin
+    while IFS= read -r -d '' f; do _OV_PLAN+=("$store/${f#"$tmpd"/}"); done < <(find "$tmpd" -type f -print0)
     while IFS= read -r -d '' f; do
       _ov_resolve "$store/${f#"$tmpd"/}" file "$f"
       case $? in 0) ;; 2) rc=1; break ;; *) continue ;; esac
