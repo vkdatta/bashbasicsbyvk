@@ -406,14 +406,17 @@ _fav_sw_remove() {                 # _fav_sw_remove <dir> [b | b-1,3 | x]
   [ ${#_fav_names[@]} -eq 0 ] && echo "📜  No favourites left — this folder shows normally again"
 }
 
+_favr_num() {
+  _bvk_read num "Rename which favourite (number): " || return $(( $? == 1 ? 1 : 3 ))
+  [[ "$num" =~ ^[0-9]+$ ]] && [ "$num" -ge 1 ] && [ "$num" -le "${#items[@]}" ] || { echo "🔴  Invalid number"; return 3; }
+  name="${items[$((num-1))]##*/}"
+}
+_favr_new() { _bvk_read alias "New display name for '$name' (empty = clear alias): " || return $(( $? == 1 ? 1 : 3 )); }
 _fav_sw_rename() {                 # _fav_sw_rename <dir>   (alias only; the file is untouched)
   local dir; dir=$(_fav_norm "$1")
   [ ${#items[@]} -eq 0 ] && { echo "📜  No favourites here"; return; }
-  local num alias
-  _bvk_read num "Rename which favourite (number): " || return 0                 # u = back to the favourites list
-  [[ "$num" =~ ^[0-9]+$ ]] && [ "$num" -ge 1 ] && [ "$num" -le "${#items[@]}" ] || { echo "🔴  Invalid number"; return; }
-  local name="${items[$((num-1))]##*/}"
-  _bvk_read alias "New display name for '$name' (empty = clear alias): " || return 0                 # u = back to the favourites list
+  local num alias name
+  _mc_steps _favr_num _favr_new || return 0
   if [[ "$alias" == *$'\t'* || "$alias" == *" #id="* || "$alias" == *" => "* ]]; then echo "❌ That name has characters not allowed"; return; fi
   _fav_lock
   _fav_cache_key=""; _fav_load "$dir" >/dev/null 2>&1

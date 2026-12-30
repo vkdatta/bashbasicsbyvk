@@ -40,8 +40,10 @@ fi
 done
 }
 
+_orx_mode() { _mc_select ech "📁 Organise by extension:" "All files by ext" "Selected extension"; }
+_orx_ext() { [ "$ech" = 2 ] || return 5; _bvk_read inputext "Extension (e.g. py or .py): " || return $(( $? == 1 ? 1 : 3 )); }
 organise_by_ext() {
-_mc_select ech "📁 Organise by extension:" "All files by ext" "Selected extension" || return $(( $? == 2 ? 1 : 3 ))
+_mc_steps _orx_mode _orx_ext || return $(( $? == 2 ? 1 : 3 ))
 local -a files=()
 for f in "$path"/*; do [ -f "$f" ] && files+=("$f"); done
 [ ${#files[@]} -eq 0 ] && { echo "No files"; return; }
@@ -57,7 +59,6 @@ done
 _flush_buckets ext_buckets
 ;;
 2)
-_bvk_read inputext "Extension (e.g. py or .py): " || return 3
 local ext="${inputext#.}"
 [ -z "$ext" ] && ext="noext"
 local folder="$path/$ext"
@@ -158,19 +159,18 @@ echo "💫 Organised by year(s)"
 organise_by_year_month() { _organise_dated 0; }
 organise_by_year_month_date() { _organise_dated 1; }
 
+_ord_y() { _bvk_read group_y "Number of years to group: " || return $(( $? == 1 ? 1 : 3 )); }
+_ord_m() { _bvk_read group_m "Number of months to group: " || return $(( $? == 1 ? 1 : 3 )); }
+_ord_d() { (( with_days )) || return 5; _bvk_read group_d "Number of days to group: " || return $(( $? == 1 ? 1 : 3 )); }
 _organise_dated() {             # WITH_DAYS(0|1): year > month [> day] buckets
 local with_days=$1
 local -a files=()
 for f in "$path"/*; do [ -f "$f" ] && files+=("$f"); done
 [ ${#files[@]} -eq 0 ] && { echo "No files"; return; }
-_bvk_read group_y "Number of years to group: " || return 3
+_mc_steps _ord_y _ord_m _ord_d || return 3
 [[ $group_y =~ ^[0-9]+$ ]] || group_y=1
-_bvk_read group_m "Number of months to group: " || return 3
 [[ $group_m =~ ^[0-9]+$ ]] || group_m=1
-if (( with_days )); then
-_bvk_read group_d "Number of days to group: " || return 3
 [[ $group_d =~ ^[0-9]+$ ]] || group_d=1
-fi
 _batch_stat "$path"
 _year_range "${files[@]}"
 declare -A buckets=()

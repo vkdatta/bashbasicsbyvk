@@ -206,15 +206,13 @@ _xe_spec_mark() { [ "$_XE_TAB" = specific ] && printf -v "_XE_SPEC_LIVE_$_XE_SCO
 
 # ── add · remove · edit · switch ─────────────────────────────────────────────────────────────────
 # Add one rule: question 1 = Exclude What? (kind of rule), question 2 = the text for that kind.
-_xe_add() {
-  _xe_file "$_XE_SCOPE" "$_XE_TAB"; [ "$_XE_TAB" = general ] && _xe_ensure "$_XE_SCOPE"
-  local pick kind lab value what
+_xea_pick() {
   _bvk_menu pick -t "Exclude What?" -i "🚫" -n \
     "@h:For files" \
     "1:filename contains" "2:filename equals" "3:filename from path" "4:filename starts with" "5:filename ends with" \
     "@h:For folders (everything inside is hidden too)" \
     "6:foldername contains" "7:foldername equals" "8:foldername from path" "9:foldername starts with" "10:foldername ends with" \
-    || { echo "🔙 Back"; return 0; }      # u / q = back out (AGENTS rule 6: a fixed-answer question is a _bvk_menu)
+    || { _bvk_back && return 1; return 3; }
   case "$pick" in
     1) kind="filename-contains"   ; what="Name contains" ;;
     2) kind="filename"            ; what="Exact name" ;;
@@ -226,12 +224,19 @@ _xe_add() {
     8) kind="dirpath"             ; what="Full path of the folder" ;;
     9) kind="foldername-starts"   ; what="Name starts with" ;;
     10) kind="foldername-ends"    ; what="Name ends with" ;;
-    *) echo "Cancelled."; return 0 ;;
+    *) echo "Cancelled."; return 3 ;;
   esac
   lab="$(_xe_label "$kind")"
+}
+_xea_value() {
   echo
   echo "🚫 Exclude What? › ${lab#* }"
-  _bvk_read value "$what: " -I || return 0
+  _bvk_read value "$what: " -I || return $(( $? == 1 ? 1 : 3 ))
+}
+_xe_add() {
+  _xe_file "$_XE_SCOPE" "$_XE_TAB"; [ "$_XE_TAB" = general ] && _xe_ensure "$_XE_SCOPE"
+  local pick kind lab value what
+  _mc_steps _xea_pick _xea_value || return 0
   _xe_value_check "$kind" || return 0
   value="$_XE_VAL"
   if grep -qxF -- "$kind  $value" "$_XE_F" 2>/dev/null; then
@@ -281,14 +286,14 @@ _xe_remove() {
 }
 
 # A rule was picked in the list: Edit Rule (change its text) or Remove Rule.
+_xer_act() { _bvk_menu act -t "${_XE_ROW_TXT[$i]}" -i "🚫" -n "e:Edit Rule" "r:Remove Rule" || { _bvk_back && return 1; return 3; }; }
+_xer_val() { [ "$act" = e ] || return 5; echo; _bvk_read value "New text: " -I || return $(( $? == 1 ? 1 : 3 )); }
 _xe_rule() {
   local i="$1" act value kind="${_XE_K[$1]}"
-  _bvk_menu act -t "${_XE_ROW_TXT[$i]}" -i "🚫" -n "e:Edit Rule" "r:Remove Rule" || return 0
+  _mc_steps _xer_act _xer_val || return 0
   case "$act" in
     r) _xe_drop "$i" ;;
-    e) echo
-       _bvk_read value "New text: " -I || return 0
-       _xe_value_check "$kind" || return 0
+    e) _xe_value_check "$kind" || return 0
        value="$_XE_VAL"
        _xe_rewrite "$_XE_F" "${_XE_LN[$i]}" "$([ "${_XE_ON[$i]}" = 1 ] || printf '!')$kind  $value"
        echo "💫 Changed: $(_xe_label "$kind" | cut -d' ' -f2-) $value" ;;

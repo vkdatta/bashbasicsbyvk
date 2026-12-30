@@ -144,7 +144,7 @@ _map_put() {
         _bvk_read filename "Enter file name [$suggest]: " || return      # u = back, never "use the suggestion"
         filename="${filename:-$suggest}"
       else
-        _bvk_read filename "Enter file name: " || return
+        _bvk_read filename "Enter file name: " || return   # chain-ok: other branch of an if
       fi
       if [ -z "$filename" ]; then
         echo "🚫 Cancelled — no file name entered."

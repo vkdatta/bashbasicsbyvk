@@ -664,7 +664,7 @@ _dep_ask() {
     if [ ! -t 0 ] && [ "${_DEP_CLI:-0}" = 1 ]; then   # stdin is the tool's data (cat file | tool): ask on the terminal, never on the data
       _bvk_yn ans "Do you want to install them?" -t "Installer" -i "📦" </dev/tty || return 1
     else
-      _bvk_yn ans "Do you want to install them?" -t "Installer" -i "📦" || return 1
+      _bvk_yn ans "Do you want to install them?" -t "Installer" -i "📦" || return 1   # chain-ok: other branch of an if
     fi
     [ "$ans" = y ]; return $?
   fi

@@ -532,7 +532,7 @@ _bb_credit_gate() {
       fi
       local sug="$_BB_E_MAXS"
       echo "💳 Not enough credits: keeping $what for $(_bb_fmt_duration "$ttl") costs $_BB_E_CREDITS$over; you have $_BB_E_BAL."
-      _bvk_menu a -t "Not enough credits" -i "💳" "r:Reduce Time" "s:Stop" || { echo "🚫 Stopped."; return 1; }
+      _bvk_menu a -t "Not enough credits" -i "💳" "r:Reduce Time" "s:Stop" || { echo "🚫 Stopped."; return 1; }   # chain-ok: other branch of an if
       case "${a,,}" in
         r|reduce)
           _bb_ask_time "$ttl" "Longest your credits cover: $(_bb_fmt_duration "$sug") — Enter to use it, or type a time" "$sug"; rc=$?

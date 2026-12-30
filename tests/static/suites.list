@@ -1,4 +1,5 @@
 # The DEFAULT suites: static, no terminal, no app start, no sleeps.  name|command (run from the repo root)
+chain|python3 -I tests/static/t_chain.py
 undeclared|python3 -I tests/static/t_undeclared.py
 structure|python3 -I tests/static/t_structure.py
 lint|python3 -I tests/static/t_lint.py

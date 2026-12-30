@@ -250,7 +250,7 @@ Question: can I find the cause or confirm the fix by READING the scripts and sta
 **R15 · `u` is "go back ONE step", everywhere.** (`engine/ui/bashbasicsbyvk_menuchrome.sh`: `_mc_steps`, `_mc_read`; `bashbasicsbyvk_cmdmap.sh`: `_CM_BACKED`)
 - `u` at a prompt cancels only that prompt (empty answer, no abort flag). `_mc_read` returns 1 = back, 3 = cancel/EOF; `_mc_select`, `_mc_text`, `_mc_review` pass it on. A blocked command still aborts the whole flow (`_CM_ABORT`).
 - A flow with 2+ questions runs them with `_mc_steps`: rc 1 = the question before (rc 1 on the first = caller goes up one level); rc 5 = not applicable, skipped in the direction of travel. Never `|| return` after the first `u`.
-- A text prompt in a flow is `read ... || return 3`; the parent menu loops on 3. "Enter = default" never takes the default on `u`.
+- A text prompt in a flow is a step: `_bvk_read ... || return $(( $? == 1 ? 1 : 3 ))`. Enforced by `tests/static/t_chain.py`. "Enter = default" never takes the default on `u`.
 - Choice boxes (`_bvk_yn` / `_bvk_menu`) follow the same contract: `u` leaves that box only.
 - Check: `tests/pty/slow/input/nav_back/`.
 

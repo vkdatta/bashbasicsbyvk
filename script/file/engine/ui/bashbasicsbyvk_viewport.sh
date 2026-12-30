@@ -1501,6 +1501,11 @@ _ov_free_name() {
   while "${_OV_DRV}_exists" "$dir/$base ($n)$ext"; do n=$((n+1)); done
   _OV_UQ="$dir/$base ($n)$ext"
 }
+_ovq_act() {
+  _mc_select act "$what already exists: ${tgt##*/}" "new|Keep new — remove the existing one, replace it with the new one" \
+    "old|Keep old — skip this one" "both|Keep both — write the new one with a suffix"
+}
+_ovq_all() { _mc_select all "Apply to every item in this action?" "y|Yes" "n|No"; }
 _ov_resolve() {
   local tgt="${1%/}" kind="$2" src="${3:-}" what=File var cache act all
   _OV_TARGET="$tgt"; _OV_ASIDE=""; _OV_ACT=none
@@ -1512,9 +1517,7 @@ _ov_resolve() {
   act="${!var:-ask}"
   [ "$act" = ask ] && act="${!cache}"
   if [ -z "$act" ]; then
-    _mc_select act "$what already exists: ${tgt##*/}" "new|Keep new — remove the existing one, replace it with the new one" \
-      "old|Keep old — skip this one" "both|Keep both — write the new one with a suffix" || { _OV_STOP=1; return 2; }
-    _mc_select all "Apply to every item in this action?" "y|Yes" "n|No" || { _OV_STOP=1; return 2; }
+    _mc_steps _ovq_act _ovq_all || { _OV_STOP=1; return 2; }          # u on the 2nd question = the 1st again
     [ "$all" = y ] && printf -v "$cache" '%s' "$act"
   fi
   # replacing something with itself, or a folder that holds the source, would destroy the source
