@@ -271,6 +271,8 @@ PYEOF
 
 # _py_scan_script — Layer 1: name index with optional parallel stat.
 _py_scan_python() {
+  # name order needs no stat: the shell lists and sorts it (starting python cost more than the whole redraw)
+  case "$2" in az|za) _sh_scan_names "$@" && return 0 ;; esac
 { _py_icon_prelude; cat <<'PYEOF'
 from concurrent.futures import ProcessPoolExecutor
 
@@ -341,6 +343,30 @@ for e in entries:
     print(e[0])
 PYEOF
 } | python3 - "$@"
+}
+
+# _sh_scan_names DIR az|za HIDDEN(0|1) [PREFIX] : the same lines the python scan prints for name order.  rc 1 = leave it to python
+# (a folder that cannot be read, or a name with a newline or a tab in it).
+_sh_scan_names() {
+  local dir="$1" mode="$2" hidden="$3" pfx="${4:-}"
+  [ -d "$dir" ] && [ -r "$dir" ] || return 1
+  local _ng _dg _ncg; _ng=$(shopt -p nullglob); _dg=$(shopt -p dotglob); _ncg=$(shopt -p nocaseglob)
+  shopt -s nullglob; shopt -u nocaseglob
+  if [ "$hidden" = 1 ]; then shopt -s dotglob; else shopt -u dotglob; fi
+  local base="${dir%/}" p n
+  local -a all=("${dir%/}"/*) keyed=()
+  eval "$_ng; $_dg; $_ncg"
+  pfx="${pfx,,}"
+  for p in "${all[@]}"; do
+    n="${p##*/}"
+    [[ "$n" == *[$'\n\t']* ]] && return 1
+    n="${n,,}"
+    [[ -z "$pfx" || "$n" == "$pfx"* ]] && keyed+=("$n"$'\t'"$base/${p##*/}")
+  done
+  (( ${#keyed[@]} )) || return 0
+  local -a opt=(-s)
+  [ "$mode" = za ] && opt+=(-r)
+  builtin printf '%s\n' "${keyed[@]}" | LC_ALL=C command sort "${opt[@]}" -t $'\t' -k1,1 | command cut -f2-
 }
 
 # C first, Python if the binary is missing or fails (legacy entry point).

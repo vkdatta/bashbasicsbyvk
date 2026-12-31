@@ -1,0 +1,13 @@
+ISSUE IN BRIEF
+Left and right on the main list were slow, and every filter keystroke looked like a redraw of the whole menu.
+
+HOW DID YOU DEBUG
+Timed arrows and filter keys in a pty, traced one arrow with timestamps, compared the screens before and after, ran static.
+
+CAUSE
+Each folder change started python three times (count, name scan, file details), every row of a list up to 1500 was formatted though one screen shows about 30,
+and the old block was erased before the new one was built. The wait after an arrow was also labelled __navpath__.
+
+FIX
+count_items_in_path and _sh_scan_names use globs for name order; BVK_PRIME_MAX 1500 -> 100; _vp_meta_wanted; _vp_over_old draws over the old block;
+the loading bar names the folder. Arrows got about 1.6x faster on a fast machine, more where python starts slowly. The 10x asked for is NOT reached.

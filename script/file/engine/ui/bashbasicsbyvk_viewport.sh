@@ -420,7 +420,7 @@ _vp_row_text() {
   elif [ "$_vp_mode" == "imaginary" ]; then
     t="${imaginary_lines[$((i-1))]}"
   else
-    if $_vp_lazy_rows && declare -F _load_window >/dev/null 2>&1 \
+    if $_vp_lazy_rows && declare -F _load_window >/dev/null 2>&1 && _vp_meta_wanted \
        && (( _win_lo < 1 || i < _win_lo || i > _win_hi )); then
       _load_window "$i"      # keep the metadata window under the rows being drawn
     fi
@@ -446,6 +446,8 @@ _vp_cache_reset() {
 declare -g _vp_lazy_rows=false
 declare -g _vp_meta_primed=false   # true while display_items runs in the prime subshell
 
+# file details (size, time, items inside) are read only when a row or the sort order shows them
+_vp_meta_wanted() { ! declare -F _needs_metadata >/dev/null 2>&1 || _needs_metadata; }
 _vp_prime_rows() {
   _lt_b "prepare rows (icons, sizes, names)"
   _vp_prime_rows_run
@@ -471,10 +473,10 @@ _vp_prime_rows_run() {
     return 0
   fi
   _vp_lazy_rows=false
-  if (( _vp_n > ${BVK_PRIME_MAX:-1500} )); then
+  if (( _vp_n > ${BVK_PRIME_MAX:-100} )); then      # more: only the rows on screen are formatted, when they are drawn
     _vp_lazy_rows=true
     _vp_disp_ok=false
-    declare -F _ensure_meta >/dev/null 2>&1 && _ensure_meta
+    declare -F _ensure_meta >/dev/null 2>&1 && _vp_meta_wanted && _ensure_meta
     return 0
   fi
   local -a _dl=()
@@ -766,13 +768,24 @@ _vp_emit() {
   if (( ${_vp_hint_row:-0} )); then local _hn; for (( _hn=0; _hn<${_vp_hint_n:-1}; _hn++ )); do _vp_el ""; done; _hint_cur="?"; fi   # the rows were just redrawn blank: the next sync repaints the suggestion
 
   # frame is complete — one write; ?2026 = synchronized output (terminals that lack it ignore it)
+  local _tail=""
+  (( _vp_over )) && _tail=$'\033[J'           # drawn over the old block: only what is left below it is erased, after the new rows
+  _vp_over=0
   if (( _vp_roll )); then _vp_roll=0          # carpet: every line is already on the screen
-  else builtin printf '\033[?2026h%s\033[?2026l' "$_vp_frame"; fi
+  else builtin printf '\033[?2026h%s%s\033[?2026l' "$_vp_frame" "$_tail"; fi
   _BVK_SCR_RAW="$_vp_frame"; _BVK_SCR_EXTRA=""      # print: remember what was just drawn
   _BVK_SCR_VP="$_vp_frame"; _BVK_SCR_LO=$_vp_start; _BVK_SCR_HI=$_vp_end   # print: which list rows are on screen
   _vp_frame=""
   _set_available_above "$_blk_h"
   return 0
+}
+
+# _vp_over_old: the next frame goes OVER the old one, so header and footer never blank out and only what differs is seen to change.
+# Something that will be printed above the new frame (a notice, a cancel message) needs an empty screen: erase first then.
+declare -g _vp_over=0
+_vp_over_old() {
+  if (( ${#_BVK_NOTE_Q[@]} )) || [ "${_CM_ABORT:-0}" = 1 ]; then builtin printf '\r\033[J'
+  else builtin printf '\r'; _vp_over=1; fi
 }
 
 # ── repaint the block in place (block top is _blk_h-1 lines up)
@@ -822,7 +835,7 @@ _vp_redraw_in_place() {          # [ROWS_BELOW]: rows the cursor has moved below
   # which can take a moment: without the hold the erased block was painted first = a flicker); ?2026l closes it again (the roll path prints none)
   builtin printf '\033[?2026h'
   (( up > 0 )) && builtin printf '\033[%dA' "$up"
-  builtin printf '\r\033[J'
+  _vp_over_old
   _vp_force_pop=1
   _vp_render_fresh
   _vp_force_pop=0
@@ -854,12 +867,13 @@ _vp_tab_repaint() {
   (( _up < 0 ))         && _up=0
   printf '\033[?2026h'                      # held until the frame is complete (see _vp_redraw_in_place): no blank block painted between the erase and the new frame
   (( _up > 0 ))         && printf '\033[%dA' "$_up"
-  printf '\r\033[J'
+  _vp_over_old
   _hint_cur="?"
   _vp_build_chrome
   _vp_geometry
   _vp_ensure_visible "${_hl_index:-1}"
   _vp_roll_set
+  (( _vp_roll && _vp_over )) && { builtin printf '\033[J'; _vp_over=0; }   # row-by-row drawing needs the space empty
   _vp_emit
   printf '\033[?2026l'
 }

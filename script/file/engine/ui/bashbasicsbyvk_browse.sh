@@ -49,19 +49,14 @@ count_items_in_path() {
     "$_BVK_GO_BIN" count "$p" "$_h" 2>/dev/null || echo 0
     return
   fi
-  python3 - "$p" "${show_hidden_files:-false}" <<'PYEOF'
-import os, sys
-path = sys.argv[1]
-show_hidden = sys.argv[2] == "true"
-try:
-    n = sum(
-        1 for e in os.scandir(path)
-        if e.name not in (".", "..") and (show_hidden or not e.name.startswith("."))
-    )
-    print(n)
-except Exception:
-    print(0)
-PYEOF
+  # no native engine: a glob counts at once (starting python took longer than the count)
+  local _ng _dg; _ng=$(shopt -p nullglob); _dg=$(shopt -p dotglob)
+  shopt -s nullglob
+  if [ "${show_hidden_files:-false}" = "true" ]; then shopt -s dotglob; else shopt -u dotglob; fi
+  local -a _e=()
+  [ -d "$p" ] && _e=("${p%/}"/*)
+  eval "$_ng; $_dg"
+  echo "${#_e[@]}"
 }
 
 # _bvk_prefix_scan — files matching group_prefix.
@@ -1296,9 +1291,9 @@ _read_choice_raw() {
   [ -n "${BVK_WF_DIR:-}" ] && _wf_list record
   # loadtime: Enter was pressed — a screen change starts here (numbers get the item's name as a label)
   if [ "${_LT_ON:-0}" = 1 ] || [ -n "${_SL_ON:-}" ]; then
-    local _ltl=""
+    local _ltl="" choice_label=""
     [[ "$choice" =~ ^[0-9]+$ ]] && [ "${#items[@]}" -ge "$choice" ] && [ "$choice" -ge 1 ] && _ltl="${items[$((choice-1))]##*/}"
-    _lt_enter "$choice" "$_ltl"
+    [ "$choice" = __navpath__ ] && { choice_label="${_BVK_NAV_TARGET##*/}"; _lt_enter left "${choice_label:-/}"; } || _lt_enter "$choice" "$_ltl"
   fi
 }
 
