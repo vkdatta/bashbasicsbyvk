@@ -211,6 +211,10 @@ _st_draw() {
   else rows=$(_term_rows); cols=$(_term_cols); fi
   if declare -F _st_desc_prepare >/dev/null 2>&1; then _st_desc_prepare   # the plain-words text of the highlighted row (0 lines when there is none)
   else _ST_DESC_N=0; _ST_DESC_TRUNC=0; _ST_DESC_LN=(); fi                  # settings_desc.sh not loaded (a stand-alone caller): no description, nothing breaks
+  if [ -n "${_ST_ABOUT:-}" ]; then      # never cut: it is the question itself
+    local -a _bc_q=(); _bc_wrap "$_ST_ABOUT" $(( cols - 2 ))
+    _ST_DESC_LN=("${_bc_q[@]}" ""); _ST_DESC_N=${#_ST_DESC_LN[@]}; _ST_DESC_TRUNC=0
+  fi
   _ST_TABBAR=""
   if (( ${#_st_tab_labels[@]} > 1 )); then      # tabs: the bar and a blank row come first in the description block (the geometry counts them in _ST_DESC_N)
     _st_tab_bar_v _ST_TABBAR
@@ -743,6 +747,7 @@ _st_type_key() {      # a typed character
 _st_run() {
   local title="$1" build="$2" act="$3" hint="${4:-}" cmdfn="${5:-}"
   [ -n "${BVK_WF_DIR:-}" ] && declare -F _wf_screen >/dev/null 2>&1 && _wf_screen "$title"
+  local _ST_ABOUT="${_ST_ABOUT_NEXT:-}"; _ST_ABOUT_NEXT=""      # a question too long for the title: shown whole as this screen's description (never passed on to a screen opened from here)
   local _ST_CMDFN="$cmdfn"      # the screen declares its typed commands with "$_ST_CMDFN --cc"  (key|description|prio|shown|short per line)
   local _ST_WORDFN="${6:-}" _ST_WORDNUM=-1   # optional: "$_ST_WORDFN word" sets _ST_WORDNUM = the row a typed answer word belongs to (_st_follow highlights it)
   local _ST_NAVFN="${7:-}" _ST_POINTFN="${8:-}"   # optional: the screen owns the arrow keys / the pointer.  Local, like _ST_CMDFN: a question opened from here never inherits them

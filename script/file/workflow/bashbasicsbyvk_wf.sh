@@ -264,9 +264,17 @@ _wf_start_record() {
 }
 _wf_stop_record() {
   _wf_mode && [ "$_WF_M" = rec ] || { echo "📜  Nothing is being recorded (start_record starts)"; return 0; }
-  if [ "$(grep -cvE '^(start|from |on )' "$BVK_WF_DIR/steps")" = 0 ]; then echo "📜  No steps were recorded: recording ended"; _wf_off; return 0; fi
+  local _wf_n; _wf_n="$(grep -cvE '^(start|from |on |#)' "$BVK_WF_DIR/steps")"
+  if [ "$_wf_n" = 0 ]; then echo "📜  No steps were recorded: recording ended"; _wf_off; return 0; fi
   local _wf_name="" _wf_ans="" _wf_file
   _WF_MUTE=1
+  local _wf_do=""      # nothing is highlighted: a stray Enter neither saves nor throws the recording away
+  _bvk_menu _wf_do -t "Stop recording" -i "📜" -q "What should happen to the $(_bvk_n "$_wf_n" "recorded step")?" "save:Save as a workflow" "discard:Don't save (the recording is lost)" "keep:Keep recording"
+  case "$_wf_do" in
+    save)    ;;
+    discard) _wf_off; echo "🚫 Cancelled — nothing was saved"; _WF_MUTE=0; return 0 ;;
+    *)       echo "🔴 Still recording. Type stop_record when you are done."; _WF_MUTE=0; return 0 ;;
+  esac
   while :; do
     if ! _bvk_read _wf_name "Name for this workflow (u = keep recording): " || [ "$_wf_name" = u ] || [ -z "$_wf_name" ]; then
       echo "🔴 Still recording. Type stop_record when you are done."; break

@@ -26,3 +26,13 @@ File: script/agents_guide/admin_facing/ux_guide.txt
 5. BEFORE YOU FINISH
    - Walk every new prompt with 0, 1 and many items, with a file and a folder.
    - grep the old wording in script/ and tests/; code that parses a message must be updated with it.
+
+6. LAYOUT OF A QUESTION  (UI)
+   - Order on screen: title, then the description, then the choices. Nothing explains a box from ABOVE its title.
+   - Description text is dim (_BVK_DIM), never full brightness. A question too long for the title becomes the box's
+     description by itself (_bvk_menu -q): never echo it before the box.
+   - Never cut the question itself.
+
+7. EVERY FLOW HAS A WAY OUT WITHOUT KEEPING
+   - Whatever ends in "save" also offers "Don't save", beside "keep working" (u). Say what is lost.
+   - Throwing work away is never the default and never a bare Enter.

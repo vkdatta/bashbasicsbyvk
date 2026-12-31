@@ -306,12 +306,13 @@ _bvk_menu() {
   # the default row: highlighted at the start, taken by a bare Enter
   if [ -n "$_bc_def" ] && _bc_index "$_bc_def"; then _st_start_num=$(( _bc_ix + 1 )); fi
 
-  # the header is the question when it fits, otherwise a short title and the question above the box
+  # the header is the question when it fits, otherwise a short title and the question UNDER it, as the box's dim description
+  local _ST_ABOUT_NEXT=""
   _bc_cols=${_vp_cols_now:-80}
   [ "${_vp_cols_now:-0}" -gt 0 ] 2>/dev/null || _bc_cols=$(_term_cols 2>/dev/null || echo 80)
   if [ -n "$_bc_question" ]; then
     if [ "$_bc_title" = "Select Option" ] && (( ${#_bc_question} <= _bc_cols - 8 )); then _bc_title="$_bc_question"
-    else _bc_wrap "$_bc_question" $(( _bc_cols - 4 )); for _bc_it in "${_bc_q[@]}"; do echo "$_bc_it"; done; fi
+    else _ST_ABOUT_NEXT="$_bc_question"; fi
   fi
 
   # the footer: u / q always; the answer keys are DECLARED by _bc_cmd --cc (advert.sh prints what the budget buys)

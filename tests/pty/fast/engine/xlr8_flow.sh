@@ -554,7 +554,7 @@ _WF_HOME="$BVK_WF_HOME"
 show_hidden_files=false; sort_mode=name; group_view_levels=(type); _WF_SETN=(); _WF_SETN_LOADED=0
 _wf_off; unset BVK_WF_DIR; : > "$LOG"; _wf_start_record >>"$LOG" 2>&1
 rmenu "Delete these?" 1 "Yes" "No"
-_bvk_menu() { local -n _o="$1"; _o=""; return 0; }
+_bvk_menu() { local -n _o="$1"; _o=""; [[ " $* " != *" Stop recording "* ]] || _o=save; return 0; }
 TYPED=withset; _wf_stop_record >>"$LOG" 2>&1
 D="$BVK_WF_HOME/withset"; F="$D/withset.xlr8"; M="$D/withset.meta"
 check "the workflow is a folder holding NAME.xlr8 and NAME.meta" bash -c "[ -f '$F' ] && [ -f '$M' ]"
