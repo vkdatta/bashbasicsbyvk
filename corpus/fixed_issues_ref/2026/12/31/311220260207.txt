@@ -1,0 +1,11 @@
+ISSUE IN BRIEF
+The left and right arrows on the main list should walk Recents by position starting at the first entry, not from where the current folder sits in the list. Follow-up of the previous arrow change.
+
+HOW DID YOU DEBUG
+Read _bvk_recent_step, then drove the app in a pty.
+
+CAUSE
+The start position came from the current folder, so the first left could land in the middle of the list.
+
+FIX
+_bvk_recent_step keeps the folder an arrow landed on in _BVK_RC_AT; without it the walk starts at entry 1.

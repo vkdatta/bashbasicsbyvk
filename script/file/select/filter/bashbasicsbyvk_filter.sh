@@ -844,6 +844,41 @@ _filter_on_char() {
   return 1
 }
 
+# ── text that can no longer be a command IS a filter ────────────────────────
+# Typing on a filtering list waits while the text can still grow into (or already is) a command; the first key that rules every command out
+# turns the line into  =text.  Only text that starts with a letter or _ is judged: .s .d …, -h, @text, numbers and ranges stay as typed.
+_filter_could_be_cmd() {          # TEXT → rc 0 = keep waiting
+  local t="${1,,}" k i
+  [[ "$t" =~ ^a-[0-9,\ -]*$ ]] && return 0                               # a-4,6 : select all but
+  ${imaginary_mode:-false} && (( ${#t} == 1 )) && return 0               # grouped view: one letter opens its group
+  _cm_table_build "${_CM_MAP:-main}"
+  for k in "${_ct_key[@]}" "${!_CM_LOCAL[@]}"; do
+    [[ "$k" == "$t"* || "$t" == "$k "* ]] && return 0                     # still being typed, or a command with arguments
+  done
+  for (( i=0; i<${#_ct_key[@]}; i++ )); do
+    k="${_ct_key[i]}"
+    case "${_ct_kind[i]}" in
+      prefix) [[ "$t" == "$k"* ]] && return 0 ;;                         # c-1,3
+      word)   [[ "$t" == "$k."* ]] && return 0 ;;
+    esac
+  done
+  return 1
+}
+_filter_auto() {                  # rc 0 = _buf was turned into a live filter (drawn)
+  [[ "$_buf" =~ ^[[:alpha:]_] ]] || return 1
+  [[ " ${FUNCNAME[*]} " == *" _read_choice_filtered "* ]] || return 1    # only prompts that support "="
+  _cm_on || return 1
+  [ "$_CM_BOOTED" = 1 ] || _cm_boot
+  _filter_could_be_cmd "$_buf" && return 1
+  local t="$_buf" at="$_pos"
+  _buf=""; _pos=0
+  _filter_on_char "="
+  _filter_on_char "$t"
+  _pos=$(( at + 1 ))
+  _print_input_line
+  return 0
+}
+
 # ── Enter on "=text": keep the filter, redraw, ask again ────────────────────
 # The loops used to treat "=text"+Enter as an unknown command and rebuild the
 # full list, so the next number picked from the UNFILTERED list. Now the

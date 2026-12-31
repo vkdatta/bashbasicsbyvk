@@ -160,13 +160,15 @@ while true; do
   _vp_cache_reset
   _lt_b "draw the menu"
   _filter_keep_restore_early     # a filter that was on before a screen switch is on in the FIRST draw (no unfiltered list, then the filter seconds later)
-  _vp_prime_rows
-  _vp_render_fresh
+  if [ -n "$_BVK_NAV_SWAP" ]; then _vp_tab_repaint "$_BVK_NAV_SWAP"; _BVK_NAV_SWAP=""    # ← / → : the menu on screen is replaced, no new one below it
+  else _vp_prime_rows; _vp_render_fresh; fi
   _lt_e
 
   _lm_idle      # [bg] of the load mapper: one file at a time, only while no key is waiting
+  _BVK_MAIN_LIST=1                # ← / → step through Recents only at this prompt
   _read_choice_filtered
   while [ "${choice,,}" = cd ] && _bvk_cd_inplace; do _read_choice_filtered; done      # cd: only the "cd path" header row changes, no redraw (browse.sh)
+  _BVK_MAIN_LIST=0
   [ -z "$choice" ] && [ ! -t 0 ] && choice=q     # stdin is not a terminal and gave nothing: it is closed (EOF) → leave, never loop on "Invalid selection"
   _lt_mark "dispatch: ${choice:-?}"
 

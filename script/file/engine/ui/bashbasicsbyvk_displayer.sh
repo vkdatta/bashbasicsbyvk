@@ -1146,7 +1146,10 @@ _item_line_text_v() {
   local f="${items[$((target-1))]}"
   _resolve_display_parts_v "$f"
   if [ -n "${display_suffix_set:-}" ]; then _build_suffix_v "$f"; else _bs_out=""; fi
-  isDisplayList _tpl_row_prefix "$target"; _ilt_out="${_TPL_ROWP}$_rdp_icon $_rdp_bn$_bs_out"
+  isDisplayList _tpl_row_prefix "$target"
+  # Switch › Recents: ">" marks the folder the list was opened from (the nav path)
+  [ "${_sw_in_mode:-0}" = 1 ] && [ "${_sw_tab:-}" = recents ] && [ "$f" = "${_sw_outer_path:-}" ] && _TPL_ROWP+="> "
+  _ilt_out="${_TPL_ROWP}$_rdp_icon $_rdp_bn$_bs_out"
 }
 
 # ── Flat display
@@ -1160,7 +1163,9 @@ _display_items_flat() {
   for f in "${items[@]}"; do
     _resolve_display_parts_v "$f"
     if [ "$want_suffix" = 1 ]; then _build_suffix_v "$f"; else _bs_out=""; fi
-    isDisplayList _tpl_row_prefix "$idx"; line="${_TPL_ROWP}$_rdp_icon $_rdp_bn$_bs_out"
+    isDisplayList _tpl_row_prefix "$idx"
+    [ "${_sw_in_mode:-0}" = 1 ] && [ "${_sw_tab:-}" = recents ] && [ "$f" = "${_sw_outer_path:-}" ] && _TPL_ROWP+="> "
+    line="${_TPL_ROWP}$_rdp_icon $_rdp_bn$_bs_out"
     if [ "$idx" -eq "$hl" ]; then
       _highlight_v "$line"; printf '%s\n' "$_hl_out"
     else

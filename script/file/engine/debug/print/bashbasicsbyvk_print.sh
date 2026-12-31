@@ -76,9 +76,9 @@ _bvk_scr_menu() {
   local ans n text
   while true; do
     _mc_header ""
-    echo "   Entire Menu";                           isDisplayOption _tpl_row 1 "Copy to clipboard"; isDisplayOption _tpl_row 2 "Save to txt file"
-    echo "   Entire Menu Lists excluding scrolls";   isDisplayOption _tpl_row 3 "Copy to clipboard"; isDisplayOption _tpl_row 4 "Save to txt file"
-    echo "   Entire Menu Lists including scrolls";   isDisplayOption _tpl_row 5 "Copy to clipboard"; isDisplayOption _tpl_row 6 "Save to txt file"
+    _mc_group "Entire Menu";                           isDisplayOption _tpl_row 1 "Copy to clipboard"; isDisplayOption _tpl_row 2 "Save to txt file"
+    _mc_group "Entire Menu Lists excluding scrolls";   isDisplayOption _tpl_row 3 "Copy to clipboard"; isDisplayOption _tpl_row 4 "Save to txt file"
+    _mc_group "Entire Menu Lists including scrolls";   isDisplayOption _tpl_row 5 "Copy to clipboard"; isDisplayOption _tpl_row 6 "Save to txt file"
     _mc_footer_std
     _mc_read ans "${_TPL_ACCEPTOR:-Select:} " || return 0
     case "$ans" in

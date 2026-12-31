@@ -76,6 +76,11 @@ _mc_footer_register() {
 _mc_managed() { [[ "${_sm_on:-0}" == 1 && -t 1 ]]; }
 
 # The layout is the template YWW6WZ (templates/bashbasicsbyvk_YWW6WZ.sh.tpl): blank row, title, sub lines.
+# _mc_group TEXT   a descriptor row above a group of numbered rows: dim, the same look as the "── Match" rows of Settings. Never echo one plain.
+_mc_group() {
+  declare -F _bvk_dim_get >/dev/null 2>&1 && _bvk_dim_get
+  printf '%s    ── %s\033[0m\n' "${_BVK_DIM:-$'\033[2m'}" "$1"
+}
 _mc_header() {
   local _mh_d=""
   _tpl_clear

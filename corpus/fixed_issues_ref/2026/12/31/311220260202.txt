@@ -1,0 +1,35 @@
+1. ISSUE IN BRIEF
+Left and right on the main list should step through the folders of Switch Recents in place, moving the nav path only, and Recents should mark the current folder.
+
+1. HOW DID YOU DEBUG
+Read the input reader, the main loop and the tab repaint; drove the app in a pty.
+
+1. CAUSE
+No key stepped through Recents; arrows were wired only to tabs.
+
+1. FIX
+_bvk_recent_step in browse.sh, _BVK_NAV_SWAP in script/o with _vp_tab_repaint, the > mark in displayer.sh.
+
+2. ISSUE IN BRIEF
+On a filtering list, typed text that cannot become a command should turn into the = filter.
+
+2. HOW DID YOU DEBUG
+Read the command table and the filter reader; drove the app in a pty.
+
+2. CAUSE
+Only a typed = started the filter.
+
+2. FIX
+_filter_could_be_cmd and _filter_auto in filter.sh, called from _rc_type_key and _rc_paste_text.
+
+3. ISSUE IN BRIEF
+The heading rows of the print menu were drawn at normal opacity instead of dim.
+
+3. HOW DID YOU DEBUG
+Scanned for headings above rows; ran t_headings on the old and new code.
+
+3. CAUSE
+The headings were plain echo lines; only _st_run dimmed its heading rows.
+
+3. FIX
+_mc_group in menuchrome.sh, used by print.sh; guard tests/static/t_headings.py.

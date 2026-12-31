@@ -1049,6 +1049,7 @@ _rc_type_key() {
   _rc_drop_sel                                       # typing over a selection replaces it
   if ! _filter_on_char "$key"; then
     _te_insert _buf _pos "$key"
+    _filter_auto && return 0
     _print_input_line
     _sync_highlight_from_buf
     _RC_PREV="$_buf"
@@ -1097,6 +1098,7 @@ _rc_paste_text() {
     return 0
   fi
   _te_insert _buf _pos "$t"
+  _filter_auto && return 0
   _print_input_line
   _sync_highlight_from_buf
   _RC_PREV="$_buf"
@@ -1212,10 +1214,37 @@ _rc_nav() {         # rc 1 = leave the prompt (a tab switch)
     pgdn)   _nav_jump_to $(( _hl_index + _vp_page_step )) ;;
     home)   _nav_jump_to 1 ;;
     end)    _nav_jump_to "$_vp_n" ;;
-    right) [ -z "$_buf" ] && [ "${_sw_in_mode:-0}" = "1" ] && { choice="__sw_tab_right__"; return 1; } ;;
-    left)  [ -z "$_buf" ] && [ "${_sw_in_mode:-0}" = "1" ] && { choice="__sw_tab_left__"; return 1; } ;;
+    right) [ -z "$_buf" ] && [ "${_sw_in_mode:-0}" = "1" ] && { choice="__sw_tab_right__"; return 1; }
+           [ -z "$_buf" ] && _bvk_recent_step -1 && { choice="__navpath__"; _hl_index=0; return 1; } ;;
+    left)  [ -z "$_buf" ] && [ "${_sw_in_mode:-0}" = "1" ] && { choice="__sw_tab_left__"; return 1; }
+           [ -z "$_buf" ] && _bvk_recent_step 1 && { choice="__navpath__"; _hl_index=0; return 1; } ;;
   esac
   return 0
+}
+# _bvk_recent_step 1|-1   ← / → on the main list walk the folders of Switch › Recents by position, moving the NAV path (never the cd path).
+# The first ← goes to folder 1 (to 2 when the person is in folder 1 already), every further ← one down, → one back up.  The walk is on only
+# while the person stays where an arrow put them (_BVK_RC_AT): after any other move → does nothing and ← starts at 1 again.
+# Nothing is recorded, so the order stays put.  rc 0 = _BVK_NAV_TARGET is set and the main loop swaps the menu in place
+# (_BVK_NAV_SWAP = height of the block to replace); rc 1 = no-op.
+declare -g _BVK_MAIN_LIST=0 _BVK_NAV_SWAP="" _BVK_RC_AT=""
+_bvk_recent_step() {
+  [ "${_BVK_MAIN_LIST:-0}" = 1 ] || return 1
+  case "${_vp_header_fn:-}" in _menu_header_flat|_menu_header_imaginary) ;; *) return 1 ;; esac
+  _lm_need bashbasicsbyvk_track.sh
+  local -a items=() dirs=()
+  local p i at=-1 to
+  _rc_build
+  for p in "${items[@]}"; do [ -d "$p" ] && dirs+=("$p"); done
+  _lk_norm "$path"
+  if [ "$_lk_n" = "$_BVK_RC_AT" ]; then
+    for i in "${!dirs[@]}"; do [ "${dirs[i]}" = "$_lk_n" ] && { at=$i; break; }; done
+  fi
+  (( at < 0 && $1 < 0 )) && return 1                      # no walk on: there is nothing to come back up from
+  to=$(( at + $1 ))
+  (( at < 0 )) && [ "${dirs[0]-}" = "$_lk_n" ] && to=1    # already in folder 1: the first ← goes to 2
+  (( to >= 0 && to < ${#dirs[@]} )) || return 1
+  _BVK_RC_AT="${dirs[to]}"
+  _BVK_NAV_TARGET="${dirs[to]}"; _BVK_NAV_SWAP="${_blk_h:-0}"
 }
 _rc_byte() {        # Ctrl-A / Ctrl-E on an empty line (with text they select all / move: bashbasicsbyvk_textedit.sh)
   case "$1" in
