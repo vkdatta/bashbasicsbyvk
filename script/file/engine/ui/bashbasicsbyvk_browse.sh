@@ -1008,8 +1008,12 @@ _bvk_place_restore() {  # the main list is about to be drawn (o): the highlight 
   done
   if (( ! hit && mix >= 1 )); then hit=$mix; (( hit > n )) && hit=$n; fi     # the item is gone (deleted, renamed): the row it had, or the last one
   (( hit )) || return 0
-  _hl_index=$hit; _bvk_place_note "$hit"; _HL_SOFT=1
+  _hl_index=$hit; _bvk_place_note "$hit"; _HL_SOFT=1       # held ONLY through the first draw so the window opens on the row (_bvk_place_unlight then drops the highlight)
   _vp_probe_size; _vp_start=$(( hit - (_vp_rows_now - 14) / 2 )); (( _vp_start < 1 )) && _vp_start=1     # the row opens in the MIDDLE of the screen, with rows above and below it (_vp_ensure_visible only corrects at the ends)
+}
+_bvk_place_unlight() {  # after the first draw: only the POSITION stays, no row is highlighted; the first arrow key starts from it (_rc_nav)
+  (( ${_HL_SOFT:-0} == 1 && ${_hl_index:-0} >= 1 )) || return 0
+  _hl_index=0; _vp_rerender
 }
 _bvk_pick_place() {     # the row a picker (delete, rename, ...) opens on -> _BVK_PP (0 = row 1).  Only when the highlight was on a row of THIS list.
   _BVK_PP=0
@@ -1247,6 +1251,15 @@ _rc_tick() {
 }
 _rc_nav() {         # rc 1 = leave the prompt (a tab switch)
   local old
+  # the list opened on a remembered place with nothing highlighted: the first Up / Down / PgUp / PgDn starts from that row, not from row 1 / the end
+  if (( ${_hl_index:-0} < 1 && ${_HL_SOFT:-0} == 1 && ${_BVK_PLACE:-0} >= 1 )); then
+    case "$1" in
+      down) _hl_index=$(( _BVK_PLACE - 1 )) ;;
+      up)   _hl_index=$(( _BVK_PLACE + 1 )); (( _hl_index > _vp_n )) && _hl_index=0 ;;
+      pgup|pgdn) _hl_index=$_BVK_PLACE ;;
+    esac
+    _HL_SOFT=0
+  fi
   # a screen with a cell cursor (chmod-N) moves it first: _vp_nav_fn KEY returns 0 when it took the key (up down left right)
   [ -n "${_vp_nav_fn:-}" ] && "$_vp_nav_fn" "$1" && return 0
   case "$1" in

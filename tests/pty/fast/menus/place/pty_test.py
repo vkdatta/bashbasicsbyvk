@@ -35,6 +35,11 @@ a.send('u\r'); a.settle()
 t = a.text()
 check(re.search(r'^\s*%d\)\s.*f120_dir' % row, t, re.M) is not None, 'u: the parent list shows the folder row %d (window follows it, not row 1)' % row)
 check(re.search(r'^\s*1\)\s', t, re.M) is None, 'row 1 is off screen: the window is around row %d' % row)
+# nothing is highlighted (the Select line is empty); the first Down starts from the remembered row
+check(re.search(r'Select:\s*$', t, re.M) is not None, 'the restored place highlights nothing (Select line empty)')
+a.send('\x1b[B'); a.settle()
+check(re.search(r'Select:\s*%d\s*$' % row, a.text(), re.M) is not None, 'the first Down takes the remembered row %d' % row)
+a.send('\x15'); a.settle()
 # a bare Enter does not open the restored highlight
 n0 = a.text().count('Select:')
 a.send('\r'); a.settle()
