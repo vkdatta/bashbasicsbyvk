@@ -1113,7 +1113,7 @@ _bvk_tty_cooked() {
 }
 # EVERY loop starts with  local $_BVK_ED_HOOKS  before it sets its own hooks: variables are dynamically scoped, so a loop that runs inside a hook of
 # another (the choice box runs "h" = Home from Settings' Enter) would otherwise inherit the hooks it does not set (drift.sh checks it).
-_BVK_ED_HOOKS="_ED_BUF _ED_POS _ED_MODE _ED_REDRAW _ED_EDITED _ED_PASTE _ED_SIG_REDRAW _ED_SIG_EDITED _ED_START _ED_TURN _ED_TICK _ED_WINCH _ED_PRE _ED_PARK _ED_CLICK _ED_WHEEL _ED_DRAG _ED_NAV _ED_NAVPARK _ED_BYTE _ED_TYPE _ED_TOOLARGE _ED_STTY _ED_DEFER_ENTER _ED_FTR_HIT"
+_BVK_ED_HOOKS="_ED_BUF _ED_POS _ED_MODE _ED_REDRAW _ED_EDITED _ED_PASTE _ED_SIG_REDRAW _ED_SIG_EDITED _ED_START _ED_TURN _ED_TICK _ED_WINCH _ED_PRE _ED_PARK _ED_CLICK _ED_WHEEL _ED_DRAG _ED_NAV _ED_NAVPARK _ED_BYTE _ED_TYPE _ED_TOOLARGE _ED_STTY _ED_DEFER_ENTER _ED_FTR_HIT _ED_SHIFT"
 _bvk_edit_type() {   # a typed character: ctrl bytes never get in; the length limit is the same for every prompt
   _is_ctrl_char "$1" && return 0
   local cur="${!_ED_BUF}" n=0
@@ -1206,6 +1206,10 @@ _bvk_edit_run() {
           drag)      [ -n "${_ED_DRAG:-}" ] && "$_ED_DRAG" ;;
         esac
         continue
+      fi
+      # Shift + ↑ ↓ PgUp PgDn Home End on a LIST prompt select a range of rows (_shr_key); on any other text they select text as before
+      if [ -n "${_ED_SHIFT:-}" ] && _te_decode_esc "$_esc"; then
+        case "$_TE_CH" in shift-up|shift-down|shift-pgup|shift-pgdn|shift-home|shift-end) "$_ED_SHIFT" "${_TE_CH#shift-}" && continue ;; esac
       fi
       [ -n "${_ED_PRE:-}" ] && "$_ED_PRE"
       _te_esc "$_esc" "$_ED_MODE" "$_ED_BUF" "$_ED_POS" "$_ED_REDRAW" "$_ED_EDITED" "$_ED_PASTE" && continue
@@ -1752,6 +1756,49 @@ _vp_parse_sel() {
   [ "${#_vp_ps[@]}" -gt 0 ] || { echo "❌ No valid items selected"; return 1; }
 }
 
+# ── SHIFT + ↑ ↓ (PgUp PgDn Home End): select a RANGE of rows, live.  ONE helper for the main list and every picker (R25).
+# The range is typed into the prompt as  lo-hi  (9500-9503): the rules that already exist do the rest - the rows light up while the keys are
+# held (_sync_highlight_from_buf on the main list, _multi_sync in a picker) and Enter acts on them (.s on the main list, the action in a picker).
+# The FIRST press starts at the highlighted row (main list) / the row the picker opened on (a picker) and takes the next one with it; a press
+# after that moves the far end.  Moving back past the start flips the range to the other side.  A prompt holding anything but a number or
+# a range is not ours (rc 1): the key then selects text as it always did.
+declare -g _SHR_ANC=0 _SHR_CUR=0 _SHR_BUF=""
+_shr_key() {         # KEY = up down pgup pgdn home end   rc 0 = taken, 1 = not a row selection
+  local k="$1" n anc cur lo hi start=0
+  _vp_count; n="${_vp_n:-0}"
+  (( n > 0 )) || return 1
+  if [ -n "$_SHR_BUF" ] && [ "$_buf" = "$_SHR_BUF" ]; then anc=$_SHR_ANC; cur=$_SHR_CUR
+  elif [[ "$_buf" =~ ^[0-9]+-[0-9]+$ ]]; then anc=$(( 10#${_buf%-*} )); cur=$(( 10#${_buf#*-} ))
+  elif [[ "$_buf" =~ ^[0-9]+$ ]]; then anc=$(( 10#$_buf )); cur=$anc
+  elif [ -z "$_buf" ]; then
+    if [ "${_ED_EDITED:-}" = _multi_sync ]; then start="${_multi_place:-0}"       # a picker: the row it opened on
+    else start="${_hl_index:-0}"; fi                                               # the folder list: the highlighted row
+    if (( start >= 1 )); then anc=$start; cur=$start
+    else anc=0; cur=0; fi
+  else return 1; fi
+  (( anc > n )) && anc=$n; (( cur > n )) && cur=$n
+  if (( anc < 1 )); then                                # nothing to start from: the first press takes one end of the list
+    case "$k" in up|end|pgup) anc=$n; cur=$n ;; *) anc=1; cur=1 ;; esac
+  else
+    case "$k" in
+      down) cur=$(( cur + 1 )) ;;
+      up)   cur=$(( cur - 1 )) ;;
+      pgdn) cur=$(( cur + ${_vp_page_step:-10} )) ;;
+      pgup) cur=$(( cur - ${_vp_page_step:-10} )) ;;
+      home) cur=1 ;;
+      end)  cur=$n ;;
+    esac
+    (( cur < 1 )) && cur=1; (( cur > n )) && cur=$n
+  fi
+  lo=$anc; hi=$cur; (( lo > hi )) && { lo=$cur; hi=$anc; }
+  _buf="$lo-$hi"; _pos=${#_buf}
+  [ "${_ED_EDITED:-}" = _multi_sync ] && (( cur == lo && lo != hi )) && _pos=${#lo}       # a picker follows the number under the caret
+  _SHR_ANC=$anc; _SHR_CUR=$cur; _SHR_BUF="$_buf"; _TE_ANC=-1
+  "$_ED_EDITED"
+  [ "${_ED_EDITED:-}" = _multi_sync ] || { _vp_ensure_visible "$cur" && _vp_rerender; }   # the main list: keep the moving end on screen
+  return 0
+}
+
 # a big paste (text with letters / words in it) is not a selection: never parse it char by char
 _multi_is_big_text() { [ "${#_buf}" -gt 2000 ] && [[ "$_buf" == *[!0-9\ ,.a-]* ]]; }
 _multi_compute_set() {
@@ -1795,10 +1842,15 @@ _multi_footer_fn() {
   else
     echo "$_prompt (supports ranges: 1-10,15-20,33)"
   fi
-  echo "up/down ±1, PgUp/PgDn ±${_vp_page_step}, Home/End first/last, left/right move cursor"
+  echo "up/down ±1, PgUp/PgDn ±${_vp_page_step}, Home/End first/last, left/right move cursor, Shift+up/down select a range"
 }
 
+# _multi_render [first]   first = the picker opens: the window starts on _multi_place (the row the person was on in the list the picker was
+# started from, 0 = row 1).  The picker has no highlight of its own (its highlight IS the typed set), so the place only positions the window
+# and is where the first Up / Down / Shift+arrow starts; _hl_index is put back, the list the picker came from may still want it.
 _multi_render() {
+  local _mr_hl="${_hl_index:-0}"
+  [ "${1:-}" = first ] && (( ${_multi_place:-0} >= 1 )) && _hl_index=$_multi_place
   _multi_compute_set
   clear
   _vp_header_fn=_multi_header_fn
@@ -1809,6 +1861,8 @@ _multi_render() {
   _vp_cache_reset
   _vp_prime_rows
   _vp_render_fresh
+  _hl_index=$_mr_hl
+  return 0
 }
 
 _multi_cursor_index() {
@@ -1870,10 +1924,14 @@ _multi_adjust_number_at_cursor() {
     if [ -z "$_buf" ]; then
       # same as the main menu: down -> first item, up -> last item
       _vp_count
-      case "$dir" in
-        up|end) _buf="${_vp_n:-1}" ;;
-        *)      _buf="1" ;;
-      esac
+      if (( ${_multi_place:-0} >= 1 && ${_multi_place:-0} <= ${_vp_n:-0} )) && [[ "$dir" == up || "$dir" == down ]]; then
+        _buf="$_multi_place"                                  # opened on a row: the first arrow takes THAT row, not row 1 / the last row
+      else
+        case "$dir" in
+          up|end) _buf="${_vp_n:-1}" ;;
+          *)      _buf="1" ;;
+        esac
+      fi
       [ "${_buf:-0}" -lt 1 ] 2>/dev/null && _buf="1"
       _pos=${#_buf}
       _multi_sync
@@ -1957,7 +2015,7 @@ _multi_byte() {       # Ctrl-A / Ctrl-E on an empty line (with text they select 
   esac
   return 2
 }
-_multi_start() { _multi_render; _lt_ready text; [ -n "${_CC_PREFILL:-}" ] && _cc_replay _multi_type_key _multi_type_text; return 0; }
+_multi_start() { _multi_render first; _lt_ready text; [ -n "${_CC_PREFILL:-}" ] && _cc_replay _multi_type_key _multi_type_text; return 0; }
 _multi_tick()  { if _vp_check_resize; then _multi_render; _vp_poll_active; fi; return 0; }
 
 _multi_prompt_loop_raw() {
@@ -1965,7 +2023,7 @@ _multi_prompt_loop_raw() {
   _pos=0
   local $_BVK_ED_HOOKS
   local _ED_BUF=_buf _ED_POS=_pos _ED_MODE=list _ED_REDRAW=_multi_print_input_line _ED_EDITED=_multi_sync
-  local _ED_START=_multi_start _ED_TICK=_multi_tick _ED_WINCH=1 _ED_CLICK=_multi_click _ED_WHEEL=_multi_wheel _ED_FTR_HIT=_bvk_mouse_ftr_hit _ED_NAV=_multi_nav _ED_BYTE=_multi_byte _ED_STTY="$_orig_stty"
+  local _ED_START=_multi_start _ED_TICK=_multi_tick _ED_WINCH=1 _ED_CLICK=_multi_click _ED_WHEEL=_multi_wheel _ED_FTR_HIT=_bvk_mouse_ftr_hit _ED_NAV=_multi_nav _ED_BYTE=_multi_byte _ED_SHIFT=_shr_key _ED_STTY="$_orig_stty"
   _bvk_edit_run
   _bvk_blk_leave
   if [ "${_vp_hint_row:-0}" = 1 ] && [ -n "${_hint_cur:-}" ]; then _hint_cur=""; _bvk_hint_leave; fi

@@ -28,6 +28,8 @@ DEFAULT_FILTER_RECURSIVE=false      # = filter looks only in the folder you are 
 DEFAULT_DISPLAY_FILTER_PERSIST=false
 DEFAULT_ANIM="pop"             # the whole app: pop = a screen appears at once · carpet = a screen rolls in row by row
 DEFAULT_MOUSE_MODE="on"         # click / tap an item number, double click / double tap = open it:  on | off  (see bashbasicsbyvk_mouse.sh)
+DEFAULT_NAV_BACK_PLACE="entered"   # where a folder list opens when the person comes back to it (u, after a command): entered = on the row / folder they left | first = nothing highlighted, row 1 (browse.sh _bvk_place_restore)
+DEFAULT_NAV_PICK_PLACE="here"      # where a pick screen (delete, rename, transfer ...) opens: here = on the row the person was on | first = row 1 (browse.sh _bvk_pick_place)
 DEFAULT_NUKE_TIME_SECONDS=3600   # up- / c2c-: how long a new link lives (1 hour). 60 s .. 30 days
 DEFAULT_UX_NUKE_TIME_SECONDS=2592000   # ux-: how long a new share lives (30 days). 60 s .. 30 days
 DEFAULT_APP_TIMEZONE=""          # "" = follow the system clock; else an IANA name, e.g. Asia/Kolkata
@@ -90,6 +92,8 @@ unset anim
 unset anim_outer
 unset anim_inner      # the two old values: read once below (an old config file), never written again
 unset mouse_mode
+unset nav_back_place
+unset nav_pick_place
 unset nano_wrap
 unset nuke_time_seconds
 unset ux_nuke_time_seconds
@@ -181,6 +185,8 @@ unset _bc _bcv _bcd
 : "${display_filter_persist:=$DEFAULT_DISPLAY_FILTER_PERSIST}"
 : "${anim:=${anim_outer:-$DEFAULT_ANIM}}"           # an old config file has anim_outer / anim_inner: the main-screens choice becomes the one setting
 : "${mouse_mode:=$DEFAULT_MOUSE_MODE}"
+: "${nav_back_place:=$DEFAULT_NAV_BACK_PLACE}"
+: "${nav_pick_place:=$DEFAULT_NAV_PICK_PLACE}"
 : "${nano_wrap:=$DEFAULT_NANO_WRAP}"
 : "${nuke_time_seconds:=$DEFAULT_NUKE_TIME_SECONDS}"
 : "${ux_nuke_time_seconds:=$DEFAULT_UX_NUKE_TIME_SECONDS}"
@@ -221,6 +227,8 @@ fi
 [[ "$anim" == pop || "$anim" == carpet ]] || anim=$DEFAULT_ANIM
 unset anim_outer anim_inner
 [[ "$mouse_mode" == on || "$mouse_mode" == off ]] || mouse_mode=$DEFAULT_MOUSE_MODE
+[[ "$nav_back_place" == entered || "$nav_back_place" == first ]] || nav_back_place=$DEFAULT_NAV_BACK_PLACE
+[[ "$nav_pick_place" == here || "$nav_pick_place" == first ]] || nav_pick_place=$DEFAULT_NAV_PICK_PLACE
 [[ "$nano_wrap" == wrap || "$nano_wrap" == nowrap ]] || nano_wrap=$DEFAULT_NANO_WRAP
 
 #  Timezone  (Settings → Timezone)
@@ -364,6 +372,8 @@ save_settings() {
     echo "display_filter_persist=$display_filter_persist"
     echo "anim=$anim"
     echo "mouse_mode=$mouse_mode"
+    echo "nav_back_place=$nav_back_place"
+    echo "nav_pick_place=$nav_pick_place"
     echo "nano_wrap=$nano_wrap"
     echo "nuke_time_seconds=$nuke_time_seconds"
     echo "ux_nuke_time_seconds=$ux_nuke_time_seconds"
@@ -648,6 +658,8 @@ _st_reset_act() {
   display_filter_persist=$DEFAULT_DISPLAY_FILTER_PERSIST
   anim=$DEFAULT_ANIM
   mouse_mode=$DEFAULT_MOUSE_MODE
+  nav_back_place=$DEFAULT_NAV_BACK_PLACE
+  nav_pick_place=$DEFAULT_NAV_PICK_PLACE
   nano_wrap=$DEFAULT_NANO_WRAP; bvk_nano_wrap_apply --if-present   # only touches a nanorc that already carries our wrap block
   nuke_time_seconds=$DEFAULT_NUKE_TIME_SECONDS
   ux_nuke_time_seconds=$DEFAULT_UX_NUKE_TIME_SECONDS

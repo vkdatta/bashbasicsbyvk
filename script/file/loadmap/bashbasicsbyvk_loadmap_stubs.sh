@@ -522,6 +522,8 @@ _st_grp_display_build() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_grp_dis
 _st_grp_display_act() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_grp_display_act "$@"; }
 display_group_settings() { _lm_stub bashbasicsbyvk_settings_groups.sh display_group_settings "$@"; }
 mouse_mode_settings() { _lm_stub bashbasicsbyvk_settings_groups.sh mouse_mode_settings "$@"; }
+nav_back_place_settings() { _lm_stub bashbasicsbyvk_settings_groups.sh nav_back_place_settings "$@"; }
+nav_pick_place_settings() { _lm_stub bashbasicsbyvk_settings_groups.sh nav_pick_place_settings "$@"; }
 _st_grp_filters_build() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_grp_filters_build "$@"; }
 _st_grp_filters_act() { _lm_stub bashbasicsbyvk_settings_groups.sh _st_grp_filters_act "$@"; }
 filters_group_settings() { _lm_stub bashbasicsbyvk_settings_groups.sh filters_group_settings "$@"; }

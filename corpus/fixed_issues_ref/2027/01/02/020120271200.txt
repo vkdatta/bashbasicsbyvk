@@ -1,0 +1,11 @@
+ISSUE IN BRIEF
+1. In a folder of 10 000 items, entering the folder on row 9500, working in it and going back with u listed the parent at row 1. 2. Delete mode (and the other pick screens) opened at row 1 instead of the row the person was on. 3. Wanted Shift+Down / Shift+Up to select a range of rows, shown live on the Select line, with Enter acting on them.
+
+HOW DID YOU DEBUG
+Read o (main loop sets _hl_index=0 every round), browse.sh (_read_choice_raw, _sync_highlight_from_buf), viewport.sh (_multi_render starts at _vp_start=1). Checked the corpus for earlier highlight fixes (BB-131220260718-1, BB-201120260208-1). Ran the real app in a pty (tests/pty/fast/menus/place): red on the old code at the u step, green on the fix. Static suite run once: OK.
+
+CAUSE
+The highlight was never remembered: every round began with no highlight, and typing a command dropped the typed highlight before the command ran. Pickers ignore the list's highlight and always start at row 1.
+
+FIX
+browse.sh: PLACE block (_bvk_place_note / _save / _restore / _want_from / _pick_place); the restored highlight is soft (Enter on it opens nothing, a typed command keeps it). o: restore before the first draw, save right after the prompt returns, u and nav-path taps name the folder left. viewport.sh: _shr_key (Shift+Up/Down/PgUp/PgDn/Home/End write lo-hi into the prompt; the existing live rules light the rows and Enter acts), _ED_SHIFT hook, _multi_place for pickers. Settings > Display: "Going back lands on" and "Pick screens start on" (where I was / row 1). Test tests/pty/fast/menus/place.

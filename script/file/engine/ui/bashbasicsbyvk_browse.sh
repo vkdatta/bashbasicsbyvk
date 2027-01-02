@@ -381,6 +381,7 @@ select_items_common() {
   local _multi_header_hook=_pk_header _multi_footer_hook=_pk_footer _multi_label="Select" _multi_hdr_gap=1 _prompt="$1"
   local -A _msel_set=()
   local _buf _pos itemlist
+  local _multi_place=0; _bvk_pick_place; _multi_place=$_BVK_PP          # opens on the row the person was on (Settings › Display › Pick screens start on)
   _vp_mode="items"
   _multi_prompt_loop
   itemlist="${_buf// /}"
@@ -426,6 +427,7 @@ select_imaginary_items_common() {
   local _prompt="${3:-GROUPS}"
   local -A _msel_set=()
   local _buf _pos
+  local _multi_place=0; _bvk_pick_place; _multi_place=$_BVK_PP
   _vp_mode="imaginary"
   _multi_prompt_loop
   case "${_buf// /}" in [uUqQ]|"") return 1 ;; esac
@@ -955,9 +957,73 @@ _vp_goto() {
   fi
 }
 
+# ── PLACE: the list opens where the person was (Settings › Display › "Going back lands on" / "Pick screens start on")
+# Why: the main loop draws every round fresh (after u, after delete / rename / a transfer ...) and used to put the highlight on nothing, so a
+# folder of 10 000 items always came back at row 1.  Now:
+#   _BVK_PLACE / _BVK_PLACE_ITEM  the last row the highlight was on in THIS list (and what the row stands for); noted when the highlight MOVES
+#                                 (arrow, jump, tap, typed number), never cleared when typing a command drops the highlight
+#   _BVK_HL_AT / _BVK_HL_IX       per folder: the item (and its row) the person was on when they last acted in it (_bvk_place_save)
+#   _BVK_PLACE_WANT               the folder the person has just come up from: its parent lists with the highlight ON it (u, a nav-path tap)
+# The restored highlight is SOFT (_HL_SOFT): it shows where you were, but a bare Enter does not open it and a typed command does not drop it.
+declare -gA _BVK_HL_AT=() _BVK_HL_IX=()
+declare -g _BVK_PLACE=0 _BVK_PLACE_ITEM="" _BVK_PLACE_WANT="" _HL_SOFT=0 _BVK_PK="" _BVK_RI="" _BVK_PP=0
+_bvk_row_item() {       # ROW -> _BVK_RI = what that row of the list on screen stands for (an item path, or a group letter)
+  local r=$(( $1 - 1 ))
+  if ${imaginary_mode:-false}; then _BVK_RI="${imaginary_map[r]-}"; return 0; fi
+  [ "${_filter_map_active:-false}" = true ] && r="${_filter_map[r]:-$r}"
+  _BVK_RI="${items[r]-}"
+}
+_bvk_place_note() {     # ROW: the highlight is on this row now
+  (( ${1:-0} >= 1 )) || return 0
+  _BVK_PLACE=$1; _bvk_row_item "$1"; _BVK_PLACE_ITEM="$_BVK_RI"; _HL_SOFT=0
+}
+_bvk_place_key() { _BVK_PK="$path"; [ "${_fav_on:-false}" = true ] && _BVK_PK="fav|$_BVK_PK"; [ -n "${group_prefix:-}" ] && _BVK_PK+=$'\x1f'"$group_prefix"; return 0; }
+_bvk_place_save() {     # the main prompt returned: remember the row for this folder (before the command runs and changes anything)
+  ${imaginary_mode:-false} && return 0
+  (( _BVK_PLACE >= 1 )) && [ -n "$_BVK_PLACE_ITEM" ] || return 0
+  _bvk_place_key; _BVK_HL_AT[$_BVK_PK]="$_BVK_PLACE_ITEM"; _BVK_HL_IX[$_BVK_PK]=$_BVK_PLACE
+}
+_bvk_place_want_from() {   # OLD NEW: the folder left and the folder now shown; NEW above OLD -> the list lands on the child of NEW that holds OLD
+  local old="$1" new="$2" rest
+  _BVK_PLACE_WANT=""
+  [ "${nav_back_place:-entered}" = first ] && return 0
+  [[ "$old" == "${new%/}"/* ]] || return 0
+  rest="${old#"${new%/}"/}"
+  [ -n "$rest" ] && _BVK_PLACE_WANT="${new%/}/${rest%%/*}"
+  return 0
+}
+_bvk_place_restore() {  # the main list is about to be drawn (o): the highlight goes where it was
+  local want="$_BVK_PLACE_WANT" n=${#items[@]} i cand mix hit=0 k
+  _BVK_PLACE_WANT=""; _BVK_PLACE=0; _BVK_PLACE_ITEM=""; _HL_SOFT=0
+  [ "${nav_back_place:-entered}" = first ] && return 0
+  ${imaginary_mode:-false} && return 0
+  [ "${_filter_map_active:-false}" = true ] && return 0
+  (( n > 0 )) || return 0
+  _bvk_place_key; k="$_BVK_PK"; mix=${_BVK_HL_IX[$k]:-0}
+  for cand in "$want" "${_BVK_HL_AT[$k]-}"; do
+    [ -n "$cand" ] || continue
+    if (( mix >= 1 && mix <= n )) && [ "${items[mix-1]}" = "$cand" ]; then hit=$mix; break; fi
+    for (( i = 0; i < n; i++ )); do [ "${items[i]}" = "$cand" ] && { hit=$(( i + 1 )); break; }; done
+    (( hit )) && break
+  done
+  if (( ! hit && mix >= 1 )); then hit=$mix; (( hit > n )) && hit=$n; fi     # the item is gone (deleted, renamed): the row it had, or the last one
+  (( hit )) || return 0
+  _hl_index=$hit; _bvk_place_note "$hit"; _HL_SOFT=1
+  _vp_probe_size; _vp_start=$(( hit - (_vp_rows_now - 14) / 2 )); (( _vp_start < 1 )) && _vp_start=1     # the row opens in the MIDDLE of the screen, with rows above and below it (_vp_ensure_visible only corrects at the ends)
+}
+_bvk_pick_place() {     # the row a picker (delete, rename, ...) opens on -> _BVK_PP (0 = row 1).  Only when the highlight was on a row of THIS list.
+  _BVK_PP=0
+  [ "${nav_pick_place:-here}" = first ] && return 0
+  local p="${_BVK_PLACE:-0}"
+  (( p >= 1 )) && [ -n "${_BVK_PLACE_ITEM:-}" ] || return 0
+  _bvk_row_item "$p"
+  [ "$_BVK_RI" = "$_BVK_PLACE_ITEM" ] && _BVK_PP=$p
+  return 0
+}
+
 # An arrow / Home / End / Page key moves the highlight and echoes the row number onto the Select line.  The number is only an echo of the
 # highlight, so it is marked as typed (_HL_TYPED, see _hl_typed_clear): Backspace that erases it drops the highlight too.
-_nav_echo_hl() { _buf="$_hl_index"; _pos=${#_buf}; _HL_TYPED="$_hl_index"; _RC_PREV="$_buf"; }
+_nav_echo_hl() { _buf="$_hl_index"; _pos=${#_buf}; _HL_TYPED="$_hl_index"; _RC_PREV="$_buf"; _bvk_place_note "$_hl_index"; }
 
 _nav_jump_to() {
   $_can_nav || return 0
@@ -1029,6 +1095,7 @@ _sync_highlight_from_buf() {
     _vp_goto "$old" "$_hl_index"
   fi
   _HL_TYPED=$n
+  _bvk_place_note "$n"
 }
 
 _read_choice() {
@@ -1277,6 +1344,7 @@ _read_choice_raw() {
   local _ED_BUF=_buf _ED_POS=_pos _ED_MODE=list _ED_REDRAW=_print_input_line _ED_EDITED=_rc_edited _ED_PASTE=_rc_paste_text
   local _ED_START=_rc_start _ED_TURN=_rc_turn _ED_TICK=_rc_tick _ED_WINCH=1 _ED_PRE=_rc_pre _ED_CLICK=_rc_click _ED_WHEEL=_rc_wheel _ED_FTR_HIT=_bvk_mouse_ftr_hit
   local _ED_NAV=_rc_nav _ED_NAVPARK=1 _ED_BYTE=_rc_byte _ED_TYPE=_rc_type_key _ED_STTY="$_orig_stty"
+  [ "${_BVK_MAIN_LIST:-0}" = 1 ] && _ED_SHIFT=_shr_key      # Shift+↑ ↓: a range of rows, live (only the folder list: its Enter selects a range, .s)
   _bvk_edit_run
   _bvk_blk_leave
   # prompt is being left: wipe the hint row (the cursor-hide from a loader, if any, is undone too)
@@ -1286,7 +1354,7 @@ _read_choice_raw() {
   echo
 
   if [ -n "$_buf" ]; then choice="$_buf"
-  elif $_can_nav && [ "$_hl_index" -ge 1 ]; then choice="$_hl_index"
+  elif $_can_nav && [ "$_hl_index" -ge 1 ] && [ "${_HL_SOFT:-0}" != 1 ]; then choice="$_hl_index"      # (a restored highlight only shows where the person was: Enter on it opens nothing)
   fi
   [ -n "${BVK_WF_DIR:-}" ] && _wf_list record
   # loadtime: Enter was pressed — a screen change starts here (numbers get the item's name as a label)

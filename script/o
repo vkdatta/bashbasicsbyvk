@@ -160,6 +160,7 @@ while true; do
   _vp_cache_reset
   _lt_b "draw the menu"
   _filter_keep_restore_early     # a filter that was on before a screen switch is on in the FIRST draw (no unfiltered list, then the filter seconds later)
+  _bvk_place_restore             # the highlight goes back to where the person was in this folder / onto the folder they came up from (browse.sh, Settings › Display)
   if [ -n "$_BVK_NAV_SWAP" ]; then _vp_tab_repaint "$_BVK_NAV_SWAP"; _BVK_NAV_SWAP=""    # ← / → : the menu on screen is replaced, no new one below it
   else _vp_prime_rows; _vp_render_fresh; fi
   _lt_e
@@ -169,6 +170,7 @@ while true; do
   _read_choice_filtered
   while [ "${choice,,}" = cd ] && _bvk_cd_inplace; do _read_choice_filtered; done      # cd: only the "cd path" header row changes, no redraw (browse.sh)
   _BVK_MAIN_LIST=0
+  _bvk_place_save                # the row the person was on, kept for this folder BEFORE the command runs (pickers open on it too)
   [ -z "$choice" ] && [ ! -t 0 ] && choice=q     # stdin is not a terminal and gave nothing: it is closed (EOF) → leave, never loop on "Invalid selection"
   _lt_mark "dispatch: ${choice:-?}"
 
@@ -179,7 +181,7 @@ while true; do
                  if ${_sw_did_switch:-false}; then [ "${_GD_ACTIVE:-0}" = 1 ] && _gd_before_exec; _lt_cleanup; cd "$path" && exec "$SHELL"; else exit 0; fi ;;   # q on the main loop = leave the app
     -h)          open_help ;;
     h)           home_menu ;;
-    __navpath__) [ -d "${_BVK_NAV_TARGET:-}" ] && { path="$_BVK_NAV_TARGET"; group_prefix=""; force_show=false; }; _BVK_NAV_TARGET="" ;;   # a folder name of the nav path was touched (bashbasicsbyvk_mouse.sh)
+    __navpath__) [ -d "${_BVK_NAV_TARGET:-}" ] && { _bvk_place_want_from "$path" "$_BVK_NAV_TARGET"; path="$_BVK_NAV_TARGET"; group_prefix=""; force_show=false; }; _BVK_NAV_TARGET="" ;;   # a folder name of the nav path was touched (bashbasicsbyvk_mouse.sh)
     u)           if [ "${_GD_ACTIVE:-0}" = 1 ] && _gd_at_root; then echo "⛅ This is the top of your Google Drive — gdx leaves it"
                  elif [ -n "$group_prefix" ]; then
                    group_prefix="${group_prefix%?}"; force_show=false
@@ -187,7 +189,8 @@ while true; do
                    unset '_gv_crumbs[-1]'       # Group view: back up one crumb
                  elif _wfv_back; then :         # Workflows: back to the folder wf was typed in
                  elif [ "$path" != "/" ]; then
-                   path=$(dirname "$path"); group_prefix=""; force_show=false
+                   _o_up=$(dirname "$path"); _bvk_place_want_from "$path" "$_o_up"     # the parent lists with the highlight on the folder just left
+                   path="$_o_up"; group_prefix=""; force_show=false
                  fi ;;
     fs) handle_force_show_guarded ;;
     ns)          handle_normal_show ;;
