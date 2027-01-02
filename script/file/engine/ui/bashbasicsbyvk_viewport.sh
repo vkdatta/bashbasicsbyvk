@@ -803,7 +803,7 @@ _vp_render_fresh() {
   _lt_b "draw: header + footer layout"
   _vp_build_chrome
   _vp_geometry
-  _vp_ensure_visible "${_hl_index:-1}"
+  _vp_ensure_visible "$(( ${_hl_index:-0} >= 1 ? _hl_index : (${_HL_SOFT:-0} == 1 && ${_BVK_PLACE:-0} >= 1 ? _BVK_PLACE : 1) ))"     # no highlight but a remembered place: the window follows the place
   _lt_e
   _lt_b "draw: rows → one write to the terminal (pop) or row by row (carpet)"
   _vp_roll_set
@@ -871,7 +871,7 @@ _vp_tab_repaint() {
   _hint_cur="?"
   _vp_build_chrome
   _vp_geometry
-  _vp_ensure_visible "${_hl_index:-1}"
+  _vp_ensure_visible "$(( ${_hl_index:-0} >= 1 ? _hl_index : (${_HL_SOFT:-0} == 1 && ${_BVK_PLACE:-0} >= 1 ? _BVK_PLACE : 1) ))"     # no highlight but a remembered place: the window follows the place
   _vp_roll_set
   (( _vp_roll && _vp_over )) && { builtin printf '\033[J'; _vp_over=0; }   # row-by-row drawing needs the space empty
   _vp_emit

@@ -31,8 +31,10 @@ row = int(m.group(1)) if m else 0
 check(row > 100, 'the folder f120_dir has a row deep in the list (row %d of ~%d)' % (row, N + 1))
 a.send('\x15'); a.send(str(row) + '\r'); a.settle()         # enter the folder from that row
 check('in.txt' in a.text(), 'entered the folder')
+n_raw = len(a.raw)
 a.send('u\r'); a.settle()
 t = a.text()
+check(b'\x1b[1;7m' not in a.raw[n_raw:], 'u: no row is ever drawn highlighted (no reverse-video in the output)')
 check(re.search(r'^\s*%d\)\s.*f120_dir' % row, t, re.M) is not None, 'u: the parent list shows the folder row %d (window follows it, not row 1)' % row)
 check(re.search(r'^\s*1\)\s', t, re.M) is None, 'row 1 is off screen: the window is around row %d' % row)
 # nothing is highlighted (the Select line is empty); the first Down starts from the remembered row
